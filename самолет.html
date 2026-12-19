@@ -1221,10 +1221,23 @@ const mountainGroup=new THREE.Group();mountainGroup.rotation.y=-carrier.heading*
 const mountainGroundMat=new THREE.MeshStandardMaterial({color:0x49654b,roughness:1});
 const mountainBase=new THREE.Mesh(new THREE.BoxGeometry(6500,24,6500),mountainGroundMat);mountainBase.position.y=MT_Y-12.6;mountainBase.receiveShadow=true;mountainGroup.add(mountainBase);
 const MT_PEAKS=[[-1800,-1100,760,720],[-900,950,650,570],[300,-1050,720,850],[1050,980,800,980],[2100,-800,700,760],[2600,500,900,1100],[-2600,1200,850,900]];
-const mountainRock=new THREE.MeshStandardMaterial({color:0x59645d,roughness:1}),mountainSnow=new THREE.MeshStandardMaterial({color:0xdce6e5,roughness:.9});
-MT_PEAKS.forEach(([s,lat,r,h])=>{const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat;
-const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,24),mountainRock);m.position.set(x,MT_Y+h/2-3,z);m.castShadow=true;m.receiveShadow=true;mountainGroup.add(m);
-if(h>700){const cap=new THREE.Mesh(new THREE.ConeGeometry(r*.30,h*.27,24),mountainSnow);cap.position.set(x,MT_Y+h*.865-3,z);mountainGroup.add(cap);}});
+const mountainRock=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02});
+function makeMountain(r,h,seed){
+const seg=48,rings=12,pos=[],colors=[],idx=[],c=new THREE.Color();
+for(let j=0;j<rings;j++){const t=j/rings;
+for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2;
+const ridge=1+.16*Math.sin(a*3+seed)+.09*Math.sin(a*7-seed)+.045*Math.sin(a*11+seed*2);
+const rr=r*Math.pow(1-t,.78)*ridge*(1+.045*Math.sin(j*1.7+i*.7+seed));
+pos.push(Math.cos(a)*rr+h*.035*t*t*Math.sin(seed),h*t+Math.sin(a*5+seed)*h*.032*(1-t),Math.sin(a)*rr+h*.03*t*t*Math.cos(seed));
+const snow=.65+.065*Math.sin(a*4+seed)+.035*Math.sin(a*9-seed);
+c.set(h>650&&t>snow?0xdce7e8:t<.24?0x405c42:t<.58?0x536354:0x69716f);
+c.offsetHSL(0,0,.035*Math.sin(a*6+j*.8+seed));colors.push(c.r,c.g,c.b);}}
+for(let j=0;j<rings-1;j++)for(let i=0;i<seg;i++){const a=j*(seg+1)+i,b=a+seg+1;idx.push(a,b,a+1,b,b+1,a+1);}
+const top=pos.length/3;pos.push(h*.035*Math.sin(seed),h,h*.03*Math.cos(seed));c.set(h>650?0xe7eeee:0x737b77);colors.push(c.r,c.g,c.b);
+for(let i=0;i<seg;i++){const a=(rings-1)*(seg+1)+i;idx.push(a,top,a+1);}
+const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();return geo;}
+MT_PEAKS.forEach(([s,lat,r,h],i)=>{const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat;
+const m=new THREE.Mesh(makeMountain(r,h,i*1.73+.4),mountainRock);m.position.set(x,MT_Y-3,z);m.rotation.y=i*.37;m.castShadow=true;m.receiveShadow=true;mountainGroup.add(m);});
 function mountainGround(loc){let h=MT_Y;for(const [s,lat,r,mh] of MT_PEAKS){const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat,d=Math.hypot(loc.x-x,loc.z-z);if(d<r)h=Math.max(h,MT_Y+(1-d/r)*(mh-3));}return h;}
 const rwTex=canvasTex(512,4096,(g,w,h)=>{
 g.fillStyle='#41484b';g.fillRect(0,0,w,h);
@@ -1912,7 +1925,7 @@ radio('ПОСАДКА','Двести семнадцатый, шарик прин
 radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, шарик, остаток четыре и два.','217, Sea-Liner, ball, 4.2.','pilot');}}
 function radioLogic(dt){
 if(!inFlight()||!RADIO.on)return;
-const F=S.radioFlags;
+const F=S.radioFlags,mountain=isMountain(),controller=mountain?'ВЫШКА':'ПОСАДКА';
 const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
 const dist=Math.max(0,-along);
 const hd=Math.hypot(toAim.x,toAim.z);
@@ -1923,25 +1936,26 @@ if(dist<6200&&!F.marshal){F.marshal=true;setFreq('MARSHAL');
 radio('КРУГ','Двести семнадцатый, работайте с Маршалом, сто восемнадцать и два.','217, contact Marshal 118.2.','atc');
 radio('ЭКИПАЖ','Сто восемнадцать и два, двести семнадцатый.','118.2, 217.','pilot');
 radio('МАРШАЛ','Двести семнадцатый, Маршал. Глиссада три и пять, снижайтесь. Доложите три мили.','217, Marshal, state 3.5, report three miles.','atc');}
-if(dist<3400&&!F.three){F.three=true;setFreq('LSO');
-radio('ЭКИПАЖ','Маршал, двести семнадцатый, три мили. Шасси, закрылки посадочные, крюк выпущен.','Marshal, 217, three miles, configured.','pilot');
-radio('ПОСАДКА','Двести семнадцатый, офицер посадки, принял. Ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов. Палуба свободна.','217, LSO, roger, deck is clear.','lso');}
+if(dist<3400&&!F.three){F.three=true;setFreq(mountain?'APPROACH':'LSO');
+radio('ЭКИПАЖ',mountain?'Вышка, двести семнадцатый, три мили. Шасси и закрылки посадочные.':'Маршал, двести семнадцатый, три мили. Шасси, закрылки посадочные, крюк выпущен.','Marshal, 217, three miles, configured.','pilot');
+radio(controller,mountain?'Двести семнадцатый, принял. Ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов. Полоса два шесть свободна.':'Двести семнадцатый, офицер посадки, принял. Ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов. Палуба свободна.',mountain?'217, runway 26 is clear.':'217, LSO, roger, deck is clear.',mountain?'atc':'lso');}
 if(dist<2600&&!F.ball){F.ball=true;
-if(S.gear&&S.flaps===2&&S.hook){
-radio('ПОСАДКА','Двести семнадцатый, доложите шарик.','217, call the ball.','lso');
+if(S.gear&&S.flaps===2&&(mountain||S.hook)){
+if(mountain){radio('ВЫШКА','Двести семнадцатый, продолжайте по глиссаде. Перед порогом выравнивание, касание плавное.','217, continue approach, flare before the threshold.','atc');}
+else{radio('ПОСАДКА','Двести семнадцатый, доложите шарик.','217, call the ball.','lso');
 radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, шарик, остаток четыре и два.','217, Sea-Liner, ball, 4.2.','pilot');
-radio('ПОСАДКА','Двести семнадцатый, шарик принял.','217, Roger ball.','lso');}
-else radio('ПОСАДКА','Двести семнадцатый, вы не в посадочной конфигурации. Шасси, закрылки, крюк — немедленно!','217, not configured!','warn');}
+radio('ПОСАДКА','Двести семнадцатый, шарик принял.','217, Roger ball.','lso');}}
+else radio(controller,mountain?'Двести семнадцатый, выпустите шасси и установите посадочные закрылки.':'Двести семнадцатый, вы не в посадочной конфигурации. Шасси, закрылки, крюк — немедленно!','217, not configured!','warn');}
 S.radioCall-=dt;
 if(S.radioCall<=0&&dist<2200&&dist>60&&!S.onDeck&&!S.trapped){
-if(gsErr<-0.85){radio('ПОСАДКА','Двести семнадцатый, вы низко! Тягу добавить, не срежьте корму!','217, you are low, power!','warn');S.radioCall=6;}
-else if(gsErr>1.0){radio('ПОСАДКА','Двести семнадцатый, вы высоко. Снижайтесь, убавьте тягу.','217, you are high.','warn');S.radioCall=6;}
-else if(lat>26){radio('ПОСАДКА','Двести семнадцатый, правее осевой — берите левее!','217, come left.','warn');S.radioCall=6;}
-else if(lat<-26){radio('ПОСАДКА','Двести семнадцатый, левее осевой — берите правее!','217, come right.','warn');S.radioCall=6;}
-else if(spdKn>150){radio('ПОСАДКА','Двести семнадцатый, скорость велика.','217, you are fast.','warn');S.radioCall=7;}
-else if(spdKn<106){radio('ПОСАДКА','Двести семнадцатый, тягу добавить, вы медленны.','217, power, you are slow.','warn');S.radioCall=6;}
-else if(!F.roger&&dist<1400){F.roger=true;radio('ПОСАДКА','Двести семнадцатый, шарик, в глиссаде, по осевой. Продолжайте.','217, Roger ball, keep it coming.','lso');S.radioCall=9;}}
-if(dist<170&&!F.ramp){F.ramp=true;radio('ПОСАДКА','Двести семнадцатый, над кормой. Не выравнивайте!','217, over the ramp, do not flare.','lso');}}
+if(gsErr<-0.85){radio(controller,mountain?'Двести семнадцатый, ниже глиссады! Добавьте тягу, выполните безопасный набор.':'Двести семнадцатый, вы низко! Тягу добавить, не срежьте корму!','217, you are low, power!','warn');S.radioCall=6;}
+else if(gsErr>1.0){radio(controller,'Двести семнадцатый, вы высоко. Снижайтесь, убавьте тягу.','217, you are high.','warn');S.radioCall=6;}
+else if(lat>26){radio(controller,'Двести семнадцатый, правее осевой — берите левее!','217, come left.','warn');S.radioCall=6;}
+else if(lat<-26){radio(controller,'Двести семнадцатый, левее осевой — берите правее!','217, come right.','warn');S.radioCall=6;}
+else if(spdKn>150){radio(controller,'Двести семнадцатый, скорость велика.','217, you are fast.','warn');S.radioCall=7;}
+else if(spdKn<106){radio(controller,'Двести семнадцатый, тягу добавить, вы медленны.','217, power, you are slow.','warn');S.radioCall=6;}
+else if(!F.roger&&dist<1400){F.roger=true;radio(controller,mountain?'Двести семнадцатый, в глиссаде, по осевой. Продолжайте.':'Двести семнадцатый, шарик, в глиссаде, по осевой. Продолжайте.','217, keep it coming.',mountain?'atc':'lso');S.radioCall=9;}}
+if(dist<170&&!F.ramp){F.ramp=true;radio(controller,mountain?'Двести семнадцатый, порог полосы. Выравнивание, плавное касание.':'Двести семнадцатый, над кормой. Не выравнивайте!',mountain?'217, threshold, flare for a smooth touchdown.':'217, over the ramp, do not flare.',mountain?'atc':'lso');}}
 
 /* ---------- environment ---------- */
 const C_DAY={zen:0x1d5fa8,mid:0x4a9fd8,low:0x9fd4ea,hor:0xd8ecf4,sun:0xfff4e0,fog:0xbcd8e4,deep:0x04223a,shal:0x0f6f68};
@@ -2052,8 +2066,8 @@ const bankCmd=clamp(hdgErr*1.25,-20,20);
 const roll=clamp((bankCmd-bank)*.11,-1,1);
 if(roll>.06)apVirtual.add('KeyD');else if(roll<-.06)apVirtual.add('KeyA');
 const hAbove=S.pos.y-aimW.y;
-const e=hAbove-dist*TAN35;
-const targetVS=clamp(-V*SIN35-e*.22,-13,1.5);
+const e=hAbove-dist*TAN35,glideVS=clamp(-V*SIN35-e*.22,-13,1.5);
+const flare=isMountain()&&hAbove<14&&dist<350,targetVS=flare?Math.max(glideVS,-1.6):glideVS;
 const gamma=Math.asin(clamp(targetVS/V,-.45,.45));
 const q=.5*airDensity()*V*V;
 const ge=1+.1*clamp(1-(S.pos.y-(isMountain()?MT_Y:DECK_Y))/14,0,1);
@@ -2065,7 +2079,7 @@ const pitch=clamp((pitchT-pitchNow)*.45,-1,1);
 if(pitch>.06)apVirtual.add('KeyW');else if(pitch<-.06)apVirtual.add('KeyS');
 if(dist>3200){S.apPhase='ЗАХОД';S.apAction='снижение к глиссаде • '+Math.round(spdT*1.94384)+' уз';}
 else if(dist>700){S.apPhase='ФИНАЛ 3.5°';S.apAction='глиссада '+(e>0?'+':'')+e.toFixed(0)+' м • осевая '+(lat>0?'+':'')+lat.toFixed(0)+' м';}
-else if(dist>-40){S.apPhase=isMountain()?'У ПОЛОСЫ':'У ПАЛУБЫ';S.apAction=isMountain()?'касание в зоне разметки':'без выравнивания — прижим к палубе';}
+else if(dist>-40){S.apPhase=isMountain()?(flare?'ВЫРАВНИВАНИЕ':'У ПОЛОСЫ'):'У ПАЛУБЫ';S.apAction=isMountain()?(flare?'плавное касание • до 2 м/с':'касание в зоне разметки'):'без выравнивания — прижим к палубе';}
 else{S.apPhase='КАСАНИЕ';S.apAction=isMountain()?'выкат и торможение':'ловля троса';}
 return {pitch,roll,yaw:0};}
 function stepPhysics(dt){
@@ -2230,8 +2244,9 @@ const onRunway=s>=0&&s<=MT_LEN&&Math.abs(lat)<=MT_WIDTH/2;
 if(onRunway&&loc.y<=MT_Y+GEAR_H+.06&&S.vel.y<=0){
 if(!S.gear||S.gearPos<.7){crash('Посадка на горную полосу без выпущенного шасси','deck');return;}
 const sink=-S.vel.y;
-if(sink>6.5){crash('Разрушение шасси: вертикальная скорость '+sink.toFixed(1)+' м/с при касании','deck');return;}
-if(sink>4.8&&S.bounces<1){S.bounces++;S.vel.y=sink*.25;S.pos.y=MT_Y+GEAR_H+.1;sndTouch();S.shake=.6;return;}
+if(sink>5){crash('Разрушение шасси: вертикальная скорость '+sink.toFixed(1)+' м/с при касании','deck');return;}
+if(sink>3.6&&S.bounces<1){S.bounces++;S.vel.y=sink*.18;S.pos.y=MT_Y+GEAR_H+.1;sndTouch();S.shake=.6;
+radio('ВЫШКА','Азура двести семнадцатый, подскок. Плавно удерживайте направление и примите последующее касание.','217, bounced landing, maintain runway alignment.','warn');return;}
 S.onDeck=true;S.trapWire=-1;S.deckS=s;S.deckLat=lat;S.deckSpeed=Math.max(0,S.vel.length());S.doneT=0;
 S.touch={sink,speed:S.vel.length()*1.94384,lat,s};
 sndTouch();touchSmoke(S.pos);S.shake=Math.min(1,sink/4);flash('#ffffff',.1);
@@ -2384,7 +2399,7 @@ function gradeInfo(){
 if(!S.touch)return{score:0,grade:'НЕТ ОЦЕНКИ',cls:'bad',lso:'«Заход не завершён».'};
 const mountain=isMountain(),wire=mountain?0:S.trapWire+1;
 const gsRMS=S.gsSamples?Math.sqrt(S.gsSum/S.gsSamples):0;
-let score=100-(mountain?0:Math.abs(wire-3)*9)-Math.max(0,S.touch.sink-3.2)*7-Math.abs(S.touch.lat)*1.2-Math.abs(S.touch.speed-121)*.35-gsRMS*18-(S.touch.sink>4.6?8:0)-S.bounces*8;
+let score=100-(mountain?0:Math.abs(wire-3)*9)-Math.max(0,S.touch.sink-(mountain?1.8:3.2))*7-Math.abs(S.touch.lat)*1.2-Math.abs(S.touch.speed-121)*.35-gsRMS*18-(S.touch.sink>(mountain?3.2:4.6)?8:0)-S.bounces*8;
 score=Math.round(clamp(score,0,100));
 let grade,cls,lso;
 if(score>=90){grade='ОТЛИЧНО';cls='good';lso=mountain?'«Точно в зоне касания, по осевой. Отличная посадка на горном аэродроме».':'«В глиссаде, по центру, у цели. Образцовый заход, двести семнадцатый».';}
@@ -2399,7 +2414,7 @@ if(r.includes('g-loc'))return '<b>Потеря сознания от перег�
 if(r.includes('перегрузка больше'))return '<b>Разрушение конструкции.</b> Тянуть штурвал на большой скорости нельзя: перегрузка растёт как квадрат скорости. Работайте плавно, следите за G-метром.';
 if(r.includes('корму'))return 'Вы шли <b>ниже глиссады</b> и срезали корму. Держите «шарик» между зелёными: красный — <b>тягу добавить (Shift)</b> и нос вверх (W).';
 if(r.includes('без выпущенного шасси'))return 'Шасси не выпущены. На финале <b>G</b> — три зелёных на EICAS. Автопилот выпускает их сам на 4 км.';
-if(r.includes('вертикальная скорость')||r.includes('разрушение шасси'))return '<b>Жёсткое касание</b> (больше 6.5 м/с). Норма для палубы — <b>3–4 м/с</b>: держите 3.5° и ~120 уз.';
+if(r.includes('вертикальная скорость')||r.includes('разрушение шасси'))return isMountain()?'<b>Разрушение шасси при касании быстрее 5 м/с.</b> Для горного аэродрома норма — <b>1–2 м/с</b>; выше 3 м/с посадка считается жёсткой. Перед касанием плавно выровняйте самолёт и уменьшите снижение.':'<b>Жёсткое касание</b> (больше 6.5 м/с). Норма для палубы — <b>3–4 м/с</b>: держите 3.5° и ~120 уз.';
 if(r.includes('обрыв троса'))return 'Зацеп на <b>большой скорости</b>. Держите ~120 уз, закрылки ПОСАД. (F).';
 if(r.includes('бортом')||r.includes('надстройкой'))return 'Ушли <b>в сторону от осевой</b>. Ромб локализатора — по центру: правее — крен влево (A).';
 if(r.includes('океан')||r.includes('недолёт'))return '<b>Недолёт.</b> Не бросайте тягу рано: 3.5° и ~120 уз до касания, <b>без выравнивания</b>.';
