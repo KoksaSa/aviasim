@@ -371,7 +371,7 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
   #radioFreqs div{font-size:8px;padding:4px 1px}
   #radioHint{display:none}
   #mapWrap{right:8px;padding:6px}#map{width:92px;height:92px}
-  #meatball{right:8px;width:54px;padding:7px 4px;bottom:calc(16px + 114px)}#mbTrack{height:78px;width:22px}
+  #meatball{right:222px;width:54px;padding:7px 4px;bottom:16px}#mbTrack{height:78px;width:22px}
   .msg{font-size:11px;padding:6px 9px}
   #callout{font-size:17px;letter-spacing:2px}
   .card{padding:22px 18px}
@@ -1436,6 +1436,8 @@ S.radioFlags={};S.radioCall=0;
 RADIO.queue.length=0;stopSpeech();$('radioLog').innerHTML='';setFreq('APPROACH');
 carrier.pos.set(0,0,0);carrier.speed=isMountain()?0:10;updateCarrierFrame();
 mountainGroup.visible=isMountain();cg.visible=!isMountain();escort.visible=!isMountain();wake.visible=!isMountain();
+if(isMountain()){mountainGroup.add(iflols);iflols.position.set(C_A.x+axLoc.x*105-axPerp.x*42,MT_Y+3.2,C_A.z+axLoc.z*105-axPerp.z*42);iflols.rotation.y=runwayAngle;}
+else{cg.add(iflols);iflols.position.set(-40,DECK_Y+3.2,62);iflols.rotation.y=0;}
 helo.visible=S.details&&!isMountain();freighter.visible=S.details&&!isMountain();gulls.forEach(b=>b.s.visible=S.details&&!isMountain());
 wires.forEach(w=>{w.mesh.visible=true;w.line.visible=false;});
 jet.g.visible=true;blob.visible=true;
@@ -3035,9 +3037,9 @@ mg.fillText('N↑',W-26,16);
 mg.strokeStyle='#6f97ad';mg.beginPath();mg.moveTo(W-70,H-14);mg.lineTo(W-14,H-14);mg.stroke();mg.fillText('2 км',W-64,H-20);}
 const mbBall=$('mbBall'),mbState=$('mbState');
 function updateMeatball(){
-const mountain=isMountain();$('meatball').style.display=mountain?'none':'';
+const mountain=isMountain();$('meatball').style.display='';
 const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld),lat=Math.abs(toAim.dot(axRight));
-const live=!mountain&&along<-40&&along>-2600&&lat<160&&!S.crashed&&!S.onDeck&&!S.trapped;
+const live=along<-40&&along>-5200&&lat<160&&!S.crashed&&!S.onDeck&&!S.trapped;
 let gsErr=0;
 if(live){
 const hd=Math.hypot(toAim.x,toAim.z);
@@ -3051,9 +3053,9 @@ mbState.style.color=gsErr<-.75?'#ff4757':Math.abs(gsErr)<.4?'#3ddc84':'#ffb347';
 const night=skyUni.uNight.value;
 ifBall.position.y=clamp(gsErr,-1.3,1.3)*1.25;
 ifBall.material.color.set(gsErr<-.75?0xff2e44:0xff9d2e);
-ifBall.material.opacity=mountain?0:live?(.55+night*.45):.12;
-ifDatumL.material.opacity=ifDatumR.material.opacity=mountain?0:live?(.5+night*.5):.12;
-const wf=!mountain&&waveT>0?(Math.sin(S.time*18)>0?.95:0):0;
+ifBall.material.opacity=live?(.55+night*.45):.12;
+ifDatumL.material.opacity=ifDatumR.material.opacity=live?(.5+night*.5):.12;
+const wf=waveT>0?(Math.sin(S.time*18)>0?.95:0):0;
 ifWaveL.material.opacity=wf;ifWaveR.material.opacity=wf;}
 function updatePhase(){
 let ph;
