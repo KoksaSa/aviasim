@@ -1,0 +1,6 @@
+.godot/
+*.import
+shot_*.png
+preview_*.png
+_shots/
+export/
