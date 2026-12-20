@@ -49,10 +49,6 @@ body.replay::before{top:0}body.replay::after{bottom:0}
 .tb-btn:hover{color:var(--sky);border-color:var(--line2);background:rgba(20,52,80,.95);box-shadow:0 0 14px rgba(94,200,255,.25)}
 .tb-btn.on{color:var(--green);border-color:rgba(61,220,132,.4)}
 .tb-btn svg{width:14px;height:14px;fill:currentColor}
-.tb-btn.ap{color:var(--amber);border-color:rgba(255,179,71,.5);background:rgba(58,40,12,.8)}
-.tb-btn.ap:hover{color:var(--gold);box-shadow:0 0 16px rgba(255,179,71,.35)}
-.tb-btn.ap.on{color:#04121c;background:linear-gradient(180deg,var(--gold),#e0951e);border-color:var(--gold);box-shadow:0 0 22px rgba(255,179,71,.6);animation:apGlow 1.6s ease-in-out infinite}
-@keyframes apGlow{0%,100%{box-shadow:0 0 14px rgba(255,179,71,.45)}50%{box-shadow:0 0 26px rgba(255,179,71,.8)}}
 #keyrail{position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:19;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;
   max-width:min(1080px,64vw);padding:6px 10px;background:rgba(4,12,22,.74);border:1px solid var(--line);backdrop-filter:blur(9px);
   clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);animation:railIn .6s cubic-bezier(.2,.9,.25,1) .35s backwards}
@@ -62,8 +58,6 @@ body.railoff #keyrail{display:none}
 .chip kbd{font-family:'Share Tech Mono';background:#0e2236;border:1px solid var(--line2);border-bottom-width:2px;padding:1px 5px;color:var(--sky);font-size:10px;border-radius:2px}
 .chip.active{color:#04121c;background:linear-gradient(180deg,#7fd8ff,#1f9cc4);border-color:#7fd8ff;box-shadow:0 0 14px rgba(94,200,255,.5)}
 .chip.active kbd{background:#04121c;color:#7fd8ff;border-color:#04121c}
-.chip.ap{color:#1a1204;background:linear-gradient(180deg,var(--gold),#e0951e);border-color:var(--gold);box-shadow:0 0 16px rgba(255,179,71,.7);transform:translateY(-1px)}
-.chip.ap kbd{background:#1a1204;color:var(--gold);border-color:#1a1204}
 .chip.flash{animation:chipFlash .9s ease-out}
 @keyframes chipFlash{0%{background:var(--gold);color:#1a1204;box-shadow:0 0 22px rgba(255,179,71,.9)}100%{background:transparent}}
 .chip.pulse{border-color:rgba(255,179,71,.65);animation:chipPulse 1.15s ease-in-out infinite}
@@ -87,20 +81,6 @@ body.paneloff #leftStack{left:56px;width:min(700px,66vw)}
 .qb .qseg button+button{border-left:1px solid var(--line)}
 .qb .qseg button.on{background:linear-gradient(180deg,#1c6a8e,#134a68);color:var(--sky)}
 .qb select{width:auto;font-size:10px;padding:5px 6px}
-#apStrip{display:none;pointer-events:auto;align-items:center;gap:9px;flex-wrap:wrap;
-  padding:8px 12px;background:linear-gradient(90deg,rgba(58,40,12,.94),rgba(20,30,44,.94));border:1px solid rgba(255,179,71,.55);backdrop-filter:blur(9px);
-  clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);box-shadow:0 0 22px rgba(255,179,71,.2)}
-#apStrip.show{display:flex}
-#apStrip .apDot{width:9px;height:9px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px var(--amber);animation:apBlink 1s steps(2) infinite;flex:0 0 auto}
-@keyframes apBlink{50%{opacity:.35}}
-#apStrip .apTitle{font-family:'Russo One';font-size:10px;letter-spacing:2px;color:var(--gold);white-space:nowrap}
-#apPhase{font-family:'Share Tech Mono';font-size:11px;color:var(--text);white-space:nowrap}
-#apAction{font-size:11px;color:var(--amber);width:100%;line-height:1.3}
-#apKeys{display:flex;gap:3px}
-#apKeys .vk{font-family:'Share Tech Mono';font-size:10px;padding:2px 6px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:2px;background:#0e2236;color:var(--dim);transition:.1s}
-#apKeys .vk.on{background:linear-gradient(180deg,var(--gold),#e0951e);color:#1a1204;border-color:var(--gold);box-shadow:0 0 12px rgba(255,179,71,.7);transform:translateY(-1px)}
-#apStrip .apOff{cursor:pointer;font-family:'Play';font-weight:700;font-size:9.5px;letter-spacing:1px;color:var(--red);background:rgba(60,14,20,.7);border:1px solid rgba(255,71,87,.5);padding:4px 8px;margin-left:auto;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}
-#apStrip .apOff:hover{background:rgba(120,24,36,.9)}
 #callout{pointer-events:none;font-family:'Russo One';font-size:clamp(19px,2.3vw,29px);letter-spacing:3px;color:var(--green);
   text-shadow:0 0 22px rgba(61,220,132,.55);opacity:0;transition:opacity .25s;padding-left:12px;border-left:3px solid var(--green);line-height:1.15}
 #callout.show{opacity:1}
@@ -189,13 +169,10 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:none;backgroun
 .tbtn.on.amber{background:linear-gradient(180deg,#ffb347,#e08a1e);border-color:#ffb347;box-shadow:0 0 14px rgba(255,179,71,.35)}
 .tbtn.on.red{background:linear-gradient(180deg,#ff4757,#c22438);border-color:#ff4757;color:#fff;box-shadow:0 0 14px rgba(255,71,87,.4)}
 .tbtn.on.violet{background:linear-gradient(180deg,#c9a6ff,#7a4fd8);border-color:#c9a6ff;box-shadow:0 0 14px rgba(160,107,255,.4)}
-.tbtn.apcmd{animation:apCmd .8s ease-out;border-color:var(--gold)!important}
-@keyframes apCmd{0%{background:var(--gold);color:#1a1204;box-shadow:0 0 24px rgba(255,179,71,.95);transform:scale(1.06)}100%{transform:scale(1)}}
 .seg{display:flex;border:1px solid var(--line)}
 .seg button{flex:1;cursor:pointer;background:rgba(12,26,42,.85);border:none;color:var(--dim);font-family:'Play';font-weight:700;font-size:10.5px;padding:8px 2px;transition:.15s}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button.on{background:linear-gradient(180deg,#1c6a8e,#134a68);color:var(--sky);text-shadow:0 0 8px rgba(94,200,255,.6)}
-.seg button.apcmd{animation:apCmd .8s ease-out}
 select{width:100%;background:#0c1a2a;color:var(--text);border:1px solid var(--line);font-family:'Play';font-size:12px;padding:7px 8px;cursor:pointer;outline:none}
 select:focus{border-color:var(--sky)}
 .abtn{width:100%;cursor:pointer;font-family:'Russo One';font-size:11px;letter-spacing:2px;padding:10px;margin-bottom:7px;transition:.15s;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);border:1px solid var(--line2);color:var(--sky);background:rgba(18,44,68,.85)}
@@ -203,9 +180,6 @@ select:focus{border-color:var(--sky)}
 .abtn.warn{color:var(--amber);border-color:rgba(255,179,71,.45);background:rgba(64,42,12,.7)}
 .abtn.warn:hover{background:rgba(96,64,20,.85);box-shadow:0 0 16px rgba(255,179,71,.3)}
 .abtn.ghost{color:var(--steel);border-color:var(--line);background:rgba(12,26,42,.7)}
-.abtn.apbig{color:#1a1204;background:linear-gradient(180deg,var(--gold),#e0951e);border-color:var(--gold);font-size:12px;padding:13px;box-shadow:0 0 20px rgba(255,179,71,.35)}
-.abtn.apbig:hover{box-shadow:0 0 30px rgba(255,179,71,.6)}
-.abtn.apbig.on{background:linear-gradient(180deg,#ff8a6a,#c2401e);border-color:#ff8a6a;color:#fff;animation:apGlow 1.6s ease-in-out infinite}
 #meatball{position:fixed;right:16px;bottom:calc(16px + 210px);z-index:14;width:76px;padding:10px 8px;background:var(--panel);border:1px solid var(--line);text-align:center;backdrop-filter:blur(8px);clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
 #meatball h4{font-family:'Russo One';font-size:9px;letter-spacing:2px;color:var(--steel);margin-bottom:8px}
 #mbTrack{position:relative;height:132px;width:34px;margin:0 auto;background:#060b12;border:1px solid #14283c}
@@ -255,8 +229,13 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
 .cta:hover{transform:translateY(-2px);box-shadow:0 6px 34px rgba(25,200,180,.55);filter:brightness(1.1)}
 .cta.alt{background:rgba(18,44,68,.85);color:var(--amber);border-color:rgba(255,179,71,.5);box-shadow:none}
 .cta.alt:hover{background:rgba(64,46,16,.9);box-shadow:0 0 22px rgba(255,179,71,.3)}
-.cta.ap{background:linear-gradient(180deg,var(--gold),#e0951e);color:#1a1204;border-color:var(--gold);box-shadow:0 0 26px rgba(255,179,71,.4)}
-.cta.ap:hover{box-shadow:0 6px 34px rgba(255,179,71,.65)}
+.missionLaunch{margin-top:14px;padding:12px;border:1px solid rgba(94,200,255,.3);background:rgba(8,24,39,.72)}
+.missionLaunch .mtitle{font-family:'Russo One';font-size:11px;letter-spacing:1.5px;color:var(--sky);margin-bottom:9px}
+.missionLaunch .mrow{display:flex;gap:9px;align-items:stretch}
+.missionLaunch select{flex:1;min-width:0;color:var(--text);background:#0e2236;border:1px solid var(--line2);padding:9px;font:11px 'Play';cursor:pointer}
+.missionLaunch .cta{flex:0 0 225px;min-width:0;padding:10px 12px;font-size:11px}
+#missionNote{margin-top:8px;font-size:10px;line-height:1.45;color:var(--dim);letter-spacing:.4px}
+@media(max-width:650px){.missionLaunch .mrow{flex-direction:column}.missionLaunch .cta{flex:auto;width:100%}}
 .note{font-size:11px;color:var(--dim);letter-spacing:1px;margin-top:14px}
 #briefRecord{margin-top:10px;font-family:'Share Tech Mono';font-size:12px;color:var(--gold);letter-spacing:.6px}
 #resGrade{font-family:'Russo One';font-size:clamp(26px,5vw,46px);letter-spacing:3px;margin:6px 0 2px}
@@ -326,8 +305,6 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
 .hbtn{display:flex;align-items:center;gap:6px;cursor:pointer;font-family:'Play';font-weight:700;font-size:11px;letter-spacing:.6px;color:var(--steel);background:rgba(12,26,42,.85);border:1px solid var(--line);padding:7px 11px;transition:.15s;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
 .hbtn:hover{color:var(--sky);border-color:var(--line2);background:rgba(22,52,80,.95);box-shadow:0 0 12px rgba(94,200,255,.25)}
 .hbtn kbd{font-family:'Share Tech Mono';background:#0e2236;border:1px solid var(--line2);border-bottom-width:2px;padding:1px 6px;color:var(--sky);font-size:10.5px;border-radius:2px}
-.hbtn.ap{color:var(--gold);border-color:rgba(255,179,71,.5);background:rgba(58,40,12,.7)}
-.hbtn.ap:hover{background:rgba(96,64,20,.9);box-shadow:0 0 14px rgba(255,179,71,.35)}
 .xbtn{position:absolute;top:14px;right:18px;cursor:pointer;background:none;border:1px solid var(--line);color:var(--steel);width:32px;height:32px;font-size:15px;transition:.15s;font-family:'Play'}
 .xbtn:hover{color:var(--red);border-color:var(--red)}
 #pauseOv{position:fixed;inset:0;z-index:35;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:rgba(3,8,16,.6);backdrop-filter:blur(3px)}
@@ -395,7 +372,6 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
     <div><div class="t1">AZURA <b>217</b> • SEA-LINER</div><div class="t2">CVN-76 • перегрузки • табло рекордов</div></div>
   </div>
   <div id="phase">БРИФИНГ</div>
-  <button class="tb-btn ap" id="apTopBtn" title="Автопилот (Z)"><svg viewBox="0 0 24 24"><path d="M12 2L4.5 20.3l.7.7L12 18l6.8 3 .7-.7L12 2zm0 4.6l4.9 12.1-4.9-2.1-4.9 2.1L12 6.6z"/></svg><span>АВТОПИЛОТ</span></button>
   <button class="tb-btn on" id="panelBtn" title="Скрыть / показать панель (L)"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3V4zm2 2v12h5V6H5zm7 0v12h7V6h-7z"/></svg><span>ПАНЕЛЬ</span></button>
   <button class="tb-btn on" id="radioTopBtn" title="Радиообмен"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7v6a7 7 0 0 0 14 0V9a7 7 0 0 0-7-7zm0 2a5 5 0 0 1 5 5v6a5 5 0 0 1-10 0V9a5 5 0 0 1 5-5zm-1 4h2v6h-2V8z"/></svg><span>РАДИО</span></button>
   <button class="tb-btn on" id="keysBtn" title="Подсказки (K) • карта F1"><svg viewBox="0 0 24 24"><path d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg><span>КЛАВИШИ</span></button>
@@ -411,24 +387,12 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
   <div id="quickBar">
     <div class="qb"><label>Тяга</label><input type="range" id="qThr" min="0" max="100" value="30"></div>
     <div class="qb"><label>Закр</label><div class="qseg" id="qFlap"><button data-f="0">УБР</button><button data-f="1">ПОЛ</button><button data-f="2">ПОС</button></div></div>
-    <div class="qb"><button class="qbtn" id="qGear">ШАССИ</button><button class="qbtn" id="qHook">КРЮК</button><button class="qbtn" id="qAt">A/T</button><button class="qbtn" id="qAp">АП</button></div>
+    <div class="qb"><button class="qbtn" id="qGear">ШАССИ</button><button class="qbtn" id="qHook">КРЮК</button><button class="qbtn" id="qAt">A/T</button></div>
     <div class="qb"><label>Волны</label><input type="range" id="qSea" min="0" max="2" step="0.05" value="1"></div>
     <div class="qb"><label>Пена</label><input type="range" id="qFoam" min="0" max="1.6" step="0.05" value="1"></div>
     <div class="qb"><label>Блики</label><input type="range" id="qFlare" min="0" max="1.5" step="0.05" value="0.85"></div>
     <div class="qb"><select id="qCam"><option value="cockpit">Кабина</option><option value="chase">Внешняя</option><option value="wing">Крыло</option><option value="lso">Палуба</option><option value="flyby">Пролёт</option></select></div>
     <div class="qb"><button class="qbtn on" id="qG">G-ЭФФЕКТ</button><button class="qbtn on" id="qDetail">✨</button><button class="qbtn" id="qPause">❚❚</button><button class="qbtn" id="qRestart">↻</button><button class="qbtn" id="qPtt">🎙 V</button></div>
-  </div>
-  <div id="apStrip">
-    <div class="apDot"></div>
-    <div class="apTitle">АВТОПИЛОТ</div>
-    <div id="apPhase">ЗАХОД</div>
-    <div id="apKeys">
-      <span class="vk" data-vk="KeyW">W</span><span class="vk" data-vk="KeyS">S</span>
-      <span class="vk" data-vk="KeyA">A</span><span class="vk" data-vk="KeyD">D</span>
-      <span class="vk" data-vk="ShiftLeft">⇧</span><span class="vk" data-vk="ControlLeft">Ctrl</span>
-    </div>
-    <button class="apOff" id="apOffBtn">ОТКЛ</button>
-    <div id="apAction">—</div>
   </div>
   <div id="callout"></div>
   <div id="ticker"></div>
@@ -453,10 +417,6 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
 </div>
 
 <aside id="panel">
-  <div class="sec"><h3>АВТОПИЛОТ</h3>
-    <button class="abtn apbig" id="apBigBtn">✈ ВКЛЮЧИТЬ АВТОПИЛОТ — Z</button>
-    <div class="note" style="margin:2px 0 0">Сам выпустит шасси, закрылки и крюк, захватит глиссаду 3.5°, доведёт до палубы и зацепит 3-й трос. Без выравнивания.</div>
-  </div>
   <div class="sec"><h3>ТЯГА</h3>
     <div class="row"><label>РУД / N1</label><span class="val" id="thrVal">30%</span></div>
     <input type="range" id="thrSlider" min="0" max="100" value="30">
@@ -611,7 +571,6 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
         <kbd>Shift/Ctrl</kbd><span>тяга (колесо мыши)</span>
         <kbd>G / F / H</kbd><span>шасси / закрылки / крюк</span>
         <kbd>T</kbd><span>A/T — автотяга</span>
-        <kbd>Z</kbd><span>автопилот</span>
         <kbd>V</kbd><span>вызов диспетчера</span>
         <kbd>L</kbd><span>скрыть панель слева</span>
         <kbd>C / 1–5</kbd><span>камеры</span>
@@ -619,10 +578,23 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
       </div>
     </div>
     <div class="cta-row">
-      <button class="cta ap" id="startAuto">✈ АВТОПОСАДКА • СМОТРЕТЬ</button>
       <button class="cta" id="startLong">▶ ЗАХОД ВРУЧНУЮ • 8 КМ</button>
       <button class="cta alt" id="startShort">⌖ КОРОТКИЙ ФИНАЛ • 3 КМ</button>
       <button class="cta alt" id="startMountain">▲ ГОРНЫЙ АЭРОДРОМ • 5 КМ</button>
+    </div>
+    <div class="missionLaunch">
+      <div class="mtitle">МИССИИ • СЛУЧАЙНАЯ НАЧАЛЬНАЯ ТОЧКА</div>
+      <div class="mrow">
+        <select id="missionSel" aria-label="Вариант миссии">
+          <option value="random">Случайная миссия • авианосец или горы</option>
+          <option value="carrier-long">CVN-76 • Маршал: дальний перехват</option>
+          <option value="carrier-short">CVN-76 • Боковой выход: ближний перехват</option>
+          <option value="mountain-long">Горный аэродром • Долина: дальний выход</option>
+          <option value="mountain-short">Горный аэродром • У полосы: ближний перехват</option>
+        </select>
+        <button class="cta" id="startMission">▶ НАЧАТЬ МИССИЮ</button>
+      </div>
+      <div id="missionNote">Каждый запуск меняет сторону, удаление, высоту и курс. Выйдите к отметке на карте, установитесь на осевую и глиссаду 3.5°, затем выполните посадку вручную.</div>
     </div>
     <div id="briefRecord"></div>
     <div class="note">Звук и радио включены (M — выключить всё) • C — внешняя камера • «Кино» включает отражения авианосца и неба в воде</div>
@@ -652,11 +624,22 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
       </tr></thead><tbody id="lbBody"></tbody></table></div>
       <div id="lbUndo"><span>Ваши записи удалены.</span><button id="lbUndoBtn">ВЕРНУТЬ</button></div>
     </div>
+    <div class="missionLaunch">
+      <div class="mtitle">СЛЕДУЮЩАЯ МИССИЯ • НОВАЯ СЛУЧАЙНАЯ ТОЧКА</div>
+      <div class="mrow">
+        <select id="resMissionSel" aria-label="Следующая миссия">
+          <option value="random">Случайная миссия • авианосец или горы</option>
+          <option value="carrier-long">CVN-76 • Маршал: дальний перехват</option>
+          <option value="carrier-short">CVN-76 • Боковой выход: ближний перехват</option>
+          <option value="mountain-long">Горный аэродром • Долина: дальний выход</option>
+          <option value="mountain-short">Горный аэродром • У полосы: ближний перехват</option>
+        </select>
+        <button class="cta" id="resMission">▶ ВЫБРАТЬ И НАЧАТЬ</button>
+      </div>
+    </div>
     <div id="resHints"><div class="ht">ПОДСКАЗКИ • БЫСТРЫЕ ДЕЙСТВИЯ</div><div class="hint-row" id="resHintRow"></div></div>
     <div class="cta-row">
-      <button class="cta ap" id="resAuto">✈ АВТОПОСАДКА</button>
-      <button class="cta" id="resShort">⌖ ЕЩЁ ЗАХОД • 3 КМ</button>
-      <button class="cta alt" id="resLong">↻ ПОЛНЫЙ ЗАХОД • 8 КМ</button>
+      <button class="cta" id="resShort">↻ ПОВТОРИТЬ • НОВАЯ ТОЧКА</button>
       <button class="cta alt" id="resReport" style="flex:.5;min-width:130px">⤓ ОТЧЁТ</button>
     </div>
   </div>
@@ -666,9 +649,9 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
   <div class="card">
     <button class="xbtn" id="keysClose">✕</button>
     <h1 style="font-size:24px">КАРТА <b>УПРАВЛЕНИЯ</b></h1>
-    <div class="sub">Клавиши • мышь • сенсор • автопилот • радио</div>
+    <div class="sub">Клавиши • мышь • сенсор • радио</div>
     <div id="keysGrid"></div>
-    <div class="note">Голубая подсветка — вы нажали клавишу, янтарная — автопилот. Пульсация — рекомендуемое действие.</div>
+    <div class="note">Голубая подсветка — нажатая клавиша. Пульсация — рекомендуемое действие.</div>
   </div>
 </div>
 
@@ -1420,7 +1403,7 @@ const S={
 mode:'long',started:false,paused:false,crashed:false,crashReason:'',crashKind:'',
 pos:V3(),vel:V3(),quat:new THREE.Quaternion(),omega:V3(),
 throttle:.3,gear:false,gearPos:0,flaps:0,flapPos:0,hook:false,hookPos:0,spdBrk:false,brakes:false,brakesTouch:false,
-at:false,apDemo:false,diff:'arcade',invert:false,
+at:false,diff:'arcade',invert:false,
 cam:'cockpit',hudOn:true,railOn:true,panelOn:!document.body.classList.contains('paneloff'),
 quality:'high',sea:1,foam:1,flare:.85,haze:1,details:true,gOn:true,gAmt:1,lookYaw:0,lookDown:8,
 wind:6,windDir:250,hour:18.2,qnh:1013,temp:18,
@@ -1433,18 +1416,44 @@ time:0,shake:0,callouts:{},goAround:false,
 stick:{active:false,x:0,y:0},keys:{},drag:{active:false,ox:0,oy:0},
 camPos:V3(6000,600,600),camLook:V3(),flybyInit:false,flybySide:V3(1,0,0),
 muted:false,resultShown:false,prevLocal:null,trapCamDone:false,
-apPhase:'ЗАХОД',apAction:'—',apThrI:.2,
+apThrI:.2,
 radioFlags:{},radioCall:0,finished:false};
 const REPLAY={frames:[],active:false,elapsed:0,duration:0,ok:false,lastSample:-Infinity,shotA:V3(),shotB:V3(),sideA:V3(),sideB:V3(),impact:false,wasDeck:false,lastTrap:-1};
-const apVirtual=new Set();
 function setAttitude(hdg,pitch,roll){S.quat.setFromEuler(new THREE.Euler(pitch*D2R,-hdg*D2R,-roll*D2R,'YXZ'));}
-function resetFlight(mode){
+const MISSIONS={
+'carrier-long':{mode:'long',name:'МАРШАЛ • ДАЛЬНИЙ ПЕРЕХВАТ',minD:7000,maxD:9000,minLat:900,maxLat:1700,intercept:3200,speed:96},
+'carrier-short':{mode:'short',name:'БОКОВОЙ ВЫХОД • БЛИЖНИЙ ПЕРЕХВАТ',minD:4000,maxD:5200,minLat:450,maxLat:1000,intercept:2000,speed:68},
+'mountain-long':{mode:'mountain',name:'ДОЛИНА • ДАЛЬНИЙ ВЫХОД',minD:6800,maxD:8500,minLat:900,maxLat:1600,intercept:3000,speed:82},
+'mountain-short':{mode:'mountain',name:'У ПОЛОСЫ • БЛИЖНИЙ ПЕРЕХВАТ',minD:4000,maxD:5000,minLat:450,maxLat:900,intercept:1900,speed:65}};
+const missionDef=()=>S.mission?MISSIONS[S.mission]:null;
+function missionInfo(){
+const target=aimW.clone().addScaledVector(axWorld,-S.interceptDist),delta=target.clone().sub(S.pos),hd=Math.hypot(delta.x,delta.z);
+const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld),lat=toAim.dot(axRight),gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(Math.hypot(toAim.x,toAim.z),1))*R2D-3.5;
+return {target,delta,hd,hdg:dirHdg(delta),along,lat,gsErr};}
+function setupMission(id){
+const m=MISSIONS[id],d=lerp(m.minD,m.maxD,Math.random()),side=Math.random()<.5?-1:1,lat=side*lerp(m.minLat,m.maxLat,Math.random());
+S.mission=id;S.missionCaptured=false;S.interceptDist=Math.min(m.intercept,d-1400);
+S.pos.copy(sternW).addScaledVector(axWorld,-d).addScaledVector(axRight,lat);
+S.pos.y=aimW.y+d*TAN35+lerp(30,180,Math.random());
+if(isMountain())S.pos.y=Math.max(S.pos.y,mountainGround(wToCarrier(S.pos))+GEAR_H+320);
+const target=aimW.clone().addScaledVector(axWorld,-S.interceptDist),delta=target.clone().sub(S.pos),hd=Math.hypot(delta.x,delta.z),hdg=dirHdg(delta);
+setAttitude(hdg,2,0);S.vel.copy(hdgDir(hdg)).multiplyScalar(m.speed);S.vel.y=clamp(delta.y/Math.max(hd/m.speed,1),-4,2);if(!isMountain())S.vel.add(carrier.vel);
+S.throttle=.24;S.apThrI=.24;S.gear=true;S.flaps=2;S.hook=!isMountain();S.at=true;
+S.radioFlags={marshal:true,three:true,ball:true};S.radioCall=5;
+setFreq(isMountain()?'TOWER':'MARSHAL');
+radio(isMountain()?'ВЫШКА':'МАРШАЛ','Азура двести семнадцатый, миссия «'+m.name+'». Следуйте к точке перехвата, затем курс '+Math.round(course)+', глиссада три и пять.','217, proceed to the intercept point, then establish on the approach.','atc');
+say('МИССИЯ: '+m.name+'. Точка перехвата отмечена на карте.','ap');}
+function startMission(id){
+const keys=Object.keys(MISSIONS);if(id==='random')id=keys[Math.floor(Math.random()*keys.length)];
+const m=MISSIONS[id];if(!m)return;resetFlight(m.mode,id);}
+function restartFlight(){if(S.mission)startMission(S.mission);else resetFlight(S.mode);}
+function resetFlight(mode,missionId=null){
 REPLAY.active=false;REPLAY.frames.length=0;REPLAY.lastSample=-Infinity;document.body.classList.remove('replay');
-scenario=mode;S.mode=mode;S.started=true;S.paused=false;S.crashed=false;S.onDeck=false;S.trapped=false;S.trapWire=-1;S.touch=null;S.resultShown=false;S.finished=false;
+scenario=mode;S.mode=mode;S.mission=missionId;S.missionCaptured=false;S.interceptDist=0;S.started=true;S.paused=false;S.crashed=false;S.onDeck=false;S.trapped=false;S.trapWire=-1;S.touch=null;S.resultShown=false;S.finished=false;
 S.bounces=0;S.runout=0;S.doneT=0;S.gsSamples=0;S.gsSum=0;S.maxG=0;S.minG=9;S.maxBank=0;S.callouts={};S.goAround=false;
-S.omega.set(0,0,0);S.brakes=false;S.spdBrk=false;S.stall=false;S.apDemo=false;S.shake=0;S.lookYaw=0;S.trapCamDone=false;S.prevLocal=null;
+S.omega.set(0,0,0);S.brakes=false;S.spdBrk=false;S.stall=false;S.shake=0;S.lookYaw=0;S.trapCamDone=false;S.prevLocal=null;
 S.gSm=1;S.gx=0;S.locT=0;S.gState='';
-S.apPhase='ЗАХОД';S.apAction='—';S.apThrI=.2;apVirtual.clear();
+S.apThrI=.2;
 S.radioFlags={};S.radioCall=0;
 RADIO.queue.length=0;stopSpeech();$('radioLog').innerHTML='';setFreq('APPROACH');
 carrier.pos.set(0,0,0);carrier.speed=isMountain()?0:10;updateCarrierFrame();
@@ -1482,14 +1491,12 @@ radio('ЭКИПАЖ','Круг, Азура двести семнадцатый, 
 radio('КРУГ','Двести семнадцатый, снижайтесь и выдерживайте три тысячи, скорость сто восемьдесят. Давление двадцать девять девяносто два.','217, descend and maintain three thousand, speed 180.','atc');
 radio('ЭКИПАЖ','Снижаюсь три тысячи, сто восемьдесят, двадцать девять девяносто два, двести семнадцатый.','Descend three thousand, 180, 217.','pilot');
 }
+if(missionId)setupMission(missionId);
 S.gearPos=S.gear?1:0;S.flapPos=S.flaps;S.hookPos=S.hook?1:0;
 S.n1=20+S.throttle*80;S.egt=350+S.n1*3.4;S.fuel=4200;S.fuelUsed=0;S.fuelFlow=0;S.vsSm=S.vel.y;S.radAlt=radioAltitude();
 S.camPos.copy(S.pos).add(V3(30,10,40));S.flybyInit=false;
 $('briefing').classList.remove('show');$('result').classList.remove('show');$('pauseOv').classList.remove('show');
 setCam('cockpit');syncPanel();initAudio();}
-function startAuto(mode){resetFlight(mode||'long');S.apDemo=true;S.at=true;S.apThrI=S.throttle;
-radio('ЭКИПАЖ','Двести семнадцатый, автопилот включён, прошу автоматический заход.','217, autopilot engaged, automatic recovery.','pilot');
-say(isMountain()?'Автопилот включён. Заход на полосу 26, после касания — автоматическое торможение.':'Автопилот включён. Янтарные клавиши — его нажатия. Посадка без выравнивания, в 3-й трос.','ap');syncPanel();}
 
 /* ---------- key hints ---------- */
 const CHIPS=[
@@ -1505,7 +1512,6 @@ const CHIPS=[
 {id:'wheel',codes:['Space'],k:'␣',label:'тормоз'},
 {id:'ptt',codes:['KeyV'],k:'V',label:'радио'},
 {id:'cam',codes:['KeyC','Digit1','Digit2','Digit3','Digit4','Digit5'],k:'C',label:'камера'},
-{id:'ap',codes:['KeyZ'],k:'Z',label:'автопилот'},
 {id:'panel',codes:['KeyL'],k:'L',label:'панель'},
 {id:'pause',codes:['KeyP'],k:'P',label:'пауза'},
 {id:'reset',codes:['KeyR'],k:'R',label:'заново'},
@@ -1537,7 +1543,7 @@ $('keysClose').addEventListener('click',closeKeys);
 $('keysBtn').addEventListener('click',()=>{if($('keysModal').classList.contains('show'))closeKeys();else openKeys();});
 function pulseChips(){
 CHIPS.forEach(c=>chipEls[c.id].classList.remove('pulse'));
-if(!S.started||S.paused||S.crashed||S.onDeck||S.trapped||S.apDemo)return;
+if(!S.started||S.paused||S.crashed||S.onDeck||S.trapped)return;
 const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
 if(along>0||along<-3500)return;
 if(!S.gear){chipEls.gear.classList.add('pulse');return;}
@@ -1547,26 +1553,6 @@ if(!S.at){chipEls.at.classList.add('pulse');return;}
 const hd=Math.hypot(toAim.x,toAim.z);
 const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
 if(gsErr<-.7||gsErr>.8)chipEls.thr.classList.add('pulse');}
-function apFlashConfig(id,label){
-flashChip(id);
-if(id==='gear'||id==='hook'){const b=$(id==='gear'?'gearBtn':'hookBtn');b.classList.remove('apcmd');void b.offsetWidth;b.classList.add('apcmd');setTimeout(()=>b.classList.remove('apcmd'),850);}
-if(id==='flap'){const b=$('flapSeg').querySelector('button[data-f="'+S.flaps+'"]');if(b){b.classList.remove('apcmd');void b.offsetWidth;b.classList.add('apcmd');setTimeout(()=>b.classList.remove('apcmd'),850);}}
-S.apAction=label;say('Автопилот: '+label,'ap');}
-function updateApVisuals(){
-const on=S.apDemo&&S.started&&!S.crashed&&!S.resultShown;
-$('apStrip').classList.toggle('show',on);
-$('apTopBtn').classList.toggle('on',on);
-$('apTopBtn').querySelector('span').textContent=on?'АВТОПИЛОТ ВКЛ':'АВТОПИЛОТ';
-const big=$('apBigBtn');big.classList.toggle('on',on);
-big.textContent=on?'■ ВЫКЛЮЧИТЬ АВТОПИЛОТ — Z':'✈ ВКЛЮЧИТЬ АВТОПИЛОТ — Z';
-$('qAp').classList.toggle('on',on);$('qAp').classList.toggle('amber',on);
-if(on){$('apPhase').textContent=S.apPhase;$('apAction').textContent=S.apAction;}
-document.querySelectorAll('#apKeys .vk').forEach(el=>el.classList.toggle('on',on&&apVirtual.has(el.dataset.vk)));
-CHIPS.forEach(c=>{const el=chipEls[c.id];
-const phys=c.codes.some(code=>S.keys[code]);
-const virt=on&&c.codes.some(code=>apVirtual.has(code));
-el.classList.toggle('active',phys);el.classList.toggle('ap',virt&&!phys);});}
-
 /* ---------- input ---------- */
 addEventListener('keydown',e=>{
 if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','F1'].includes(e.code))e.preventDefault();
@@ -1575,12 +1561,11 @@ if(e.code==='F1'){openKeys();return;}
 if(e.code==='KeyK'){S.railOn=!S.railOn;document.body.classList.toggle('railoff',!S.railOn);syncPanel();return;}
 if(e.code==='KeyL'){togglePanel();return;}
 if(!S.started)return;
-if(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)&&S.apDemo){S.apDemo=false;apVirtual.clear();say('Автопилот отключён — управление вручную','warn');radio('ЭКИПАЖ','Двести семнадцатый, автопилот выключен, захожу вручную.','217, autopilot off, manual recovery.','pilot');syncPanel();}
 switch(e.code){
 case 'KeyG':toggleGear();break;case 'KeyF':cycleFlaps();break;case 'KeyH':toggleHook();break;case 'KeyT':toggleAT();break;
 case 'KeyB':S.spdBrk=!S.spdBrk;say(S.spdBrk?'Воздушный щиток выпущен':'Щиток убран');syncPanel();break;
-case 'KeyV':pttCall();break;case 'KeyZ':toggleAP();break;
-case 'KeyC':cycleCam();break;case 'KeyP':togglePause();break;case 'KeyR':resetFlight(S.mode);break;case 'KeyM':toggleMute();break;
+case 'KeyV':pttCall();break;
+case 'KeyC':cycleCam();break;case 'KeyP':togglePause();break;case 'KeyR':restartFlight();break;case 'KeyM':toggleMute();break;
 case 'Digit1':setCam('cockpit');break;case 'Digit2':setCam('chase');break;case 'Digit3':setCam('wing');break;case 'Digit4':setCam('lso');break;case 'Digit5':setCam('flyby');break;}});
 addEventListener('keyup',e=>{S.keys[e.code]=false;});
 addEventListener('blur',()=>{S.keys={};});
@@ -1602,8 +1587,7 @@ glC.addEventListener('pointerdown',e=>{if(!S.started)return;S.drag.active=true;S
 glC.addEventListener('pointermove',e=>{if(!S.drag.active)return;
 if(S.cam==='cockpit'){S.lookYaw=clamp(S.lookYaw-(e.clientX-S.drag.ox)*.0035,-1.15,1.15);
 S.drag.ox=e.clientX;S.drag.oy=e.clientY;
-}else{S.stick.active=true;S.stick.x=clamp((e.clientX-S.drag.ox)/80,-1,1);S.stick.y=clamp(-(e.clientY-S.drag.oy)/80,-1,1);
-if(S.apDemo&&(Math.abs(S.stick.x)>.15||Math.abs(S.stick.y)>.15)){S.apDemo=false;apVirtual.clear();say('Автопилот отключён — управление вручную','warn');syncPanel();}}});
+}else{S.stick.active=true;S.stick.x=clamp((e.clientX-S.drag.ox)/80,-1,1);S.stick.y=clamp(-(e.clientY-S.drag.oy)/80,-1,1);}});
 const dragEnd=()=>{S.drag.active=false;S.stick.active=false;S.stick.x=0;S.stick.y=0;};
 glC.addEventListener('pointerup',dragEnd);glC.addEventListener('pointercancel',dragEnd);
 glC.addEventListener('wheel',e=>{if(!S.started)return;e.preventDefault();
@@ -1617,7 +1601,6 @@ function touchStick(e){const r=stickEl.getBoundingClientRect();
 const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
 const m=Math.min(1,Math.hypot(dx,dy)/58),a=Math.atan2(dy,dx);
 S.stick.active=true;S.stick.x=Math.cos(a)*m;S.stick.y=-Math.sin(a)*m;
-if(S.apDemo&&m>.2){S.apDemo=false;apVirtual.clear();say('Автопилот отключён — управление вручную','warn');syncPanel();}
 knob.style.transform='translate(calc(-50% + '+Math.cos(a)*m*42+'px), calc(-50% + '+Math.sin(a)*m*42+'px))';}
 const thrEl=$('touchThr');let thrTouch=false;
 thrEl.addEventListener('pointerdown',e=>{thrTouch=true;thrEl.setPointerCapture(e.pointerId);setTouchThr(e);});
@@ -1631,11 +1614,6 @@ function toggleGear(){S.gear=!S.gear;say(S.gear?'Шасси выпущены':'�
 function cycleFlaps(){S.flaps=(S.flaps+1)%3;say('Закрылки: '+['убраны','положение ПОЛ.','посадочные'][S.flaps]);syncPanel();}
 function toggleHook(){S.hook=!S.hook;say(S.hook?'Посадочный крюк выпущен':'Крюк убран',S.hook?'good':'warn');syncPanel();}
 function toggleAT(){S.at=!S.at;say(S.at?'A/T включена — автотяга держит AoA 8°':'A/T выключена',S.at?'good':undefined);syncPanel();}
-function toggleAP(){if(!S.started){startAuto('long');return;}
-S.apDemo=!S.apDemo;apVirtual.clear();
-if(S.apDemo){S.at=true;S.apThrI=S.throttle;S.apAction='Захват глиссады';radio('ЭКИПАЖ','Двести семнадцатый, автопилот включён, автоматический заход.','217, autopilot engaged.','pilot');}
-else{say('Автопилот выключен — управление вручную','warn');S.apAction='—';radio('ЭКИПАЖ','Двести семнадцатый, автопилот выключен, вручную.','217, autopilot off, manual.','pilot');}
-syncPanel();}
 function setCam(c){S.cam=c;$('camSel').value=c;$('qCam').value=c;S.flybyInit=false;
 document.body.classList.toggle('cockpit',c==='cockpit');
 $('ck').style.display=c==='cockpit'?'block':'none';
@@ -1643,7 +1621,7 @@ jet.g.visible=c!=='cockpit';jet.fus.visible=c!=='wing';
 if(c!=='cockpit')S.lookYaw=0;}
 function cycleCam(){const a=['cockpit','chase','wing','lso','flyby'];setCam(a[(a.indexOf(S.cam)+1)%a.length]);say('Камера: '+$('camSel').selectedOptions[0].text);}
 function togglePause(){if(!S.started||S.crashed||S.resultShown)return;S.paused=!S.paused;$('pauseOv').classList.toggle('show',S.paused);if(S.paused)stopSpeech();}
-function goAround(){if(S.onDeck||S.trapped||S.crashed)return;S.goAround=true;S.throttle=1;S.apThrI=1;S.at=false;S.apDemo=false;apVirtual.clear();
+function goAround(){if(S.onDeck||S.trapped||S.crashed)return;S.goAround=true;S.throttle=1;S.apThrI=1;S.at=false;
 if(S.flaps===2)S.flaps=1;
 radio('ЭКИПАЖ','Двести семнадцатый, ухожу на второй круг, набираю высоту.','217, going around, climbing.','pilot');
 radio('ВЫШКА','Двести семнадцатый, понял, набирайте три тысячи, заходите повторно.','217, roger, climb three thousand, re-enter.','atc');
@@ -1691,8 +1669,6 @@ $('spdBrkBtn').addEventListener('click',()=>{S.spdBrk=!S.spdBrk;syncPanel();});
 $('atBtn').addEventListener('click',toggleAT);$('qAt').addEventListener('click',toggleAT);
 $('gearBtn').addEventListener('click',toggleGear);$('qGear').addEventListener('click',toggleGear);
 $('hookBtn').addEventListener('click',toggleHook);$('qHook').addEventListener('click',toggleHook);
-$('apBigBtn').addEventListener('click',toggleAP);$('apTopBtn').addEventListener('click',toggleAP);
-$('apOffBtn').addEventListener('click',()=>{if(S.apDemo)toggleAP();});$('qAp').addEventListener('click',toggleAP);
 $('flapSeg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{S.flaps=+b.dataset.f;syncPanel();}));
 $('qFlap').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{S.flaps=+b.dataset.f;syncPanel();}));
 $('camSel').addEventListener('change',e=>setCam(e.target.value));
@@ -1717,16 +1693,15 @@ radio('ВЫШКА','Двести семнадцатый, погода: вете�
 $('togaBtn').addEventListener('click',goAround);
 $('shortBtn').addEventListener('click',()=>resetFlight('short'));
 $('restartBtn').addEventListener('click',()=>resetFlight('long'));
-$('qRestart').addEventListener('click',()=>resetFlight(S.mode));
+$('qRestart').addEventListener('click',restartFlight);
 $('pauseBtn').addEventListener('click',togglePause);$('qPause').addEventListener('click',togglePause);
 $('resumeBtn').addEventListener('click',togglePause);
 $('startLong').addEventListener('click',()=>resetFlight('long'));
 $('startShort').addEventListener('click',()=>resetFlight('short'));
 $('startMountain').addEventListener('click',()=>resetFlight('mountain'));
-$('startAuto').addEventListener('click',()=>startAuto('long'));
-$('resShort').addEventListener('click',()=>resetFlight(S.mode));
-$('resLong').addEventListener('click',()=>resetFlight(S.mode));
-$('resAuto').addEventListener('click',()=>startAuto(S.mode));
+$('startMission').addEventListener('click',()=>startMission($('missionSel').value));
+$('resShort').addEventListener('click',restartFlight);
+$('resMission').addEventListener('click',()=>startMission($('resMissionSel').value));
 $('helpBtn').addEventListener('click',()=>{$('help').classList.add('show');if(S.started&&!S.paused)togglePause();});
 $('helpClose').addEventListener('click',()=>{$('help').classList.remove('show');if(S.paused)togglePause();});
 $('tGear').addEventListener('click',toggleGear);$('tFlap').addEventListener('click',cycleFlaps);
@@ -1839,7 +1814,6 @@ const sndSplash=()=>{noiseBurst(.9,900,200,.6);};
 const sndGood=()=>{blip(523,.18,'sine',.13);blip(659,.18,'sine',.13,.14);blip(784,.34,'sine',.15,.28);};
 const sndWave=()=>{for(let i=0;i<3;i++){blip(620,.14,'square',.07,i*.3);blip(440,.14,'square',.07,i*.3+.15);}};
 const sndDing=()=>{blip(880,.25,'sine',.1);blip(1320,.3,'sine',.06,.05);};
-const sndAp=()=>{blip(1046,.12,'sine',.09);blip(1568,.16,'sine',.07,.09);};
 const sndClick=()=>{noiseBurst(.05,2400,1400,.16,'bandpass',2.2);};
 const sndSquelch=()=>{noiseBurst(.13,1800,900,.10,'bandpass',1.6);};
 const sndG=()=>{blip(180,.5,'sine',.10);noiseBurst(.5,600,180,.10);};
@@ -2033,55 +2007,13 @@ S.tas=tas*1.94384;S.ias=tas*Math.sqrt(rho/RHO)*1.94384;S.gs=Math.hypot(S.vel.x,S
 S.vsSm=lerp(S.vsSm,S.vel.y,1-Math.exp(-dt*3));S.radAlt=radioAltitude();
 S.headwind=-w.dot(axWorld);S.crosswind=w.dot(axRight);
 }
-function apControl(dt){
-apVirtual.clear();
-const toAim=S.pos.clone().sub(aimW);
-const along=toAim.dot(axWorld);const dist=-along;
-const V=Math.max(S.vel.length(),20);
-const f=_f.set(0,0,-1).applyQuaternion(S.quat);
-const hd=dirHdg(f);
-const bank=-Math.asin(clamp(_r.set(1,0,0).applyQuaternion(S.quat).y,-1,1))*R2D;
-let spdT;
-if(dist>5200){spdT=96;if(S.flaps<1){S.flaps=1;apFlashConfig('flap','закрылки ПОЛ.');}}
-else if(dist>3200){spdT=82;
-if(S.flaps<1){S.flaps=1;apFlashConfig('flap','закрылки ПОЛ.');}
-if(!S.gear){S.gear=true;apFlashConfig('gear','шасси выпущены');sndAp();}
-if(!isMountain()&&!S.hook){S.hook=true;apFlashConfig('hook','крюк выпущен');sndAp();}}
-else if(dist>1600){spdT=70;if(S.flaps<2){S.flaps=2;apFlashConfig('flap','закрылки ПОСАД.');sndAp();}}
-else{spdT=62;if(S.flaps<2){S.flaps=2;apFlashConfig('flap','закрылки ПОСАД.');}
-if(!S.gear){S.gear=true;apFlashConfig('gear','шасси выпущены');}
-if(!isMountain()&&!S.hook){S.hook=true;apFlashConfig('hook','крюк выпущен');}}
-const err=spdT-S.tas/1.94384;
-S.apThrI=clamp(S.apThrI+err*.04*dt,0,1);
-const prevThr=S.throttle;
-S.throttle=clamp(.28+S.apThrI+err*.012,0,1);
-const thrRate=(S.throttle-prevThr)/Math.max(dt,1e-4);
-if(thrRate>.012)apVirtual.add('ShiftLeft');else if(thrRate<-.012)apVirtual.add('ControlLeft');
-const lat=toAim.dot(axRight);
-const vLatAim=carrier.vel.dot(axRight);
-const desiredLat=clamp(-lat*.07,-9,9)+vLatAim;
-const hdgCmd=course+Math.asin(clamp(desiredLat/V,-.30,.30))*R2D;
-const hdgErr=wrap180(hdgCmd-hd);
-const bankCmd=clamp(hdgErr*1.25,-20,20);
-const roll=clamp((bankCmd-bank)*.11,-1,1);
-if(roll>.06)apVirtual.add('KeyD');else if(roll<-.06)apVirtual.add('KeyA');
-const hAbove=S.pos.y-aimW.y;
-const e=hAbove-dist*TAN35,glideVS=clamp(-V*SIN35-e*.22,-13,1.5);
-const flare=isMountain()&&hAbove<14&&dist<350,targetVS=flare?Math.max(glideVS,-1.6):glideVS;
-const gamma=Math.asin(clamp(targetVS/V,-.45,.45));
-const q=.5*airDensity()*V*V;
-const ge=1+.1*clamp(1-(S.pos.y-(isMountain()?MT_Y:DECK_Y))/14,0,1);
-const CLreq=massNow()*G/Math.max(q*WING*ge,1),clBase=lerp(CL0[Math.floor(S.flapPos)],CL0[Math.ceil(S.flapPos)],S.flapPos%1);
-const aoaReq=clamp((CLreq-clBase)/CLA,-.04,.20);
-const pitchT=(gamma+aoaReq)*R2D;
-const pitchNow=Math.asin(clamp(f.y,-1,1))*R2D;
-const pitch=clamp((pitchT-pitchNow)*.45,-1,1);
-if(pitch>.06)apVirtual.add('KeyW');else if(pitch<-.06)apVirtual.add('KeyS');
-if(dist>3200){S.apPhase='ЗАХОД';S.apAction='снижение к глиссаде • '+Math.round(spdT*1.94384)+' уз';}
-else if(dist>700){S.apPhase='ФИНАЛ 3.5°';S.apAction='глиссада '+(e>0?'+':'')+e.toFixed(0)+' м • осевая '+(lat>0?'+':'')+lat.toFixed(0)+' м';}
-else if(dist>-40){S.apPhase=isMountain()?(flare?'ВЫРАВНИВАНИЕ':'У ПОЛОСЫ'):'У ПАЛУБЫ';S.apAction=isMountain()?(flare?'плавное касание • до 2 м/с':'касание в зоне разметки'):'без выравнивания — прижим к палубе';}
-else{S.apPhase='КАСАНИЕ';S.apAction=isMountain()?'выкат и торможение':'ловля троса';}
-return {pitch,roll,yaw:0};}
+function updateMission(){
+if(!S.mission||S.missionCaptured||S.crashed||S.onDeck||S.trapped)return;
+const mi=missionInfo(),f=_f.set(0,0,-1).applyQuaternion(S.quat),hdgErr=Math.abs(wrap180(course-dirHdg(f)));
+if(mi.along<-700&&mi.along>-6000&&Math.abs(mi.lat)<45&&Math.abs(mi.gsErr)<.55&&hdgErr<14){
+S.missionCaptured=true;S.radioFlags.roger=false;
+radio(isMountain()?'ВЫШКА':'ПОСАДКА',isMountain()?'Двести семнадцатый, глиссаду и осевую заняли. Продолжайте к полосе два шесть, перед порогом выравнивание.':'Двести семнадцатый, глиссаду и осевую заняли. Продолжайте к палубе, без выравнивания.','217, established on final, continue.','atc');
+say('ГЛИССАДА ЗАХВАЧЕНА • Продолжайте посадку','good');}}
 function stepPhysics(dt){
 S.time+=dt;
 carrier.pos.addScaledVector(hdgDir(carrier.heading),carrier.speed*dt);
@@ -2090,9 +2022,8 @@ updateCarrierFrame();radar.rotation.y+=dt*1.4;
 recordReplayFrame();
 if(S.crashed)return;
 updateSystems(dt);
-if(S.onDeck||S.trapped){apVirtual.clear();S.apPhase=S.trapped?'ЗАЦЕПЛЕНИЕ':isMountain()?'ПОЛОСА':'ПАЛУБА';S.apAction=S.trapped?('трос №'+(S.trapWire+1)+' — торможение'):isMountain()?'выкат по полосе':'пробег по палубе';deckDynamics(dt);return;}
-let ctl;
-if(S.apDemo)ctl=apControl(dt);else{apVirtual.clear();ctl=readControls(dt);}
+if(S.onDeck||S.trapped){deckDynamics(dt);return;}
+const ctl=readControls(dt);
 _f.set(0,0,-1).applyQuaternion(S.quat);_u.set(0,1,0).applyQuaternion(S.quat);_r.set(1,0,0).applyQuaternion(S.quat);
 const wv=windVec(),rho=airDensity();
 _va.copy(S.vel).sub(wv);
@@ -2111,7 +2042,7 @@ if(S.aoa>stallAoA){const b=(S.aoa-stallAoA)*2;tx+=(Math.random()-.5)*b*.6;tz+=(M
 const k=1-Math.exp(-4.5*dt);
 S.omega.x=lerp(S.omega.x,tx,k);S.omega.y=lerp(S.omega.y,ty,k);S.omega.z=lerp(S.omega.z,tz,k);
 _q.set(S.omega.x*dt/2,S.omega.y*dt/2,S.omega.z*dt/2,1);S.quat.multiply(_q).normalize();
-if(S.at&&!S.apDemo){const err=.14-S.aoa;S.throttle=clamp(S.throttle+err*1.1*dt,.05,.9);S.apThrI=S.throttle;}
+if(S.at){const err=.14-S.aoa;S.throttle=clamp(S.throttle+err*1.1*dt,.05,.9);S.apThrI=S.throttle;}
 const fi=Math.floor(S.flapPos),fj=Math.min(2,fi+1),ft=S.flapPos-fi,cl0=lerp(CL0[fi],CL0[fj],ft),flapCD=lerp(FLAP_CD[fi],FLAP_CD[fj],ft);
 let CL=cl0+CLA*S.aoa-(S.spdBrk?.3:0);
 if(S.aoa>stallAoA)CL=(cl0+CLA*stallAoA)*Math.max(arcade?.5:.3,1-(S.aoa-stallAoA)*3);
@@ -2127,7 +2058,7 @@ S.gload=clamp(L/(m*G),-4,9);S.maxG=Math.max(S.maxG,S.gload);S.minG=Math.min(S.mi
 if(S.gload>6){crash('Разрушение конструкции: перегрузка больше 6 g','air');return;}
 S.vel.addScaledVector(acc,dt);S.pos.addScaledVector(S.vel,dt);S.vs=S.vel.y;
 S.overspeed=S.ias>330;if(S.ias>425){crash('Превышение предельной скорости','air');return;}
-checkCollisions();
+checkCollisions();if(!S.crashed)updateMission();
 const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld);
 if(along<0&&along>-2200&&S.gear){
 const hd=Math.hypot(toAim.x,toAim.z),gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
@@ -2176,13 +2107,12 @@ if(S.deckS<2&&S.deckSpeed<carrier.speed+2)crash('Самолёт скатился
 function runwayDynamics(dt){
 const ctl=readControls(dt);
 S.gx=0;
-if(S.apDemo){S.throttle=0;S.apThrI=0;S.at=false;S.brakes=true;S.apPhase='ВЫКАТ';S.apAction='торможение до полной остановки';}
 const thr=thrustN((S.n1-20)/80);
 let acc=thr/massNow()-.45;
 if(S.brakes)acc-=5.5;
 S.deckSpeed=Math.max(0,S.deckSpeed+acc*dt);
 S.deckS+=S.deckSpeed*dt;S.runout=Math.max(0,S.deckS-S.touch.s);
-S.deckLat=S.apDemo?lerp(S.deckLat,0,1-Math.exp(-2.5*dt)):clamp(S.deckLat+ctl.yaw*Math.min(3,S.deckSpeed*.05)*dt,-60,60);
+S.deckLat=clamp(S.deckLat+ctl.yaw*Math.min(3,S.deckSpeed*.05)*dt,-60,60);
 placeOnDeck();
 if(S.deckS>MT_LEN-5){crash('Выкат за пределы горной полосы','deck');return;}
 if(Math.abs(S.deckLat)>MT_WIDTH/2+1){crash('Сход с полосы на горный рельеф','deck');return;}
@@ -2257,7 +2187,7 @@ if(loc.y<=mountainGround(loc)+GEAR_H){crash('Столкновение с гор�
 function crash(reason,kind){
 if(S.crashed)return;
 S.crashed=true;S.finished=true;S.crashReason=reason;S.crashKind=kind;S.onDeck=false;S.trapped=false;S.shake=1.6;
-S.apDemo=false;apVirtual.clear();S.gx=0;
+S.gx=0;
 RADIO.queue.length=0;stopSpeech();
 flash('#ff4757',.4);
 if(kind==='water'){splash(S.pos);sndSplash();}else{explosion(S.pos);sndCrash();}
@@ -2413,17 +2343,16 @@ const r=reason.toLowerCase();
 if(r.includes('g-loc'))return '<b>Потеря сознания от перегрузки.</b>Blood уходит от головы: сначала серая пелена, потом туннель и темнота. Увидели «ТУННЕЛЬНОЕ ЗРЕНИЕ» — <b>немедленно отпустите штурвал</b> и разгрузите самолёт до 1 g.';
 if(r.includes('перегрузка больше'))return '<b>Разрушение конструкции.</b> Тянуть штурвал на большой скорости нельзя: перегрузка растёт как квадрат скорости. Работайте плавно, следите за G-метром.';
 if(r.includes('корму'))return 'Вы шли <b>ниже глиссады</b> и срезали корму. Держите «шарик» между зелёными: красный — <b>тягу добавить (Shift)</b> и нос вверх (W).';
-if(r.includes('без выпущенного шасси'))return 'Шасси не выпущены. На финале <b>G</b> — три зелёных на EICAS. Автопилот выпускает их сам на 4 км.';
+if(r.includes('без выпущенного шасси'))return 'Шасси не выпущены. На финале <b>G</b> — три зелёных на EICAS. Выпустите шасси заранее, за 4 км.';
 if(r.includes('вертикальная скорость')||r.includes('разрушение шасси'))return isMountain()?'<b>Разрушение шасси при касании быстрее 5 м/с.</b> Для горного аэродрома норма — <b>1–2 м/с</b>; выше 3 м/с посадка считается жёсткой. Перед касанием плавно выровняйте самолёт и уменьшите снижение.':'<b>Жёсткое касание</b> (больше 6.5 м/с). Норма для палубы — <b>3–4 м/с</b>: держите 3.5° и ~120 уз.';
 if(r.includes('обрыв троса'))return 'Зацеп на <b>большой скорости</b>. Держите ~120 уз, закрылки ПОСАД. (F).';
 if(r.includes('бортом')||r.includes('надстройкой'))return 'Ушли <b>в сторону от осевой</b>. Ромб локализатора — по центру: правее — крен влево (A).';
 if(r.includes('океан')||r.includes('недолёт'))return '<b>Недолёт.</b> Не бросайте тягу рано: 3.5° и ~120 уз до касания, <b>без выравнивания</b>.';
 if(r.includes('скатился'))return 'Потеряли скорость на палубе. После касания — <b>полная тяга</b> (Shift), трос сам остановит.';
 if(r.includes('скорости'))return '<b>Превышение скорости.</b> Тягу убрать (Ctrl), щиток (B), до 120 уз к финалу.';
-return isMountain()?'Повторите заход на <b>полосу 26</b>: держите глиссаду 3.5° и после касания тормозите <b>Пробелом</b>.':'Посмотрите <b>автопосадку</b> — автопилот покажет каждое нажатие и зацепит 3-й трос.';}
+return isMountain()?'Повторите заход на <b>полосу 26</b>: держите глиссаду 3.5° и после касания тормозите <b>Пробелом</b>.':'Держите <b>глиссаду 3.5°</b> и ~120 уз, крюк выпущен — и зацепите <b>3-й трос</b>.';}
 const RES_HINTS=[
-{k:'Z',t:'автопосадка',fn:()=>startAuto(S.mode),ap:true},
-{k:'R',t:'повторить заход',fn:()=>resetFlight(S.mode)},
+{k:'R',t:'повторить заход',fn:restartFlight},
 {k:'L',t:'панель',fn:togglePanel},
 {k:'C',t:'камера',fn:()=>{if(!S.started)resetFlight('short');cycleCam();}},
 {k:'F1',t:'карта клавиш',fn:()=>{$('result').classList.remove('show');openKeys();}}];
@@ -2437,8 +2366,8 @@ function showResult(ok){
 if(S.resultShown)return;
 S.resultShown=true;
 RADIO.queue.length=0;stopSpeech();
-const gi=gradeInfo(),mountain=isMountain();
-$('resSub').textContent=ok?'РАЗБОР ЗАХОДА • '+(mountain?'ГОРНЫЙ АЭРОДРОМ • RWY 26':'CVN-76'):'ПРОИСШЕСТВИЕ • AZURA 217';
+const gi=gradeInfo(),mountain=isMountain(),md=missionDef();
+$('resSub').textContent=ok?'РАЗБОР ЗАХОДА • '+(md?md.name+' • ':'')+(mountain?'ГОРНЫЙ АЭРОДРОМ • RWY 26':'CVN-76'):'ПРОИСШЕСТВИЕ • AZURA 217';
 const rg=$('resGrade');
 lbNewId=null;$('resRecordNote').classList.remove('show');
 if(ok){rg.textContent=gi.grade+' • '+gi.score+'/100';rg.className=gi.cls;$('resLso').textContent=gi.lso;}
@@ -2455,7 +2384,7 @@ items.push([mountain?'ПОЛОСА':'ТРОС',mountain?'26 • 1800 м':'№'+g
 ['МАКС. +G',S.maxG.toFixed(1)+'<small> g</small>'],['МИН. −G',(S.minG<9?S.minG:0).toFixed(1)+'<small> g</small>']);
 const prevBest=bestOf('all');
 const rec={id:'u'+Date.now(),ts:Date.now(),name:'ВЫ • AZ-217',src:'you',score:gi.score,grade:gi.grade,
-wire:gi.wire,sink:S.touch.sink,speed:S.touch.speed,lat:S.touch.lat,mode:S.apDemo?'auto':'manual',wind:S.wind,sea:S.sea};
+wire:gi.wire,sink:S.touch.sink,speed:S.touch.speed,lat:S.touch.lat,mode:'manual',wind:S.wind,sea:S.sea};
 addRecord(rec);lbNewId=rec.id;
 if(!prevBest||gi.score>prevBest.score)$('resRecordNote').classList.add('show');
 lbFilter='all';$('lbFilter').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.f==='all'));
@@ -2689,7 +2618,7 @@ g.fillStyle='#ff4fd8';g.beginPath();g.moveTo(lx,404);g.lineTo(lx-7,412);g.lineTo
 for(let i=-2;i<=2;i++){g.strokeStyle='#8fb8cf';g.beginPath();g.arc(cx+i*40,408,2,0,7);g.stroke();}}
 g.font='bold 15px "Share Tech Mono",monospace';g.textAlign='left';
 g.fillStyle=S.at?'#3ddc84':'#8fb8cf';g.fillText(S.at?'SPD':'—',30,30);
-g.fillStyle=S.apDemo?'#3ddc84':'#8fb8cf';g.textAlign='center';g.fillText(S.apDemo?'LOC':'HDG',cx,30);
+g.fillStyle='#8fb8cf';g.textAlign='center';g.fillText('HDG',cx,30);
 g.fillStyle=along>-4000?'#3ddc84':'#8fb8cf';g.textAlign='right';g.fillText(along>-4000?'G/S':'VNAV',482,30);
 g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.textAlign='left';
 g.fillText('FLP '+['UP','HALF','FULL'][S.flaps],30,52);
@@ -2698,7 +2627,6 @@ g.fillStyle=gearMoving?'#ffb347':S.gearPos>.95?'#3ddc84':'#8fb8cf';g.fillText(ge
 g.fillStyle=hookMoving?'#ffb347':S.hookPos>.95?'#3ddc84':'#8fb8cf';g.fillText(hookMoving?'HOOK ••':S.hookPos>.95?'HOOK DN':'HOOK UP',220,52);
 const gcol=S.gSm>4.2?'#ff4757':S.gSm>3?'#ffb347':S.gSm<-.8?'#ff6b7a':'#3ddc84';
 g.fillStyle=gcol;g.font='bold 15px "Share Tech Mono",monospace';g.textAlign='right';g.fillText('G '+S.gSm.toFixed(1),482,52);
-if(S.apDemo){g.fillStyle='#ffd98e';g.font='bold 14px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('A/P CMD',cx,74);}
 if(S.stall&&Math.sin(S.time*10)>0){g.fillStyle='#ff4757';g.font='bold 26px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('STALL',cx,120);}
 if(S.overspeed&&Math.sin(S.time*10)>0){g.fillStyle='#ff4757';g.font='bold 22px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('OVERSPEED',cx,150);}
 const gl=g.createLinearGradient(0,0,512,512);gl.addColorStop(0,'rgba(255,255,255,.07)');gl.addColorStop(.35,'rgba(255,255,255,0)');
@@ -2783,13 +2711,12 @@ g.fillStyle=S.fuel<600?'#ff4757':'#3ddc84';g.fillText('FUEL '+Math.round(S.fuel)
 g.fillStyle='#8fb8cf';g.fillText('USED '+Math.round(S.fuelUsed)+' KG  QNH '+S.qnh,300,318);
 g.fillStyle=S.antiIce?'#5ec8ff':'#3a4a58';g.fillText('ANTI-ICE '+(S.antiIce?'ON':'OFF'),300,338);
 g.fillStyle=RADIO.on&&inFlight()?'#5ec8ff':'#3a4a58';g.fillText('COM '+(RADIO.on&&inFlight()?'RU':'IDLE'),300,356);
-if(S.apDemo){g.fillStyle='#ffd98e';g.font='bold 13px "Share Tech Mono",monospace';g.textAlign='right';g.fillText('A/P CMD',476,356);}
 const gl=g.createLinearGradient(0,0,512,384);gl.addColorStop(0,'rgba(255,255,255,.06)');gl.addColorStop(.4,'rgba(255,255,255,0)');
 g.fillStyle=gl;g.fillRect(0,0,512,384);}
 function drawMCP(){
 const g=mcpG;g.clearRect(0,0,1024,96);g.fillStyle='#15191f';g.fillRect(0,0,1024,96);
 g.fillStyle='rgba(255,255,255,.05)';g.fillRect(0,0,1024,2);g.textBaseline='middle';
-const items=[['SPD','121',S.at],['HDG',String(Math.round(course)).padStart(3,'0'),S.apDemo],['ALT','G/S 3.5',S.apDemo],['A/T',S.at?'ARM':'OFF',S.at],['APP',S.apDemo?'ON':'OFF',S.apDemo],['G-LIM',S.diff==='real'?'5.3':'5.8',true]];
+const items=[['SPD','121',S.at],['HDG',String(Math.round(course)).padStart(3,'0'),false],['ALT','G/S 3.5',false],['A/T',S.at?'ARM':'OFF',S.at],['APP','OFF',false],['G-LIM',S.diff==='real'?'5.3':'5.8',true]];
 items.forEach(([k,v,on],i)=>{const x=30+i*168;
 g.fillStyle='#8fb8cf';g.font='16px "Share Tech Mono",monospace';g.textAlign='left';g.fillText(k,x,20);
 g.fillStyle=on?'#3ddc84':'#ffb347';g.font='bold '+(i===2?22:30)+'px "Share Tech Mono",monospace';g.fillText(v,x,58);
@@ -2883,7 +2810,7 @@ g.fillStyle='rgba(255,220,180,'+(0.12*(1-night))+')';g.fillRect(0,panelTop,W,3);
 g.fillStyle='rgba(0,0,0,.5)';g.fillRect(0,panelTop+glaH-3,W,3);
 const mw=W*.46,mh=H*.038;
 g.drawImage(mcpC,W*.5-mw/2,panelTop+H*.006,mw,mh);
-const ann=[['GEAR',S.gearPos>.9,'#3ddc84'],['HOOK',S.hookPos>.9,'#3ddc84'],['A/T',S.at,'#3ddc84'],['A/P',S.apDemo,'#ffd98e'],['G-LIM',GFX.black>.12||GFX.red>.1,'#a06bff'],['STALL',S.stall,'#ff4757']];
+const ann=[['GEAR',S.gearPos>.9,'#3ddc84'],['HOOK',S.hookPos>.9,'#3ddc84'],['A/T',S.at,'#3ddc84'],['G-LIM',GFX.black>.12||GFX.red>.1,'#a06bff'],['STALL',S.stall,'#ff4757']];
 ann.forEach(([t,on,c],i)=>{const x=W*.05+i*W*.034,y=panelTop+glaH*.44;
 g.fillStyle=on?c:'#1a2028';rr(g,x,y-8,W*.028,16,3);g.fill();
 g.strokeStyle='#0a0d11';g.lineWidth=1;rr(g,x,y-8,W*.028,16,3);g.stroke();
@@ -2944,8 +2871,8 @@ g.strokeStyle='#39424c';g.lineWidth=4;g.beginPath();g.moveTo(0,0);g.lineTo(0,-tq
 g.fillStyle=S.spdBrk?'#ffb347':'#8fb8cf';rr(g,-5,-tqH*.44-7,10,10,3);g.fill();g.restore();
 g.fillStyle='#6f97ad';g.fillText('SPD',bx-10,tqY+12);
 const yx=W*.135,yy=H*1.03;
-const rollIn=clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x+(S.apDemo&&apVirtual.has('KeyD')?.5:0)-(S.apDemo&&apVirtual.has('KeyA')?.5:0),-1,1);
-const pitchIn=clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y+(S.apDemo&&apVirtual.has('KeyW')?.5:0)-(S.apDemo&&apVirtual.has('KeyS')?.5:0),-1,1);
+const rollIn=clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x,-1,1);
+const pitchIn=clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y,-1,1);
 g.save();g.translate(yx,yy);g.rotate(-rollIn*.42);g.translate(0,pitchIn*11);
 const colG=g.createLinearGradient(-14,0,14,0);colG.addColorStop(0,'#0d1116');colG.addColorStop(.5,'#252c35');colG.addColorStop(1,'#0d1116');
 g.strokeStyle=colG;g.lineWidth=16;g.beginPath();g.moveTo(0,0);g.lineTo(0,-H*.12);g.stroke();
@@ -3008,13 +2935,13 @@ hg.fillText((S.vsSm*196.85>=0?'+':'')+Math.round(S.vsSm*196.85)+' ФТ/МИН',c
 if(S.radAlt*3.28084<2500){hg.fillStyle=amber;hg.fillText('RA '+Math.round(S.radAlt*3.28084),cx+275*sc,cy+47*sc);}
 hg.shadowBlur=0;hg.textAlign='center';hg.font='bold '+(16*sc)+'px "Share Tech Mono",monospace';
 const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld);
-if(along<0&&along>-6000){
+if(S.mission&&!S.missionCaptured){const mi=missionInfo();hg.fillStyle=amber;
+hg.fillText('ПЕРЕХВАТ • КУРС '+String(Math.round(mi.hdg)).padStart(3,'0')+'°  •  ТОЧКА '+(mi.hd/1000).toFixed(1)+' КМ  •  ВЫСОТА '+Math.round(mi.target.y*3.28084)+' ФТ',cx,HH*.13);}
+else if(along<0&&along>-6000){
 const hd=Math.hypot(toAim.x,toAim.z);
 const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
 hg.fillStyle=Math.abs(gsErr)<.4?green:amber;
-hg.fillText('ГЛИССАДА '+(gsErr>0?'+':'')+gsErr.toFixed(1)+'°  •  '+(-along/1000).toFixed(1)+' КМ  •  КУРС '+Math.round(course)+'°',cx,HH*.13);}
-if(S.apDemo){hg.fillStyle='#ffd98e';hg.font='bold '+(14*sc)+'px "Share Tech Mono",monospace';
-hg.fillText('АВТОПИЛОТ • '+S.apPhase,cx,HH*.16);}
+hg.fillText('ГЛИССАДА '+(gsErr>0?'+':'')+gsErr.toFixed(1)+'°  •  '+(-along/1000).toFixed(1)+' км  •  КУРС '+Math.round(course)+'°',cx,HH*.13);}
 hg.fillStyle='#9fe4ff';hg.font=(10*sc)+'px "Share Tech Mono",monospace';
 hg.fillText('ВЕТЕР '+String(S.windDir).padStart(3,'0')+'°/'+Math.round(S.wind*1.94384)+' УЗ  •  ВИДИМОСТЬ '+(S.visibility/1000).toFixed(1)+' КМ'+(S.precip>.04?'  •  '+(S.precipKind==='snow'?'СНЕГ':'ДОЖДЬ'):''),cx,HH*.19);
 if(S.stall&&Math.sin(S.time*10)>0){hg.fillStyle=red;hg.font='bold '+(22*sc)+'px "Share Tech Mono",monospace';hg.fillText('СВАЛИВАНИЕ — ОПУСТИТЕ НОС',cx,cy-70*sc);}
@@ -3044,9 +2971,13 @@ mg.strokeStyle='rgba(255,179,71,.6)';mg.lineWidth=1.5;mg.setLineDash([6,5]);
 mg.beginPath();mg.moveTo(mx(aimW.x),mz(aimW.z));
 const far=aimW.clone().addScaledVector(axWorld,-6000);
 mg.lineTo(mx(far.x),mz(far.z));mg.stroke();mg.setLineDash([]);
+if(S.mission&&!S.missionCaptured){const p=missionInfo().target,x=mx(p.x),y=mz(p.z);
+mg.strokeStyle='#5ec8ff';mg.lineWidth=1.4;mg.setLineDash([4,4]);mg.beginPath();mg.moveTo(mx(S.pos.x),mz(S.pos.z));mg.lineTo(x,y);mg.stroke();mg.setLineDash([]);
+mg.beginPath();mg.arc(x,y,8,0,7);mg.stroke();mg.beginPath();mg.moveTo(x-12,y);mg.lineTo(x+12,y);mg.moveTo(x,y-12);mg.lineTo(x,y+12);mg.stroke();
+mg.fillStyle='#9fe4ff';mg.font='10px Play';mg.fillText('ПЕРЕХВАТ',x+12,y-8);}
 if(S.details&&!mountain){mg.fillStyle='#9fe4ff';mg.beginPath();mg.arc(mx(helo.position.x),mz(helo.position.z),3,0,7);mg.fill();}
 mg.save();mg.translate(mx(S.pos.x),mz(S.pos.z));mg.rotate(dirHdg(S.vel)*D2R);
-mg.fillStyle=S.crashed?'#ff4757':(S.apDemo?'#ffd98e':'#3ddc84');mg.beginPath();mg.moveTo(0,-9);mg.lineTo(6,7);mg.lineTo(0,3);mg.lineTo(-6,7);mg.closePath();mg.fill();mg.restore();
+mg.fillStyle=S.crashed?'#ff4757':'#3ddc84';mg.beginPath();mg.moveTo(0,-9);mg.lineTo(6,7);mg.lineTo(0,3);mg.lineTo(-6,7);mg.closePath();mg.fill();mg.restore();
 mg.fillStyle='#d5e0dc';mg.font='10px Play';mg.fillText(mountain?'ГОРНЫЙ • RWY 26':'CVN-76',mx(carrier.pos.x)+12,mz(carrier.pos.z));
 mg.fillText('N↑',W-26,16);
 mg.strokeStyle='#6f97ad';mg.beginPath();mg.moveTo(W-70,H-14);mg.lineTo(W-14,H-14);mg.stroke();mg.fillText('2 км',W-64,H-20);}
@@ -3081,7 +3012,7 @@ else if(S.resultShown)ph='ПОСАДКА ✓';
 else if(S.trapped)ph='ЗАЦЕПЛЕНИЕ';
 else if(S.onDeck)ph=isMountain()?'ВЫКАТ • RWY 26':'ПАЛУБА';
 else if(S.goAround)ph='ВТОРОЙ КРУГ';
-else if(S.apDemo)ph='АВТОПИЛОТ • '+S.apPhase;
+else if(S.mission&&!S.missionCaptured)ph='ПЕРЕХВАТ ГЛИССАДЫ';
 else{const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld),dist=Math.hypot(toAim.x,toAim.z);
 ph=along<0&&dist<1500&&S.gear?'ФИНАЛ • 3.5°':dist<4000?'ЗАХОД':'ПОДЛЁТ';}
 $('phase').textContent=ph;}
@@ -3260,7 +3191,7 @@ renderReflection();
 updateGrade();
 composer.render();
 if(S.cam==='cockpit')drawCockpit();
-drawHUD();updateMeatball();updatePhase();updateApVisuals();updateAudio(dt,GFX.grey);
+drawHUD();updateMeatball();updatePhase();updateAudio(dt,GFX.grey);
 mapTimer-=dt;if(mapTimer<=0){drawMap();mapTimer=.15;}
 pulseTimer-=dt;if(pulseTimer<=0){pulseChips();pulseTimer=.4;}
 uiTimer-=dt;if(uiTimer<=0){syncPanel();uiTimer=.25;}}
