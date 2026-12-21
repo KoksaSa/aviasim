@@ -53,7 +53,7 @@ body.replay::before{top:0}body.replay::after{bottom:0}
   max-width:min(1080px,64vw);padding:6px 10px;background:rgba(4,12,22,.74);border:1px solid var(--line);backdrop-filter:blur(9px);
   clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);animation:railIn .6s cubic-bezier(.2,.9,.25,1) .35s backwards}
 @keyframes railIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
-body.railoff #keyrail{display:none}
+body.railoff #keyrail,body.paneloff #keyrail{display:none}
 .chip{display:flex;align-items:center;gap:5px;font-size:10.5px;letter-spacing:.4px;color:var(--steel);padding:3px 7px;border:1px solid transparent;border-radius:3px;transition:.1s;white-space:nowrap;cursor:default}
 .chip kbd{font-family:'Share Tech Mono';background:#0e2236;border:1px solid var(--line2);border-bottom-width:2px;padding:1px 5px;color:var(--sky);font-size:10px;border-radius:2px}
 .chip.active{color:#04121c;background:linear-gradient(180deg,#7fd8ff,#1f9cc4);border-color:#7fd8ff;box-shadow:0 0 14px rgba(94,200,255,.5)}
@@ -99,7 +99,7 @@ body.paneloff #leftStack{left:56px;width:min(700px,66vw)}
   border:1px solid var(--line2);backdrop-filter:blur(10px);clip-path:polygon(0 0,calc(100% - 13px) 0,100% 13px,100% 100%,13px 100%,0 calc(100% - 13px));
   animation:sideIn .7s cubic-bezier(.2,.9,.25,1) .45s backwards;box-shadow:0 10px 40px rgba(0,0,0,.4)}
 @keyframes sideIn{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
-body.radiooff #radio{display:none}
+body.radiooff #radio,body.paneloff #radio{display:none}
 #radio.idle{opacity:.62}
 #radioHead{display:flex;align-items:center;gap:8px;padding:9px 11px;border-bottom:1px solid var(--line);background:rgba(10,26,42,.7)}
 #radioHead .rt{font-family:'Russo One';font-size:10px;letter-spacing:2.4px;color:var(--sky)}
@@ -180,19 +180,6 @@ select:focus{border-color:var(--sky)}
 .abtn.warn{color:var(--amber);border-color:rgba(255,179,71,.45);background:rgba(64,42,12,.7)}
 .abtn.warn:hover{background:rgba(96,64,20,.85);box-shadow:0 0 16px rgba(255,179,71,.3)}
 .abtn.ghost{color:var(--steel);border-color:var(--line);background:rgba(12,26,42,.7)}
-#meatball{position:fixed;right:16px;bottom:calc(16px + 210px);z-index:14;width:76px;padding:10px 8px;background:var(--panel);border:1px solid var(--line);text-align:center;backdrop-filter:blur(8px);clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
-#meatball h4{font-family:'Russo One';font-size:9px;letter-spacing:2px;color:var(--steel);margin-bottom:8px}
-#mbTrack{position:relative;height:132px;width:34px;margin:0 auto;background:#060b12;border:1px solid #14283c}
-.mb-datum{position:absolute;left:-9px;right:-9px;top:50%;height:4px;transform:translateY(-50%);display:flex;justify-content:space-between}
-.mb-datum i{width:9px;height:4px;background:var(--green);box-shadow:0 0 8px var(--green)}
-#mbBall{position:absolute;left:50%;top:50%;width:18px;height:18px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 35%,var(--gold),#ff9d2e 60%,#c56a10);box-shadow:0 0 16px #ff9d2e;transition:background .2s}
-#mbBall.low{background:radial-gradient(circle at 35% 35%,#ff9aa6,#ff2e44 60%,#a00f20);box-shadow:0 0 18px #ff2e44}
-#mbBall.hide{opacity:.12}
-.mb-wave{position:absolute;top:6px;bottom:6px;width:5px;background:#3a0d14}
-.mb-wave.l{left:-16px}.mb-wave.r{right:-16px}
-.mb-wave.flash{background:#ff2e44;box-shadow:0 0 12px #ff2e44;animation:waveoff .4s steps(2) infinite}
-@keyframes waveoff{50%{opacity:.25}}
-#mbState{font-family:'Share Tech Mono';font-size:10px;color:var(--dim);margin-top:8px;letter-spacing:1px}
 #mapWrap{position:fixed;right:16px;bottom:16px;z-index:14;background:var(--panel);border:1px solid var(--line);padding:8px;backdrop-filter:blur(8px);clip-path:polygon(12px 0,100% 0,100% 100%,0 100%,0 12px)}
 #mapWrap h4{font-family:'Russo One';font-size:9px;letter-spacing:2px;color:var(--steel);margin-bottom:6px;display:flex;justify-content:space-between}
 #mapWrap h4 span{color:var(--sky)}
@@ -348,7 +335,6 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
   #radioFreqs div{font-size:8px;padding:4px 1px}
   #radioHint{display:none}
   #mapWrap{right:8px;padding:6px}#map{width:92px;height:92px}
-  #meatball{right:222px;width:54px;padding:7px 4px;bottom:16px}#mbTrack{height:78px;width:22px}
   .msg{font-size:11px;padding:6px 9px}
   #callout{font-size:17px;letter-spacing:2px}
   .card{padding:22px 18px}
@@ -520,16 +506,6 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
     <button class="abtn ghost" id="hideBtn">◀ СКРЫТЬ ПАНЕЛЬ — L</button>
   </div>
 </aside>
-
-<div id="meatball">
-  <h4>IFLOLS</h4>
-  <div id="mbTrack">
-    <div class="mb-wave l" id="waveL"></div><div class="mb-wave r" id="waveR"></div>
-    <div class="mb-datum"><i></i><i></i></div>
-    <div id="mbBall" class="hide"></div>
-  </div>
-  <div id="mbState">ВНЕ ЗОНЫ</div>
-</div>
 
 <div id="mapWrap"><h4>СХЕМА ЗАХОДА <span>N↑</span></h4><canvas id="map" width="336" height="336"></canvas></div>
 
@@ -1298,17 +1274,19 @@ function buildAirliner(){
 const g=new THREE.Group();
 const white=new THREE.MeshStandardMaterial({color:0xf4f6f8,roughness:.32,metalness:.28,side:THREE.DoubleSide});
 const teal=new THREE.MeshStandardMaterial({color:0x17a892,roughness:.38,metalness:.32});
+const accent=new THREE.MeshStandardMaterial({color:0xffb347,roughness:.3,metalness:.38});
 const dark=new THREE.MeshStandardMaterial({color:0x2a3138,roughness:.5,metalness:.6});
 const metal=new THREE.MeshStandardMaterial({color:0x9aa6b0,roughness:.28,metalness:.85});
 const fuseTex=canvasTex(1024,512,(g,w,h)=>{
 g.fillStyle='#f4f6f8';g.fillRect(0,0,w,h);
-const grad=g.createLinearGradient(0,h*.36,0,h*.66);grad.addColorStop(0,'#19c8b4');grad.addColorStop(.5,'#0e7f8c');grad.addColorStop(1,'#0a3d62');
-g.fillStyle=grad;g.fillRect(0,h*.40,w,h*.24);
-g.fillStyle='#ffb347';g.fillRect(0,h*.385,w,h*.015);
+const grad=g.createLinearGradient(0,h*.34,0,h*.68);grad.addColorStop(0,'#20e0c4');grad.addColorStop(.48,'#087f91');grad.addColorStop(1,'#062b50');
+g.fillStyle=grad;g.fillRect(0,h*.39,w,h*.29);
+g.fillStyle='#ffb347';g.fillRect(0,h*.375,w,h*.025);
+g.fillStyle='rgba(255,255,255,.92)';g.fillRect(0,h*.405,w,h*.012);
 g.fillStyle='#16283a';
 for(let y=h*.16;y<h*.82;y+=h*.028){g.beginPath();g.roundRect(w*.225,y,7,10,3);g.fill();g.beginPath();g.roundRect(w*.765,y,7,10,3);g.fill();}
 g.beginPath();g.roundRect(w*.14,h*.055,w*.1,h*.03,4);g.fill();g.beginPath();g.roundRect(w*.76,h*.055,w*.1,h*.03,4);g.fill();
-g.fillStyle='#0e7f8c';g.font='bold 52px Arial';
+g.fillStyle='#f4f6f8';g.font='bold 58px Arial';
 g.save();g.translate(w*.20,h*.30);g.rotate(Math.PI/2);g.textAlign='center';g.fillText('AZURA',0,0);g.restore();
 g.save();g.translate(w*.80,h*.30);g.rotate(-Math.PI/2);g.textAlign='center';g.fillText('AZURA',0,0);g.restore();});
 const fuseMat=new THREE.MeshStandardMaterial({map:fuseTex,roughness:.3,metalness:.32,side:THREE.DoubleSide});
@@ -1319,11 +1297,17 @@ g.strokeStyle='#f4f6f8';g.lineWidth=14;g.beginPath();g.moveTo(20,170);g.quadrati
 g.fillStyle='#ffb347';g.beginPath();g.arc(190,70,26,0,7);g.fill();});
 const fin=new THREE.Mesh(new THREE.BoxGeometry(.3,6,3.8),new THREE.MeshStandardMaterial({map:tailTex,roughness:.38}));
 fin.position.set(0,3.8,11.6);fin.rotation.x=.28;g.add(fin);
+/* Small livery details catch the light and make the silhouette read clearly. */
+const noseBand=new THREE.Mesh(new THREE.TorusGeometry(1.48,.075,8,40),accent);noseBand.position.set(0,0,-10.7);g.add(noseBand);
+const cockpitMat=new THREE.MeshStandardMaterial({color:0x15344a,metalness:.55,roughness:.18,emissive:0x06121b});
+for(let s of [-1,1]){for(let i=0;i<4;i++){const win=new THREE.Mesh(new THREE.BoxGeometry(.52,.12,.34),cockpitMat);win.position.set(s*.48,1.18,-10.15+i*.42);win.rotation.y=s*.16;g.add(win);}}
 const wingShape=new THREE.Shape();
 wingShape.moveTo(0,-2.2);wingShape.lineTo(0,3.2);wingShape.lineTo(13,5.4);wingShape.lineTo(13,4.1);wingShape.closePath();
 const wingGeo=new THREE.ExtrudeGeometry(wingShape,{depth:.24,bevelEnabled:false});wingGeo.rotateX(Math.PI/2);
 const wingR=new THREE.Mesh(wingGeo,white);wingR.position.set(1.4,-.3,-.8);g.add(wingR);
 const wingL=new THREE.Mesh(wingGeo,white);wingL.position.set(-1.4,-.3,-.8);wingL.scale.x=-1;g.add(wingL);
+[-1,1].forEach(s=>{const stripe=new THREE.Mesh(new THREE.BoxGeometry(8,.055,.24),accent);stripe.position.set(s*8,-.12,-1.7);g.add(stripe);
+const tip=new THREE.Mesh(new THREE.BoxGeometry(1.15,.18,2.1),teal);tip.position.set(s*13.15,-.08,3.8);g.add(tip);});
 [-1,1].forEach(s=>{const w2=new THREE.Mesh(new THREE.BoxGeometry(.2,2,1.2),teal);w2.position.set(s*14.4,.7,4.2);w2.rotation.z=s*-.25;g.add(w2);});
 [-1,1].forEach(s=>{const st=new THREE.Mesh(new THREE.BoxGeometry(5,.16,2),white);st.position.set(s*2.7,.5,12.4);st.rotation.y=-s*.35;g.add(st);});
 const engines=[];
@@ -1686,9 +1670,7 @@ $('panelBtn').addEventListener('click',togglePanel);$('panelToggle').addEventLis
 $('qualSel').addEventListener('change',e=>{S.quality=e.target.value;applyQuality();say('Графика: '+e.target.selectedOptions[0].text);});
 $('diffSel').addEventListener('change',e=>{S.diff=e.target.value;say('Режим: '+(S.diff==='arcade'?'Аркада':'Реализм'));});
 $('invBtn').addEventListener('click',()=>{S.invert=!S.invert;say(S.invert?'Инверсия: ↑ = нос вниз':'Инверсия: ↑ = нос вверх');syncPanel();});
-$('rndBtn').addEventListener('click',()=>{const types=['clear','cloudy','rain','storm','fog','snow','wind','night'];
-applyWeatherPreset(types[Math.floor(Math.random()*types.length)]);S.windDir=Math.floor(Math.random()*360);
-S.hour=Math.round((5.5+Math.random()*16)*10)/10;oceanUni.uWindDir.value=S.windDir*D2R;applyEnvironment();
+$('rndBtn').addEventListener('click',()=>{randomWeather(false,true);
 radio('ВЫШКА','Двести семнадцатый, погода: ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов, видимость '+(S.visibility/1000).toFixed(1)+' километров.','217, weather update.','atc');});
 $('togaBtn').addEventListener('click',goAround);
 $('shortBtn').addEventListener('click',()=>resetFlight('short'));
@@ -1946,14 +1928,19 @@ fog:{wind:3,sea:.45,visibility:900,precip:0,turbulence:.08,cloudCover:.5,haze:1,
 snow:{wind:8,sea:.85,visibility:3500,precip:.75,turbulence:.4,cloudCover:.88,haze:1.1,temp:-5,kind:'snow',wet:.55},
 wind:{wind:22,sea:1.65,visibility:14000,precip:0,turbulence:1.05,cloudCover:.5,haze:.9,temp:15},
 night:{wind:5,sea:.6,visibility:18000,precip:0,turbulence:.12,cloudCover:.18,haze:.7,temp:16,hour:22}};
-function applyWeatherPreset(name){
+function applyWeatherPreset(name,silent){
 const p=WEATHER[name];if(!p)return;
 S.weather=name;S.wind=p.wind;S.sea=p.sea;S.visibility=p.visibility;S.precip=p.precip;S.turbulence=p.turbulence;
 S.cloudCover=p.cloudCover;S.haze=p.haze;S.temp=p.temp;S.precipKind=p.kind||'rain';S.wet=p.wet||0;
 if(p.hour!==undefined)S.hour=p.hour;S.nextLightning=4+Math.random()*8;
+$('weatherSel').value=name;
 oceanUni.uSea.value=S.sea;oceanUni.uWindDir.value=S.windDir*D2R;applyEnvironment();
+if(silent)return;
 const label=$('weatherSel').selectedOptions[0]?.textContent||name;say('Погода: '+label,'good');
 if(name==='storm')radio('ВЫШКА','Внимание, гроза в районе посадки. Шквалы и сильная турбулентность.','Caution, thunderstorm and severe turbulence.','warn');}
+function randomWeather(silent,hour){const keys=Object.keys(WEATHER);
+S.windDir=Math.floor(Math.random()*360);if(hour)S.hour=Math.round((5.5+Math.random()*16)*10)/10;
+applyWeatherPreset(keys[Math.floor(Math.random()*keys.length)],silent);}
 function applyEnvironment(){
 const elev=Math.sin((S.hour-5.5)/13.5*Math.PI)*72;
 const az=90+(S.hour-6)/13*180;
@@ -2193,13 +2180,12 @@ flash('#ff4757',.4);
 if(kind==='water'){splash(S.pos);sndSplash();}else{explosion(S.pos);sndCrash();}
 jet.g.visible=false;blob.visible=false;
 wires.forEach(w=>{w.mesh.visible=true;w.line.visible=false;});
-sndWave();flashWave();
 say('КАТАСТРОФА: '+reason,'bad');
 beginReplay(false);}
 function flash(color,op){const f=$('flash');f.style.background=color;f.style.transition='none';f.style.opacity=op;
 requestAnimationFrame(()=>{f.style.transition='opacity .8s';f.style.opacity=0;});}
 let waveT=0;
-function flashWave(){waveT=3;$('waveL').classList.add('flash');$('waveR').classList.add('flash');
+function flashWave(){waveT=3;
 radio('ПОСАДКА','Двести семнадцатый, отбой посадки, отбой!','217, wave off!','warn');}
 
 /* ---------- callouts ---------- */
@@ -2440,7 +2426,7 @@ replayShot(last,REPLAY.shotB,REPLAY.sideB,-1);
 S.gload=1;S.gSm=1;S.gx=0;S.shake=0;S.paused=false;
 GFX.grey=GFX.black=GFX.red=GFX.blur=0;$('gVeil').style.opacity=0;$('ck').style.filter='none';
 RADIO.queue.length=0;stopSpeech();$('ticker').innerHTML='';$('callout').classList.remove('show');
-$('waveL').classList.remove('flash');$('waveR').classList.remove('flash');waveT=0;
+waveT=0;
 setCam('flyby');jet.g.visible=true;blob.visible=false;S.camLook.copy(first.p);
 document.body.classList.add('replay');}
 function updateReplay(dt){
@@ -2461,7 +2447,7 @@ if(trap>=0&&REPLAY.lastTrap<0)sndTrap();
 REPLAY.wasDeck=near.deck;REPLAY.lastTrap=trap;
 if(REPLAY.elapsed>=REPLAY.duration&&!REPLAY.impact){REPLAY.impact=true;
 if(!REPLAY.ok){jet.g.visible=false;blob.visible=false;
-if(S.crashKind==='water'){splash(S.pos);sndSplash();}else{explosion(S.pos);sndCrash();}}}
+if(S.crashKind==='water'){splash(S.pos);}else{explosion(S.pos);}}}
 if(REPLAY.elapsed>=REPLAY.duration+.9){
 REPLAY.active=false;document.body.classList.remove('replay');
 S.pos.copy(last.p);S.quat.copy(last.q);S.vel.copy(last.v);carrier.pos.copy(last.c);updateCarrierFrame();
@@ -2529,6 +2515,10 @@ const mcpC=document.createElement('canvas');mcpC.width=1024;mcpC.height=96;const
 const stbC=document.createElement('canvas');stbC.width=stbC.height=256;const stbG=stbC.getContext('2d');
 function drawPFD(){
 const g=pfdG;g.clearRect(0,0,512,512);g.fillStyle='#080a0e';g.fillRect(0,0,512,512);
+/* glass-screen finish: subtle instrument bezel, scan grid and edge lighting */
+g.save();g.strokeStyle='rgba(94,200,255,.075)';g.lineWidth=1;
+for(let y=64;y<512;y+=32){g.beginPath();g.moveTo(8,y+.5);g.lineTo(504,y+.5);g.stroke();}
+g.restore();
 const f=_f.set(0,0,-1).applyQuaternion(S.quat),r=_r.set(1,0,0).applyQuaternion(S.quat);
 const pitch=Math.asin(clamp(f.y,-1,1))*R2D,bank=-Math.asin(clamp(r.y,-1,1))*R2D;
 const cx=256,cy=235,px=6.2;
@@ -2633,6 +2623,9 @@ const gl=g.createLinearGradient(0,0,512,512);gl.addColorStop(0,'rgba(255,255,255
 g.fillStyle=gl;g.fillRect(0,0,512,512);}
 function drawND(){
 const g=ndG;g.clearRect(0,0,512,512);g.fillStyle='#080a0e';g.fillRect(0,0,512,512);
+g.save();g.strokeStyle='rgba(94,200,255,.07)';g.lineWidth=1;
+for(let y=64;y<512;y+=32){g.beginPath();g.moveTo(8,y+.5);g.lineTo(504,y+.5);g.stroke();}
+g.restore();
 const cx=256,cy=282,scale=48/1852;
 const mx=x=>cx+(x-S.pos.x)*scale,mz=z=>cy+(z-S.pos.z)*scale;
 g.save();g.beginPath();g.arc(cx,cy,202,0,7);g.clip();
@@ -2666,6 +2659,8 @@ const gl=g.createLinearGradient(0,0,512,512);gl.addColorStop(0,'rgba(255,255,255
 g.fillStyle=gl;g.fillRect(0,0,512,512);}
 function drawEICAS(){
 const g=eiG;g.clearRect(0,0,512,384);g.fillStyle='#080a0e';g.fillRect(0,0,512,384);
+g.fillStyle='rgba(94,200,255,.06)';g.fillRect(0,0,512,2);
+g.strokeStyle='rgba(94,200,255,.09)';g.lineWidth=1;g.beginPath();g.moveTo(18,190);g.lineTo(494,190);g.stroke();
 const n1=S.n1,n1Cmd=20+S.throttle*80;
 [130,330].forEach((cx,i)=>{
 g.strokeStyle='#3a4a58';g.lineWidth=6;g.beginPath();g.arc(cx,110,62,Math.PI*.75,Math.PI*2.25);g.stroke();
@@ -2715,6 +2710,7 @@ const gl=g.createLinearGradient(0,0,512,384);gl.addColorStop(0,'rgba(255,255,255
 g.fillStyle=gl;g.fillRect(0,0,512,384);}
 function drawMCP(){
 const g=mcpG;g.clearRect(0,0,1024,96);g.fillStyle='#15191f';g.fillRect(0,0,1024,96);
+const mcpShade=g.createLinearGradient(0,0,0,96);mcpShade.addColorStop(0,'rgba(94,200,255,.12)');mcpShade.addColorStop(.45,'rgba(94,200,255,0)');mcpShade.addColorStop(1,'rgba(0,0,0,.24)');g.fillStyle=mcpShade;g.fillRect(0,0,1024,96);
 g.fillStyle='rgba(255,255,255,.05)';g.fillRect(0,0,1024,2);g.textBaseline='middle';
 const items=[['SPD','121',S.at],['HDG',String(Math.round(course)).padStart(3,'0'),false],['ALT','G/S 3.5',false],['A/T',S.at?'ARM':'OFF',S.at],['APP','OFF',false],['G-LIM',S.diff==='real'?'5.3':'5.8',true]];
 items.forEach(([k,v,on],i)=>{const x=30+i*168;
@@ -2733,6 +2729,7 @@ g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(-260,0);g.lineTo(260,0
 for(let a=-20;a<=20;a+=10){if(!a)continue;g.beginPath();g.moveTo(-26,-a*3.2);g.lineTo(26,-a*3.2);g.stroke();}
 g.restore();
 g.strokeStyle='#2a3138';g.lineWidth=6;g.beginPath();g.arc(128,128,110,0,7);g.stroke();
+g.strokeStyle='rgba(94,200,255,.38)';g.lineWidth=1;g.beginPath();g.arc(128,128,105,0,7);g.stroke();
 g.strokeStyle='#ffb347';g.lineWidth=3;
 g.beginPath();g.moveTo(88,128);g.lineTo(112,128);g.lineTo(112,136);g.moveTo(168,128);g.lineTo(144,128);g.lineTo(144,136);g.stroke();
 g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('STBY ATT',128,244);}
@@ -2853,6 +2850,20 @@ g.fillStyle=S.gear?'#3ddc84':'#d8d8d8';g.beginPath();g.arc(lvX+13,gy,7,0,7);g.fi
 g.fillStyle='#8fb8cf';g.fillText('HOOK',lvX+13,sy+s*.70-12);
 const hy=sy+s*.70-26-(S.hook?s*.16:0);
 g.fillStyle=S.hook?'#3ddc84':'#d8d8d8';g.beginPath();g.arc(lvX+13,hy,6,0,7);g.fill();
+/* IFLOLS на панели приборов */
+const ifX=Math.min(lvX+42,W*.80-34),ifW=22,ifH=s*.70;
+g.fillStyle='#171c23';rr(g,ifX,sy,ifW,ifH,5);g.fill();g.strokeStyle='#39424c';g.lineWidth=1.3;rr(g,ifX,sy,ifW,ifH,5);g.stroke();
+g.fillStyle='#8fb8cf';g.font='9px Play';g.textAlign='center';g.fillText('IFLOLS',ifX+ifW/2,sy+12);
+const ifTrackY=sy+20,ifTrackH=ifH-38;
+g.fillStyle='#060b12';g.fillRect(ifX+4,ifTrackY,ifW-8,ifTrackH);
+g.strokeStyle='#14283c';g.lineWidth=1;g.strokeRect(ifX+4,ifTrackY,ifW-8,ifTrackH);
+const midY=ifTrackY+ifTrackH/2;
+g.fillStyle='#3ddc84';g.fillRect(ifX-2,midY-2,4,4);g.fillRect(ifX+ifW-2,midY-2,4,4);
+if(mbLive){
+const ballY=midY-clamp(mbErr,-1.3,1.3)*ifTrackH*.38;
+g.fillStyle=mbErr<-.75?'#ff2e44':'#ff9d2e';g.beginPath();g.arc(ifX+ifW/2,ballY,6,0,7);g.fill();
+g.strokeStyle='#04121c';g.lineWidth=1.5;g.stroke();
+}else{g.fillStyle='#3a4a58';g.beginPath();g.arc(ifX+ifW/2,midY,6,0,7);g.fill();}
 const tqX=W*.80,tqY=H*.855,tqW=W*.17,tqH=H*.14;
 g.fillStyle='#12171d';rr(g,tqX,tqY,tqW,tqH,7);g.fill();g.strokeStyle='#39424c';g.lineWidth=1.4;rr(g,tqX,tqY,tqW,tqH,7);g.stroke();
 g.fillStyle='#6f97ad';g.font='9px Play';g.textAlign='left';g.fillText('THRUST',tqX+10,tqY+12);
@@ -2950,7 +2961,7 @@ if(S.trapped){hg.fillStyle=green;hg.font='bold '+(18*sc)+'px "Share Tech Mono",m
 hg.shadowBlur=0;
 $('vignette').classList.toggle('stall',S.stall);}
 
-/* ---------- map / meatball / phase ---------- */
+/* ---------- map / iflols / phase ---------- */
 const mapC=$('map'),mg=mapC.getContext('2d');
 let mapTimer=0;
 function drawMap(){
@@ -2981,21 +2992,15 @@ mg.fillStyle=S.crashed?'#ff4757':'#3ddc84';mg.beginPath();mg.moveTo(0,-9);mg.lin
 mg.fillStyle='#d5e0dc';mg.font='10px Play';mg.fillText(mountain?'ГОРНЫЙ • RWY 26':'CVN-76',mx(carrier.pos.x)+12,mz(carrier.pos.z));
 mg.fillText('N↑',W-26,16);
 mg.strokeStyle='#6f97ad';mg.beginPath();mg.moveTo(W-70,H-14);mg.lineTo(W-14,H-14);mg.stroke();mg.fillText('2 км',W-64,H-20);}
-const mbBall=$('mbBall'),mbState=$('mbState');
+let mbLive=false,mbErr=0;
 function updateMeatball(){
-const mountain=isMountain();$('meatball').style.display='';
 const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld),lat=Math.abs(toAim.dot(axRight));
 const live=along<-40&&along>-5200&&lat<160&&!S.crashed&&!S.onDeck&&!S.trapped;
 let gsErr=0;
 if(live){
 const hd=Math.hypot(toAim.x,toAim.z);
-gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
-mbBall.classList.remove('hide');
-mbBall.style.transform='translate(-50%,-50%) translateY('+(-clamp(gsErr,-1.3,1.3)*40)+'px)';
-mbBall.classList.toggle('low',gsErr<-.75);
-mbState.textContent=gsErr>.4?'ВЫСОКО':gsErr<-.4?(gsErr<-.75?'ОЧ. НИЗКО':'НИЗКО'):'В ГЛИССАДЕ';
-mbState.style.color=gsErr<-.75?'#ff4757':Math.abs(gsErr)<.4?'#3ddc84':'#ffb347';
-}else{mbBall.classList.add('hide');mbState.textContent=S.trapped?'ЗАЦЕПЛЕНИЕ':S.onDeck?(mountain?'НА ПОЛОСЕ':'НА ПАЛУБЕ'):'ВНЕ ЗОНЫ';mbState.style.color='#6f97ad';}
+gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;}
+mbLive=live;mbErr=gsErr;
 const night=skyUni.uNight.value;
 ifBall.position.y=clamp(gsErr,-1.3,1.3)*1.25;
 ifBall.material.color.set(gsErr<-.75?0xff2e44:0xff9d2e);
@@ -3174,7 +3179,7 @@ if(S.started&&!S.paused&&!S.resultShown&&!REPLAY.active){
 acc+=dt;let n=0;
 while(acc>=FIXED&&n<10){stepPhysics(FIXED);acc-=FIXED;n++;}
 calloutLogic();radioLogic(dt);
-if(waveT>0){waveT-=dt;if(waveT<=0){$('waveL').classList.remove('flash');$('waveR').classList.remove('flash');}}
+if(waveT>0){waveT-=dt;if(waveT<=0)waveT=0;}
 if(S.goAround&&S.pos.y>650){S.goAround=false;S.callouts={};S.radioFlags={};say('Набрали 600 м. Развернитесь для повторного захода.');}
 }else{acc=0;updateCarrierFrame();if(!S.started||S.resultShown){S.gSm=lerp(S.gSm,1,1-Math.exp(-3*dt));S.gx=lerp(S.gx,0,1-Math.exp(-3*dt));}}
 updateReplay(dt);
@@ -3202,6 +3207,7 @@ resizeHUD();resizeCK();resizeRefl();
 if(innerWidth>=900&&!('ontouchstart' in window))document.body.classList.remove('touch');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.started&&!S.paused&&!S.crashed&&!S.resultShown)togglePause();});
 if(document.body.classList.contains('touch'))S.quality='medium';
+randomWeather(true);
 oceanUni.uSea.value=S.sea;oceanUni.uFoam.value=S.foam;oceanUni.uWindDir.value=S.windDir*D2R;
 applyDetails();
 document.body.classList.toggle('paneloff',!S.panelOn);
