@@ -351,6 +351,7 @@ import {initAircraft,jet,blob} from './src/aircraft.js';
 import {initCarrier,DECK_Y,GEAR_H,C_A,C_B,axLen,axLoc,axPerp,WIRES,carrier,cg,deck,strip,waterline,island,winMat,radar,mastLight,flag,wires,edgeLights,floodCones,iflols,ifDatumL,ifDatumR,ifBall,ifWaveL,ifWaveR,wake,bowL,bowR,escort,helo,rotor,tRotor,hStrobe,gulls,freighter,axWorld,axRight,aimW,sternW,course,cToWorld,wToCarrier,updateCarrierFrame} from './src/carrier.js';
 import {initAudioListeners,initAudio,toggleMute,updateAudio,blip,noiseBurst,sndTouch,sndTrap,sndExplosion,sndSplash,sndGood,sndWave,sndG,RADIO,stopSpeech,setFreq,toggleRadio,radio,pttCall,radioLogic,flash,waveT,flashWave,calloutLogic,say,tickWave,resetWave} from './src/comms.js';
 import {initKeyHints,initInput,readControls,flashChip,openKeys,closeKeys,pulseChips,togglePanel,toggleGear,cycleFlaps,toggleHook,toggleAT,setCam,cycleCam,togglePause,goAround,applyQuality,applyDetails,syncPanel} from './src/controls.js';
+import {initTerrain,initEnvironment,updateWeatherFX,applyWeatherPreset,randomWeather,applyEnvironment,mountainGround,mountainGroup,MT_PEAKS,runwayAngle,mist,clouds,rainLines,snowPoints} from './src/environment.js';
 
 
 initRenderBase();
@@ -394,146 +395,7 @@ ocean.visible=ov;blob.visible=bv;wake.visible=wv;rainLines.visible=pv;snowPoints
 mist.forEach((m,i)=>m.visible=mv[i]);}
 
 initCarrier();
-const mountainGroup=new THREE.Group();mountainGroup.rotation.y=-carrier.heading*D2R;mountainGroup.visible=false;scene.add(mountainGroup);
-const grassTex=canvasTex(512,512,(g,w,h)=>{
-g.fillStyle='#526c46';g.fillRect(0,0,w,h);
-for(let i=0;i<18000;i++){const x=Math.random()*w,y=Math.random()*h,r=1+Math.random()*5;
-g.fillStyle=['rgba(150,166,91,.12)','rgba(26,54,38,.22)','rgba(190,174,112,.10)','rgba(75,111,59,.25)'][i%4];
-g.beginPath();g.ellipse(x,y,r*1.6,r*.65,Math.random()*Math.PI,0,Math.PI*2);g.fill();}
-for(let i=0;i<1700;i++){const x=Math.random()*w,y=Math.random()*h;g.strokeStyle=Math.random()<.5?'rgba(181,190,115,.24)':'rgba(24,48,35,.28)';g.lineWidth=.7+Math.random();g.beginPath();g.moveTo(x,y);g.lineTo(x+(Math.random()-.5)*5,y-2-Math.random()*5);g.stroke();}
-});grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;grassTex.repeat.set(18,18);
-const mountainGroundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:grassTex,roughness:1});
-/* Uneven island footprint replaces the square green slab at the waterline. */
-const islandShape=new THREE.Shape(),coastN=96,coastRadius=3270;
-for(let i=0;i<coastN;i++){const a=i/coastN*Math.PI*2,r=coastRadius*(1+.045*Math.sin(a*3+.4)+.028*Math.sin(a*7+1.2)+.016*Math.sin(a*11));
-const px=Math.cos(a)*r,pz=Math.sin(a)*r;if(i===0)islandShape.moveTo(px,pz);else islandShape.lineTo(px,pz);}
-islandShape.closePath();
-const landGeo=new THREE.ExtrudeGeometry(islandShape,{depth:24,bevelEnabled:false,curveSegments:2});landGeo.rotateX(Math.PI/2);
-const mountainBase=new THREE.Mesh(landGeo,mountainGroundMat);mountainBase.position.y=MT_Y;mountainBase.receiveShadow=true;mountainBase.castShadow=true;mountainGroup.add(mountainBase);
-/* Wide mineral shore falls from the grassy plateau down to sea level. */
-const coastGeo=new THREE.BufferGeometry(),coastPos=[],coastCol=[],coastIdx=[],coastColor=new THREE.Color(),coastSeg=160;
-const coastBands=[{r:1.0,y:MT_Y-.2,c:0x59644b},{r:1.035,y:MT_Y-38,c:0x6f6a4e},{r:1.075,y:MT_Y-125,c:0x82775b},{r:1.105,y:MT_Y-215,c:0x99876a},{r:1.12,y:3,c:0xb8a27a}];
-for(let k=0;k<coastBands.length;k++)for(let i=0;i<=coastSeg;i++){
-const a=i/coastSeg*Math.PI*2,b=coastBands[k],wav=1+.045*Math.sin(a*3+.4)+.028*Math.sin(a*7+1.2)+.016*Math.sin(a*11),r=coastRadius*b.r*wav;
-coastPos.push(Math.cos(a)*r,b.y,Math.sin(a)*r);coastColor.set(b.c);coastColor.offsetHSL(.008*Math.sin(a*4+k),.025*Math.sin(a*9),.022*Math.sin(a*12+k));coastCol.push(coastColor.r,coastColor.g,coastColor.b);
-if(k<coastBands.length-1&&i<coastSeg){const q=k*(coastSeg+1)+i,n=q+coastSeg+1;coastIdx.push(q,n,q+1,n,n+1,q+1);}}
-coastGeo.setAttribute('position',new THREE.Float32BufferAttribute(coastPos,3));coastGeo.setAttribute('color',new THREE.Float32BufferAttribute(coastCol,3));coastGeo.setIndex(coastIdx);coastGeo.computeVertexNormals();
-const coastMesh=new THREE.Mesh(coastGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,side:THREE.DoubleSide}));coastMesh.receiveShadow=true;mountainGroup.add(coastMesh);
-const MT_PEAKS=[[-1800,-1100,760,720],[-900,950,650,570],[300,-1050,720,850],[1050,980,800,980],[2100,-800,700,760],[2600,500,900,1100],[-2600,1200,850,900]];
-const mountainRock=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02});
-function makeMountain(r,h,seed){
-const seg=48,rings=12,pos=[],colors=[],idx=[],c=new THREE.Color();
-for(let j=0;j<rings;j++){const t=j/rings;
-for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2;
-const ridge=1+.16*Math.sin(a*3+seed)+.09*Math.sin(a*7-seed)+.045*Math.sin(a*11+seed*2);
-const rr=r*Math.pow(1-t,.78)*ridge*(1+.045*Math.sin(j*1.7+i*.7+seed));
-pos.push(Math.cos(a)*rr+h*.035*t*t*Math.sin(seed),h*t+Math.sin(a*5+seed)*h*.032*(1-t),Math.sin(a)*rr+h*.03*t*t*Math.cos(seed));
-const snow=.65+.065*Math.sin(a*4+seed)+.035*Math.sin(a*9-seed);
-c.set(h>650&&t>snow?0xdce7e8:t<.24?0x405c42:t<.58?0x536354:0x69716f);
-c.offsetHSL(0,0,.035*Math.sin(a*6+j*.8+seed));colors.push(c.r,c.g,c.b);}}
-for(let j=0;j<rings-1;j++)for(let i=0;i<seg;i++){const a=j*(seg+1)+i,b=a+seg+1;idx.push(a,b,a+1,b,b+1,a+1);}
-const top=pos.length/3;pos.push(h*.035*Math.sin(seed),h,h*.03*Math.cos(seed));c.set(h>650?0xe7eeee:0x737b77);colors.push(c.r,c.g,c.b);
-for(let i=0;i<seg;i++){const a=(rings-1)*(seg+1)+i;idx.push(a,top,a+1);}
-const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();return geo;}
-MT_PEAKS.forEach(([s,lat,r,h],i)=>{const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat;
-const m=new THREE.Mesh(makeMountain(r,h,i*1.73+.4),mountainRock);m.position.set(x,MT_Y-3,z);m.rotation.y=i*.37;m.castShadow=true;m.receiveShadow=true;mountainGroup.add(m);});
-function mountainGround(loc){let h=MT_Y;for(const [s,lat,r,mh] of MT_PEAKS){const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat,d=Math.hypot(loc.x-x,loc.z-z);if(d<r)h=Math.max(h,MT_Y+(1-d/r)*(mh-3));}return h;}
-const rwTex=canvasTex(512,4096,(g,w,h)=>{
-g.fillStyle='#41484b';g.fillRect(0,0,w,h);
-for(let i=0;i<9000;i++){g.fillStyle=Math.random()<.5?'rgba(255,255,255,.035)':'rgba(0,0,0,.06)';g.fillRect(Math.random()*w,Math.random()*h,3,3);}
-g.fillStyle='#edf1eb';g.fillRect(14,0,8,h);g.fillRect(w-22,0,8,h);
-for(let y=120;y<h;y+=180)g.fillRect(w/2-4,y,8,92);
-for(let i=0;i<7;i++){g.fillRect(52+i*58,75,28,210);g.fillRect(52+i*58,h-285,28,210);}
-g.font='bold 150px Arial';g.textAlign='center';g.fillText('26',w/2,455);
-for(let y=650;y<h-400;y+=700){g.fillRect(65,y,70,20);g.fillRect(w-135,y,70,20);}});
-const runwayCenter=V3(C_A.x+axLoc.x*MT_LEN/2,MT_Y,C_A.z+axLoc.z*MT_LEN/2),runwayAngle=-Math.atan2(axLoc.x,-axLoc.z);
-const runwayBase=new THREE.Mesh(new THREE.BoxGeometry(MT_WIDTH,1.2,MT_LEN),new THREE.MeshStandardMaterial({color:0x41484b,roughness:.9}));runwayBase.position.copy(runwayCenter);runwayBase.position.y-=.6;runwayBase.rotation.y=runwayAngle;runwayBase.receiveShadow=true;mountainGroup.add(runwayBase);
-const runwayTop=new THREE.Mesh(new THREE.PlaneGeometry(MT_WIDTH,MT_LEN),new THREE.MeshStandardMaterial({map:rwTex,roughness:.86,metalness:.08}));runwayTop.rotation.x=-Math.PI/2;runwayTop.rotation.z=runwayAngle;runwayTop.position.copy(runwayCenter);runwayTop.position.y+=.035;runwayTop.receiveShadow=true;mountainGroup.add(runwayTop);
-const mountainLights=[];
-for(let s=0;s<=MT_LEN;s+=90)for(const side of [-1,1]){const p=V3(C_A.x+axLoc.x*s+axPerp.x*side*(MT_WIDTH/2+2),MT_Y+.5,C_A.z+axLoc.z*s+axPerp.z*side*(MT_WIDTH/2+2));const l=sprite(0xe8f6d0,3.4,0);l.position.copy(p);mountainGroup.add(l);mountainLights.push(l);}
-for(let i=0;i<4;i++){const p=V3(C_A.x+axLoc.x*105+axPerp.x*(-36+i*3),MT_Y+.45,C_A.z+axLoc.z*105+axPerp.z*(-36+i*3));const l=sprite(i<2?0xffffff:0xff4438,3.8,0);l.position.copy(p);mountainGroup.add(l);mountainLights.push(l);}
-const airportMat=new THREE.MeshStandardMaterial({color:0xb8c0bd,roughness:.8});
-[[720,105,70,16,42],[790,115,34,24,30],[850,92,48,12,34]].forEach(([s,lat,w,h,d])=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),airportMat);b.position.set(C_A.x+axLoc.x*s+axPerp.x*lat,MT_Y+h/2,C_A.z+axLoc.z*s+axPerp.z*lat);b.rotation.y=runwayAngle;b.castShadow=true;mountainGroup.add(b);});
-const treeTrunkGeo=new THREE.CylinderGeometry(.55,.9,5,6),treeTrunkMat=new THREE.MeshStandardMaterial({color:0x514333,roughness:1});
-const pineMats=[0x244b36,0x31583b,0x3c6242,0x536743].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
-const pineTiers=[new THREE.ConeGeometry(5.2,8,8),new THREE.ConeGeometry(4.3,7,8),new THREE.ConeGeometry(3.2,6,8)];
-for(let i=0;i<145;i++){
-const s=-500+Math.random()*2900,lat=(Math.random()<.5?-1:1)*(90+Math.random()*420),x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat;
-const scale=.62+Math.random()*.95,tree=new THREE.Group();tree.position.set(x,MT_Y,z);tree.scale.setScalar(scale);tree.rotation.y=Math.random()*Math.PI;mountainGroup.add(tree);
-const trunk=new THREE.Mesh(treeTrunkGeo,treeTrunkMat);trunk.position.y=2.5;tree.add(trunk);
-const tierYs=[6,10.2,14.2];for(let j=0;j<3;j++){const crown=new THREE.Mesh(pineTiers[j],pineMats[(i+j)%pineMats.length]);crown.position.y=tierYs[j];crown.scale.set(1,1.05,1);tree.add(crown);}
-}
-/* Low scrub and boulder clusters soften the runway-to-island transition. */
-for(let i=0;i<220;i++){
-const s=-430+Math.random()*2700,side=Math.random()<.5?-1:1,lat=side*(MT_WIDTH*.5+24+Math.random()*115);
-const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat,r=.7+Math.random()*2.2;
-const shrub=new THREE.Mesh(new THREE.IcosahedronGeometry(r,0),new THREE.MeshStandardMaterial({color:[0x344f36,0x597044,0x71694c][i%3],roughness:1}));
-shrub.position.set(x,MT_Y+r*.35,z);shrub.scale.y=.48+Math.random()*.5;mountainGroup.add(shrub);
-}
-[[-7000,-5000,340,130],[8000,-6500,430,160],[-9000,5500,380,110]].forEach(([x,z,r,h])=>{
-const m=new THREE.Mesh(makeMountain(r,h,x*.001+z*.002),mountainRock);m.position.set(x,-3,z);m.rotation.y=x*.0002;scene.add(m);
-/* Irregular sloped shore: grass fades through sand into a pale wet edge. */
-const shoreGeo=new THREE.BufferGeometry(),shorePos=[],shoreCol=[],shoreIdx=[],shoreC=new THREE.Color(),shoreSeg=96;
-const shoreR=[.84,.93,1.02,1.10,1.16],shoreY=[5.2,3.8,2.1,.75,.15],shoreColors=[0x526c46,0x718052,0xb5a875,0xd1bd8b,0xe0ce9f];
-for(let ring=0;ring<shoreR.length;ring++)for(let j=0;j<=shoreSeg;j++){
-const a=j/shoreSeg*Math.PI*2,lobes=1+.052*Math.sin(a*5+x*.001)+.029*Math.sin(a*9+z*.001)+.014*Math.sin(a*15+x*.002),rr=r*shoreR[ring]*lobes;
-shorePos.push(Math.cos(a)*rr,shoreY[ring]+.28*Math.sin(a*4+z*.003)*(ring===0?.8:.35),Math.sin(a)*rr);
-shoreC.set(shoreColors[ring]);shoreC.offsetHSL(.008*Math.sin(a*3+ring),.035*Math.sin(a*7),.025*Math.sin(a*11+ring));shoreCol.push(shoreC.r,shoreC.g,shoreC.b);
-if(ring<shoreR.length-1&&j<shoreSeg){const q=ring*(shoreSeg+1)+j,n=q+shoreSeg+1;shoreIdx.push(q,n,q+1,n,n+1,q+1);}}
-shoreGeo.setAttribute('position',new THREE.Float32BufferAttribute(shorePos,3));shoreGeo.setAttribute('color',new THREE.Float32BufferAttribute(shoreCol,3));shoreGeo.setIndex(shoreIdx);shoreGeo.computeVertexNormals();
-const shore=new THREE.Mesh(shoreGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,side:THREE.DoubleSide}));shore.position.set(x,-.1,z);shore.receiveShadow=true;scene.add(shore);
-/* Broken foam line follows the uneven water edge. */
-const foamPts=[];for(let j=0;j<=shoreSeg;j++){const a=j/shoreSeg*Math.PI*2,lobes=1+.052*Math.sin(a*5+x*.001)+.029*Math.sin(a*9+z*.001),rr=r*1.165*lobes;foamPts.push(V3(x+Math.cos(a)*rr,.28+.06*Math.sin(a*8),z+Math.sin(a)*rr));}
-const foam=new THREE.Line(new THREE.BufferGeometry().setFromPoints(foamPts),new THREE.LineBasicMaterial({color:0xe6d7ae,transparent:true,opacity:.34}));scene.add(foam);
-for(let i=0;i<18;i++){const a=i/18*Math.PI*2,rr=r*(.45+Math.random()*.42),p=new THREE.Mesh(new THREE.ConeGeometry(15+Math.random()*24,32+Math.random()*60,7),pineMats[i%pineMats.length]);p.position.set(x+Math.cos(a)*rr,12,z+Math.sin(a)*rr);scene.add(p);}
-});
-const mist=[];
-for(let i=0;i<10;i++){const s=sprite(0xffd9b8,1400,.09,false);
-const a=Math.random()*Math.PI*2,d=7000+Math.random()*7000;
-s.position.set(Math.cos(a)*d,25+Math.random()*45,Math.sin(a)*d);s.scale.set(1800,400,1);scene.add(s);mist.push(s);}
-const cloudTex=canvasTex(256,128,(g)=>{
-for(let i=0;i<34;i++){const x=28+Math.random()*200,y=52+Math.random()*40,r=16+Math.random()*32;
-const gr=g.createRadialGradient(x,y-r*.25,2,x,y,r);
-gr.addColorStop(0,'rgba(255,255,255,.24)');gr.addColorStop(.55,'rgba(255,246,238,.12)');gr.addColorStop(1,'rgba(255,255,255,0)');
-g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();}});
-const clouds=[];
-for(let i=0;i<36;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,transparent:true,opacity:.6,depthWrite:false}));
-const sc=600+Math.random()*1400;s.scale.set(sc,sc*.4,1);
-s.position.set((Math.random()-.5)*22000,500+Math.random()*1700,(Math.random()-.5)*22000);scene.add(s);clouds.push(s);}
-
-/* ---------- precipitation and lightning ---------- */
-const RAIN_MAX=1400,rainSeeds=new Float32Array(RAIN_MAX*3),rainPos=new Float32Array(RAIN_MAX*6);
-for(let i=0;i<RAIN_MAX;i++){rainSeeds[i*3]=(Math.random()-.5)*160;rainSeeds[i*3+1]=Math.random()*110-30;rainSeeds[i*3+2]=(Math.random()-.5)*160;}
-const rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3).setUsage(THREE.DynamicDrawUsage));
-const rainMat=new THREE.LineBasicMaterial({color:0xb9d9ef,transparent:true,opacity:0,depthWrite:false,blending:THREE.NormalBlending});
-const rainLines=new THREE.LineSegments(rainGeo,rainMat);rainLines.frustumCulled=false;rainLines.visible=false;scene.add(rainLines);
-const SNOW_MAX=900,snowSeeds=new Float32Array(SNOW_MAX*3);
-for(let i=0;i<SNOW_MAX*3;i++)snowSeeds[i]=(Math.random()-.5)*(i%3===1?100:150);
-const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowSeeds,3).setUsage(THREE.DynamicDrawUsage));
-const snowMat=new THREE.PointsMaterial({map:glowTex,color:0xe8f4ff,size:.55,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
-const snowPoints=new THREE.Points(snowGeo,snowMat);snowPoints.frustumCulled=false;snowPoints.visible=false;scene.add(snowPoints);
-let flashEnvTimer=0;
-function updateWeatherFX(dt){
-const active=S.precip>.02,quality=S.quality==='low'?.4:S.quality==='medium'?.7:1;
-rainLines.visible=active&&S.precipKind!=='snow';snowPoints.visible=active&&S.precipKind==='snow';
-rainLines.position.copy(camera.position);snowPoints.position.copy(camera.position);
-rainMat.opacity=S.precip*.42;snowMat.opacity=S.precip*.85;
-const rn=Math.floor(RAIN_MAX*S.precip*quality),sn=Math.floor(SNOW_MAX*S.precip*quality);
-rainGeo.setDrawRange(0,rn*2);snowGeo.setDrawRange(0,sn);
-if(!S.paused){
-const vx=-S.vel.x*dt,vz=-S.vel.z*dt;
-for(let i=0;i<rn;i++){const j=i*3,k=i*6;let x=rainSeeds[j]+vx,y=rainSeeds[j+1]-(34+S.precip*22)*dt,z=rainSeeds[j+2]+vz;
-if(y<-28){y=78;x=(Math.random()-.5)*160;z=(Math.random()-.5)*160;}if(x<-80)x+=160;else if(x>80)x-=160;if(z<-80)z+=160;else if(z>80)z-=160;
-rainSeeds[j]=x;rainSeeds[j+1]=y;rainSeeds[j+2]=z;rainPos[k]=x;rainPos[k+1]=y;rainPos[k+2]=z;
-rainPos[k+3]=x-S.vel.x*.022;rainPos[k+4]=y-2.1;rainPos[k+5]=z-S.vel.z*.022;}
-rainGeo.attributes.position.needsUpdate=true;
-for(let i=0;i<sn;i++){const j=i*3;snowSeeds[j]+=vx+Math.sin(S.time*1.7+i)*dt*.65;snowSeeds[j+1]-=(1.5+(i%7)*.12)*dt;snowSeeds[j+2]+=vz;
-if(snowSeeds[j+1]<-30)snowSeeds[j+1]=65;if(snowSeeds[j]<-75)snowSeeds[j]+=150;else if(snowSeeds[j]>75)snowSeeds[j]-=150;if(snowSeeds[j+2]<-75)snowSeeds[j+2]+=150;else if(snowSeeds[j+2]>75)snowSeeds[j+2]-=150;}
-snowGeo.attributes.position.needsUpdate=true;
-if(S.weather==='storm'&&inFlight()){S.nextLightning-=dt;if(S.nextLightning<=0){S.nextLightning=5+Math.random()*13;S.lightning=1;flash('#d9eaff',.48);applyEnvironment();
-setTimeout(()=>{noiseBurst(1.5,180,45,.5);blip(42,1.1,'sine',.35);},450+Math.random()*900);}}}
-if(S.lightning>0){S.lightning=Math.max(0,S.lightning-dt*2.6);flashEnvTimer-=dt;if(flashEnvTimer<=0){flashEnvTimer=.07;applyEnvironment();}}
-}
+initTerrain();
 
 /* ---------- aircraft ---------- */
 initAircraft();
@@ -789,55 +651,7 @@ $('result').classList.remove('show');$('briefing').classList.add('show');
 $('resReport').addEventListener('click',exportReport);
 
 initAudioListeners();
-/* ---------- environment ---------- */
-const tC=new THREE.Color(),tC2=new THREE.Color();
-function mixEnv(a,b,t){const o={};for(const k in a)o[k]=tC.set(a[k]).lerp(tC2.set(b[k]),t).getHex();return o;}
-function applyWeatherPreset(name,silent){
-const p=WEATHER[name];if(!p)return;
-S.weather=name;S.wind=p.wind;S.sea=p.sea;S.visibility=p.visibility;S.precip=p.precip;S.turbulence=p.turbulence;
-S.cloudCover=p.cloudCover;S.haze=p.haze;S.temp=p.temp;S.precipKind=p.kind||'rain';S.wet=p.wet||0;
-if(p.hour!==undefined)S.hour=p.hour;S.nextLightning=4+Math.random()*8;
-$('weatherSel').value=name;
-oceanUni.uSea.value=S.sea;oceanUni.uWindDir.value=S.windDir*D2R;applyEnvironment();
-if(silent)return;
-const label=$('weatherSel').selectedOptions[0]?.textContent||name;say('Погода: '+label,'good');
-if(name==='storm')radio('ВЫШКА','Внимание, гроза в районе посадки. Шквалы и сильная турбулентность.','Caution, thunderstorm and severe turbulence.','warn');}
-function randomWeather(silent,hour){const keys=Object.keys(WEATHER);
-S.windDir=Math.floor(Math.random()*360);if(hour)S.hour=Math.round((5.5+Math.random()*16)*10)/10;
-applyWeatherPreset(keys[Math.floor(Math.random()*keys.length)],silent);}
-function applyEnvironment(){
-const elev=Math.sin((S.hour-5.5)/13.5*Math.PI)*72;
-const az=90+(S.hour-6)/13*180;
-const sd=V3(Math.sin(az*D2R)*Math.cos(elev*D2R),Math.sin(elev*D2R),-Math.cos(az*D2R)*Math.cos(elev*D2R)).normalize();
-const night=clamp(-elev/8,0,1),setF=clamp(1-Math.abs(elev-12)/20,0,1);
-let env=mixEnv(C_DAY,C_SET,setF);env=mixEnv(env,C_NIGHT,night);
-const overcast=clamp(S.cloudCover*.58+S.precip*.16,0,.72);
-env=mixEnv(env,{zen:0x263442,mid:0x43515d,low:0x69747c,hor:0x899299,sun:0xc8d5df,fog:0x6f7e88,deep:0x071a26,shal:0x244a50},overcast);
-skyUni.uZen.value.set(env.zen);skyUni.uMid.value.set(env.mid);skyUni.uLow.value.set(env.low);skyUni.uHor.value.set(env.hor);
-skyUni.uSunCol.value.set(env.sun);skyUni.uSunDir.value.copy(sd);skyUni.uNight.value=night;skyUni.uFog.value.set(env.fog);
-oceanUni.uSunDir.value.copy(sd);oceanUni.uSunCol.value.set(env.sun);
-oceanUni.uZen.value.set(env.zen);oceanUni.uMid.value.set(env.mid);oceanUni.uLow.value.set(env.low);oceanUni.uHor.value.set(env.hor);
-oceanUni.uDeep.value.set(env.deep);oceanUni.uShal.value.set(env.shal);
-oceanUni.uFog.value.set(env.fog);oceanUni.uNight.value=night;
-scene.fog.color.set(env.fog);scene.fog.density=clamp(1.6/S.visibility*S.haze,.000035,.008);oceanUni.uFogD.value=scene.fog.density;
-sun.position.copy(sd).multiplyScalar(5000);sun.target.position.copy(carrier.pos);
-sun.color.set(env.sun);sun.intensity=(clamp(Math.sin(elev*D2R),0,1)*2.9+.05)*(1-S.cloudCover*.68)+S.lightning*3;
-rim.intensity=lerp(.5,.2,night)+S.lightning*5;
-hemi.color.set(env.hor);hemi.groundColor.set(0x14536a);hemi.intensity=lerp(1.0,.24,night)*(1-S.cloudCover*.22)+S.lightning*2;
-amb.intensity=lerp(.3,.12,night);
-renderer.toneMappingExposure=lerp(1.05,.94,night)+S.lightning*.25;
-winMat.emissiveIntensity=.3+night*1.7;
-edgeLights.forEach(s=>s.material.opacity=.16+night*.84);
-floodCones.forEach(c=>c.material.opacity=night*.075);
-mastLight.material.opacity=.3+night*.7;
-sunGlow.position.copy(sd).multiplyScalar(16000);sunGlow.material.opacity=(1-night)*.5*(1-S.cloudCover*.8);sunGlow.material.color.set(env.sun);
-sunCore.position.copy(sd).multiplyScalar(15800);sunCore.material.opacity=(1-night)*.85*(1-S.cloudCover*.9);
-sunHalo.position.copy(sd).multiplyScalar(16200);sunHalo.material.opacity=(1-night)*.16*(1-S.cloudCover*.8);sunHalo.material.color.set(env.low);
-clouds.forEach((c,i)=>{c.visible=i<Math.round(S.cloudCover*clouds.length);c.material.opacity=lerp(.35+S.cloudCover*.55,.14+S.cloudCover*.3,night);c.material.color.set(S.cloudCover>.75?0x8b96a2:setF>.3?0xffd8c0:0xffffff);});
-mist.forEach(m=>{m.material.opacity=lerp(.09,.04,night)*S.haze*(1+(20000/S.visibility-1)*.25);m.material.color.set(env.hor);});
-deck.material.roughness=lerp(.88,.24,S.wet);deck.material.metalness=lerp(.08,.38,S.wet);strip.material.roughness=lerp(.9,.2,S.wet);strip.material.metalness=S.wet*.3;
-renderer.shadowMap.needsUpdate=true;syncPanel();}
-applyEnvironment();
+initEnvironment();
 
 /* ---------- physics ---------- */
 const _f=V3(),_u=V3(),_r=V3(),_va=V3(),_dir=V3(),_lift=V3(),_tmp=V3(),_q=new THREE.Quaternion();
