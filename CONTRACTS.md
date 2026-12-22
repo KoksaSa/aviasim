@@ -62,4 +62,5 @@
 - `replay-cameras.js`: recordReplayFrame, beginReplay, updateReplay, updateCameras.
 - `flight.js`: radioAltitude, missionInfo, setupMission, startMission, restartFlight, APPR_TRIM, stabilizedApproach, resetFlight, _f, _u, _r, _va, _dir, _lift, _tmp, _q, windVec, thrustN, updateSystems, updateMission, stepPhysics, deckDynamics, runwayDynamics, placeOnDeck, trapStart, finishTrap, checkCollisions, checkMountainCollisions, crash, lastVeil, lastCkBlur, updateG.
 - `instruments.js`: initInstruments, drawPFD, drawND, drawEICAS, drawMCP, drawStandby, pfdC, ndC, eiC, mcpC, stbC (live canvases).
+- `hud.js`: initHud, tickMap, resizeHUD, renderReflection, drawHUD, updateMeatball, updatePhase, updateVisuals, updateGrade, mbLive, mbErr (live).
 - `styles.css` / `index.html`: статическая разметка, importmap, `<link rel="stylesheet">`; модуль пока inline.
