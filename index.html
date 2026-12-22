@@ -345,6 +345,7 @@ if(('ontouchstart' in window)||navigator.maxTouchPoints>0||innerWidth<900){docum
 <script type="module">
 import * as THREE from 'three';
 import {R2D,D2R,G,RHO,TAN35,SIN35,clamp,lerp,smooth,$,V3,hdgDir,dirHdg,wrap180,DRY_MASS,WING,CL0,FLAP_CD,CLA,MISSIONS,CHIPS,KEY_GROUPS,C_DAY,C_SET,C_NIGHT,WEATHER,LB_KEY,REF} from './src/config.js';
+import {initState,S,REPLAY,setAttitude,missionDef,massNow,airDensity,pressureAltFt,GFX,inFlight,isMountain,setScenario,MT_Y,MT_LEN,MT_WIDTH} from './src/state.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -852,8 +853,7 @@ box.position.set(k?8:-8,20+(i%2)*9,-100+i*28);freighter.add(box);}}
 freighter.position.set(-8200,0,-7400);freighter.rotation.y=.7;scene.add(freighter);
 function cToWorld(l){const h=carrier.heading*D2R,c=Math.cos(h),s=Math.sin(h);return V3(l.x*c-l.z*s+carrier.pos.x,l.y,l.x*s+l.z*c+carrier.pos.z);}
 function wToCarrier(p){const h=carrier.heading*D2R,c=Math.cos(h),s=Math.sin(h),dx=p.x-carrier.pos.x,dz=p.z-carrier.pos.z;return V3(dx*c+dz*s,p.y,-dx*s+dz*c);}
-let axWorld=V3(),axRight=V3(),aimW=V3(),sternW=V3(),course=259,scenario='long';
-const MT_Y=240,MT_LEN=1800,MT_WIDTH=44,isMountain=()=>scenario==='mountain';
+let axWorld=V3(),axRight=V3(),aimW=V3(),sternW=V3(),course=259;
 function updateCarrierFrame(){
 cg.position.copy(carrier.pos);cg.rotation.y=-carrier.heading*D2R;
 carrier.vel.copy(hdgDir(carrier.heading)).multiplyScalar(carrier.speed);
@@ -1168,34 +1168,10 @@ if(d.mesh.position.y<floor+.5){d.mesh.position.y=floor+.5;d.vel.multiplyScalar(.
 }}
 
 /* ---------- state ---------- */
-const massNow=()=>DRY_MASS+S.fuel;
-const airDensity=()=>RHO*Math.exp(-Math.max(0,S.pos.y)/8500);
-const pressureAltFt=()=>S.pos.y*3.28084+(1013.25-S.qnh)*27;
 function radioAltitude(){const loc=wToCarrier(S.pos);
 if(isMountain())return Math.max(0,S.pos.y-mountainGround(loc)-GEAR_H);
 const overDeck=Math.abs(loc.x)<39&&Math.abs(loc.z)<168,surface=overDeck?DECK_Y+GEAR_H:seaHeight(S.pos.x,S.pos.z,S.time,S.sea);return Math.max(0,S.pos.y-surface);}
-const S={
-mode:'long',started:false,paused:false,crashed:false,crashReason:'',crashKind:'',
-pos:V3(),vel:V3(),quat:new THREE.Quaternion(),omega:V3(),
-throttle:.3,gear:false,gearPos:0,flaps:0,flapPos:0,hook:false,hookPos:0,spdBrk:false,brakes:false,brakesTouch:false,
-at:false,diff:'arcade',invert:false,
-cam:'cockpit',hudOn:true,railOn:true,panelOn:!document.body.classList.contains('paneloff'),
-quality:'high',sea:1,foam:1,flare:.85,haze:1,details:true,gOn:true,gAmt:1,lookYaw:0,lookDown:8,
-wind:6,windDir:250,hour:18.2,qnh:1013,temp:18,
-weather:'clear',visibility:20000,precip:0,precipKind:'rain',turbulence:.15,cloudCover:.25,wet:0,wipers:true,antiIce:true,lightning:0,nextLightning:8,
-aoa:0,beta:0,gload:1,gSm:1,gx:0,locT:0,gState:'',gBeat:0,vs:0,vsSm:0,ias:0,tas:0,gs:0,radAlt:0,stall:false,overspeed:false,
-n1:44,egt:420,fuel:4200,fuelUsed:0,fuelFlow:0,headwind:0,crosswind:0,
-onDeck:false,trapped:false,trapWire:-1,deckS:0,deckLat:0,deckSpeed:0,runout:0,doneT:0,
-touch:null,gsSamples:0,gsSum:0,maxG:0,minG:9,maxBank:0,bounces:0,
-time:0,shake:0,callouts:{},goAround:false,
-stick:{active:false,x:0,y:0},keys:{},drag:{active:false,ox:0,oy:0},
-camPos:V3(6000,600,600),camLook:V3(),flybyInit:false,flybySide:V3(1,0,0),
-muted:false,resultShown:false,prevLocal:null,trapCamDone:false,
-apThrI:.2,
-radioFlags:{},radioCall:0,finished:false};
-const REPLAY={frames:[],active:false,elapsed:0,duration:0,ok:false,lastSample:-Infinity,shotA:V3(),shotB:V3(),sideA:V3(),sideB:V3(),impact:false,wasDeck:false,lastTrap:-1};
-function setAttitude(hdg,pitch,roll){S.quat.setFromEuler(new THREE.Euler(pitch*D2R,-hdg*D2R,-roll*D2R,'YXZ'));}
-const missionDef=()=>S.mission?MISSIONS[S.mission]:null;
+initState();
 function missionInfo(){
 const target=aimW.clone().addScaledVector(axWorld,-S.interceptDist),delta=target.clone().sub(S.pos),hd=Math.hypot(delta.x,delta.z);
 const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld),lat=toAim.dot(axRight),gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(Math.hypot(toAim.x,toAim.z),1))*R2D-3.5;
@@ -1238,7 +1214,7 @@ S.vel.copy(va).add(w0);S.omega.set(0,0,0);
 S.throttle=APPR_TRIM;S.apThrI=APPR_TRIM;S.gear=true;S.flaps=2;}
 function resetFlight(mode,missionId=null){
 REPLAY.active=false;REPLAY.frames.length=0;REPLAY.lastSample=-Infinity;document.body.classList.remove('replay');
-scenario=mode;S.mode=mode;S.mission=missionId;S.missionCaptured=false;S.interceptDist=0;S.started=true;S.paused=false;S.crashed=false;S.onDeck=false;S.trapped=false;S.trapWire=-1;S.touch=null;S.resultShown=false;S.finished=false;
+setScenario(mode);S.mode=mode;S.mission=missionId;S.missionCaptured=false;S.interceptDist=0;S.started=true;S.paused=false;S.crashed=false;S.onDeck=false;S.trapped=false;S.trapWire=-1;S.touch=null;S.resultShown=false;S.finished=false;
 S.bounces=0;S.runout=0;S.doneT=0;S.gsSamples=0;S.gsSum=0;S.maxG=0;S.minG=9;S.maxBank=0;S.callouts={};S.goAround=false;
 S.omega.set(0,0,0);S.brakes=false;S.spdBrk=false;S.stall=false;S.shake=0;S.lookYaw=0;S.trapCamDone=false;S.prevLocal=null;
 S.gSm=1;S.gx=0;S.locT=0;S.gState='';
@@ -1717,7 +1693,6 @@ const sndG=()=>{blip(180,.5,'sine',.10);noiseBurst(.5,600,180,.10);};
 
 /* ---------- RADIO ---------- */
 const RADIO={on:true,voice:true,queue:[],busy:false,timer:null,voices:{},freq:'APPROACH',ruOK:true};
-function inFlight(){return S.started&&!S.crashed&&!S.resultShown;}
 function pickVoices(){try{
 const all=speechSynthesis.getVoices();
 const ru=all.filter(v=>/^ru/i.test(v.lang));
@@ -2113,7 +2088,6 @@ t.appendChild(d);while(t.children.length>3)t.removeChild(t.firstChild);
 setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),400);},6000);}
 
 /* ---------- G physiology ---------- */
-const GFX={grey:0,black:0,red:0,blur:0,tunnel:1,label:'',color:'#3ddc84'};
 let lastVeil='',lastCkBlur=-1;
 function updateG(dt){
 S.gSm=lerp(S.gSm,S.gload,1-Math.exp(-5*dt));
