@@ -53,4 +53,5 @@
 - `state.js`: scenario (live), setScenario, MT_Y, MT_LEN, MT_WIDTH, isMountain, GFX, REPLAY, S (live, initState), setAttitude, missionDef, massNow, airDensity, pressureAltFt, inFlight.
 - `render.js`: initRenderBase, initRenderWorld, initPost, renderer, scene, camera, hemi, sun, rim, amb, skyUni, oceanUni, ocean, reflRT, sunGlow, sunCore, sunHalo, glowTex, sprite, canvasTex, seaHeight, GERSTNER_V, resizeRefl, composer, bloom, gradePass.
 - `aircraft.js`: jet, blob (live), initAircraft.
+- `carrier.js`: initCarrier, DECK_Y, GEAR_H, C_A, C_B, axLen, axLoc, axPerp, WIRES, carrier, cg, deck, strip, waterline, island, winMat, radar, mastLight, flag, wires, edgeLights, floodCones, iflols, ifDatumL, ifDatumR, ifBall, ifWaveL, ifWaveR, wake, bowL, bowR, escort, helo, rotor, tRotor, hStrobe, gulls, freighter, axWorld, axRight, aimW, sternW, course, cToWorld, wToCarrier, updateCarrierFrame.
 - `styles.css` / `index.html`: статическая разметка, importmap, `<link rel="stylesheet">`; модуль пока inline.
