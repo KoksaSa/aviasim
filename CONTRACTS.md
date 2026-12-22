@@ -46,7 +46,6 @@
 - `drawPFD` использует `_f` и `_r` из `flight.js`; это чтение/мутация объектов, не переприсваивание.
 - Межмодульные присваивания заменяются только явными функциями: `setScenario`, `tickWave`, `resetWave`, `tickMap`.
 - `events.js` регистрирует обработчики в исходном порядке; обработчики не срабатывают во время синхронной инициализации.
-- Циклических импортов в таблице нет; проверка выполняется по графу импортов после каждого шага.
 
 ## Фактические экспорты
 - `config.js`: R2D, D2R, G, RHO, TAN35, SIN35, clamp, lerp, smooth, $, V3, hdgDir, dirHdg, wrap180, DRY_MASS, WING, CL0, FLAP_CD, CLA, MISSIONS, CHIPS, KEY_GROUPS, C_DAY, C_SET, C_NIGHT, WEATHER, LB_KEY, REF.
@@ -64,4 +63,4 @@
 - `instruments.js`: initInstruments, drawPFD, drawND, drawEICAS, drawMCP, drawStandby, pfdC, ndC, eiC, mcpC, stbC (live canvases).
 - `hud.js`: initHud, tickMap, resizeHUD, renderReflection, drawHUD, updateMeatball, updatePhase, updateVisuals, updateGrade, mbLive, mbErr (live).
 - `cockpit.js`: initCockpit, resizeCK, drawCockpit.
-- `styles.css` / `index.html`: статическая разметка, importmap, `<link rel="stylesheet">`; модуль пока inline.
+- `events.js`: initKeyboard, initUIEvents, initResultHints, initWindowEvents.
