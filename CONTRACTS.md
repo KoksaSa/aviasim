@@ -24,7 +24,7 @@
 |---|---|---|
 | `src/config.js` | helpers; R2D…; MISSIONS/WEATHER/CHIPS/KEY_GROUPS; DRY_MASS… | three |
 | `src/state.js` | S, REPLAY, GFX; scenario/isMountain/inFlight/missionDef; setScenario | config, three |
-| `src/render.js` | renderer/scene/camera/lights; sky; ocean; reflection; post; canvas helpers | config, three |
+| `src/render.js` | renderer/scene/camera/lights; sky; ocean; post; canvas helpers | config, three |
 | `src/aircraft.js` | buildAirliner, jet, blob | config, render |
 | `src/carrier.js` | carrier, wires, escort, helo; updateCarrierFrame; course/ax* | config, state, render |
 | `src/comms.js` | audio init/update/sfx and listeners; speech; RADIO; ticker; flash/wave; callouts | config, state, carrier |
@@ -42,6 +42,7 @@
 
 ## Особые контракты
 - `updateGrade` остаётся в `hud.js`: он использует `_tmp` (владелец `flight.js`) и `_pf` (владелец HUD), иначе получится цикл.
+- `renderReflection` переносится в `hud.js`: ему нужны `blob`, `wake`, `rainLines`, `snowPoints`, `mist` из верхних слоёв; в `render.js` это дало бы цикл.
 - `drawPFD` использует `_f` и `_r` из `flight.js`; это чтение/мутация объектов, не переприсваивание.
 - Межмодульные присваивания заменяются только явными функциями: `setScenario`, `tickWave`, `resetWave`, `tickMap`.
 - `events.js` регистрирует обработчики в исходном порядке; обработчики не срабатывают во время синхронной инициализации.
@@ -50,4 +51,5 @@
 ## Фактические экспорты
 - `config.js`: R2D, D2R, G, RHO, TAN35, SIN35, clamp, lerp, smooth, $, V3, hdgDir, dirHdg, wrap180, DRY_MASS, WING, CL0, FLAP_CD, CLA, MISSIONS, CHIPS, KEY_GROUPS, C_DAY, C_SET, C_NIGHT, WEATHER, LB_KEY, REF.
 - `state.js`: scenario (live), setScenario, MT_Y, MT_LEN, MT_WIDTH, isMountain, GFX, REPLAY, S (live, initState), setAttitude, missionDef, massNow, airDensity, pressureAltFt, inFlight.
+- `render.js`: initRenderBase, initRenderWorld, initPost, renderer, scene, camera, hemi, sun, rim, amb, skyUni, oceanUni, ocean, reflRT, sunGlow, sunCore, sunHalo, glowTex, sprite, canvasTex, seaHeight, GERSTNER_V, resizeRefl, composer, bloom, gradePass.
 - `styles.css` / `index.html`: статическая разметка, importmap, `<link rel="stylesheet">`; модуль пока inline.
