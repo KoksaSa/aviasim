@@ -54,4 +54,5 @@
 - `render.js`: initRenderBase, initRenderWorld, initPost, renderer, scene, camera, hemi, sun, rim, amb, skyUni, oceanUni, ocean, reflRT, sunGlow, sunCore, sunHalo, glowTex, sprite, canvasTex, seaHeight, GERSTNER_V, resizeRefl, composer, bloom, gradePass.
 - `aircraft.js`: jet, blob (live), initAircraft.
 - `carrier.js`: initCarrier, DECK_Y, GEAR_H, C_A, C_B, axLen, axLoc, axPerp, WIRES, carrier, cg, deck, strip, waterline, island, winMat, radar, mastLight, flag, wires, edgeLights, floodCones, iflols, ifDatumL, ifDatumR, ifBall, ifWaveL, ifWaveR, wake, bowL, bowR, escort, helo, rotor, tRotor, hStrobe, gulls, freighter, axWorld, axRight, aimW, sternW, course, cToWorld, wToCarrier, updateCarrierFrame.
+- `comms.js`: initAudio, initAudioListeners, toggleMute, updateAudio, blip, noiseBurst, sndTouch, sndTrap, sndExplosion, sndSplash, sndGood, sndWave, sndG, RADIO, stopSpeech, setFreq, toggleRadio, radio, pttCall, radioLogic, flash, waveT (live), flashWave, calloutLogic, say, tickWave, resetWave.
 - `styles.css` / `index.html`: статическая разметка, importmap, `<link rel="stylesheet">`; модуль пока inline.
