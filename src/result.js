@@ -1,4 +1,4 @@
-import {$,LB_KEY,REF} from './config.js';
+import {$,LB_KEY,REF,clamp} from './config.js';
 import {S,isMountain,missionDef} from './state.js';
 import {syncPanel} from './controls.js';
 import {RADIO,stopSpeech,say} from './comms.js';

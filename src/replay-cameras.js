@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {$,clamp,lerp,V3,R2D,D2R} from './config.js';
-import {S,REPLAY,GFX,isMountain} from './state.js';
+import {S,REPLAY,GFX,isMountain,MT_Y} from './state.js';
 import {camera} from './render.js';
 import {carrier,wires,DECK_Y,axPerp,axLoc,C_A,axRight,updateCarrierFrame,wToCarrier,cToWorld} from './carrier.js';
 import {jet,blob} from './aircraft.js';

@@ -1,9 +1,9 @@
 import {$,clamp,R2D,CHIPS,KEY_GROUPS} from './config.js';
-import {S,isMountain} from './state.js';
+import {S,isMountain,inFlight} from './state.js';
 import {renderer,composer,bloom,gradePass,resizeRefl,skyUni} from './render.js';
-import {helo,freighter,gulls,aimW,axWorld} from './carrier.js';
+import {helo,freighter,gulls,aimW,axWorld,axRight} from './carrier.js';
 import {jet} from './aircraft.js';
-import {say,radio,sndWave,flashWave,stopSpeech,RADIO} from './comms.js';
+import {say,radio,sndWave,flashWave,stopSpeech,RADIO,setFreq} from './comms.js';
 
 const chipEls={},codeChip={};
 
@@ -149,4 +149,28 @@ $('metar').querySelector('b').textContent=isMountain()?'METAR ГОРНЫЙ • R
 $('metarText').textContent=(isMountain()?'MTN26':'CVN76')+' '+String(Math.round(S.hour*100)).padStart(4,'0')+'Z '+String(S.windDir).padStart(3,'0')+String(Math.round(S.wind*1.94384)).padStart(2,'0')+'KT '+Math.round(S.visibility)+'M'+precipName+' '+S.temp+'°C Q'+S.qnh;
 $('radio').classList.toggle('idle',!S.started||S.crashed||S.resultShown);}
 
-export {flashChip,openKeys,closeKeys,pulseChips,readControls,togglePanel,toggleGear,cycleFlaps,toggleHook,toggleAT,setCam,cycleCam,togglePause,goAround,applyQuality,applyDetails,syncPanel};
+function pttCall(){
+if(!inFlight())return;
+const btn=$('pttBtn');btn.classList.add('busy');setTimeout(()=>btn.classList.remove('busy'),900);
+flashChip('ptt');
+const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
+const dist=Math.max(0,-along);const nm=(dist/1852).toFixed(1);
+const hd=Math.hypot(toAim.x,toAim.z);
+const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
+const lat=toAim.dot(axRight);
+const cfg=S.gear&&S.flaps===2&&S.hook;
+radio('ЭКИПАЖ','Маршал, Азура двести семнадцатый, '+nm+' миль, прошу разрешение на посадку.','Marshal, Azura 217, '+nm+' miles, request recovery.','pilot');
+if(S.onDeck||S.trapped){radio('ВЫШКА','Двести семнадцатый, вы на палубе, освободите зону посадки.','217, you are on deck, clear the wires.','atc');return;}
+if(dist>5200){setFreq('MARSHAL');
+radio('МАРШАЛ','Двести семнадцатый, Маршал, принял. Глиссада три и пять, высота '+Math.round(S.pos.y*3.28084)+' футов. Продолжайте заход, доложите три мили.','217, Marshal, roger. Continue approach, report three miles.','atc');}
+else if(!cfg){setFreq('LSO');
+radio('ПОСАДКА','Двести семнадцатый, отрицательно. Выпустите шасси, закрылки посадочные и крюк, затем доложите шарик.','217, negative. Configure gear, flaps, hook.','warn');}
+else if(Math.abs(gsErr)>1.1||Math.abs(lat)>28){setFreq('LSO');
+radio('ПОСАДКА','Двести семнадцатый, принял, но вы '+(gsErr>0?'выше':'ниже')+' глиссады и '+(lat>0?'правее':'левее')+' осевой. Исправьте и доложите шарик.','217, correct and call the ball.','warn');}
+else{setFreq('LSO');
+radio('ПОСАДКА','Двести семнадцатый, шарик принял. Ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов. Палуба свободна, разрешаю посадку.','217, Roger ball, deck is clear, cleared to land.','lso');
+radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, шарик, остаток четыре и два.','217, Sea-Liner, ball, 4.2.','pilot');}}
+function toggleRadio(){RADIO.on=!RADIO.on;document.body.classList.toggle('radiooff',!RADIO.on);
+if(!RADIO.on){stopSpeech();RADIO.queue.length=0;}
+syncPanel();say('Радиообмен '+(RADIO.on?'включён':'выключен'));}
+export {flashChip,openKeys,closeKeys,pulseChips,pttCall,toggleRadio,readControls,togglePanel,toggleGear,cycleFlaps,toggleHook,toggleAT,setCam,cycleCam,togglePause,goAround,applyQuality,applyDetails,syncPanel};

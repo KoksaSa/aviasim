@@ -1,4 +1,4 @@
-import {$,G,R2D,clamp} from './config.js';
+import {$,R2D,clamp} from './config.js';
 import {GFX,S,isMountain} from './state.js';
 import {course} from './carrier.js';
 import {skyUni} from './render.js';

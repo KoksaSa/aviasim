@@ -225,9 +225,6 @@ function stopSpeech(){try{speechSynthesis.cancel();}catch(e){}
 if(RADIO.timer){clearTimeout(RADIO.timer);RADIO.timer=null;}
 RADIO.busy=false;$('radio').classList.remove('rx','tx');$('radioState').textContent='STBY';}
 function setFreq(f){RADIO.freq=f;document.querySelectorAll('#radioFreqs div').forEach(d=>d.classList.toggle('on',d.dataset.f===f));}
-function toggleRadio(){RADIO.on=!RADIO.on;document.body.classList.toggle('radiooff',!RADIO.on);
-if(!RADIO.on){stopSpeech();RADIO.queue.length=0;}
-syncPanel();say('Радиообмен '+(RADIO.on?'включён':'выключен'));}
 function missionClock(){const t=Math.max(0,S.time);const m=Math.floor(t/60),s=Math.floor(t%60);
 return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
 function radio(speaker,ru,en,cls){
@@ -266,27 +263,6 @@ else RADIO.timer=setTimeout(finish,est);}
 function speakRu(txt){if(S.muted||!RADIO.voice||!inFlight())return;
 try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.rate=1.1;u.pitch=.8;u.volume=.9;
 if(RADIO.voices.atc)u.voice=RADIO.voices.atc;speechSynthesis.speak(u);}catch(e){}}
-function pttCall(){
-if(!inFlight())return;
-const btn=$('pttBtn');btn.classList.add('busy');setTimeout(()=>btn.classList.remove('busy'),900);
-flashChip('ptt');
-const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
-const dist=Math.max(0,-along);const nm=(dist/1852).toFixed(1);
-const hd=Math.hypot(toAim.x,toAim.z);
-const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
-const lat=toAim.dot(axRight);
-const cfg=S.gear&&S.flaps===2&&S.hook;
-radio('ЭКИПАЖ','Маршал, Азура двести семнадцатый, '+nm+' миль, прошу разрешение на посадку.','Marshal, Azura 217, '+nm+' miles, request recovery.','pilot');
-if(S.onDeck||S.trapped){radio('ВЫШКА','Двести семнадцатый, вы на палубе, освободите зону посадки.','217, you are on deck, clear the wires.','atc');return;}
-if(dist>5200){setFreq('MARSHAL');
-radio('МАРШАЛ','Двести семнадцатый, Маршал, принял. Глиссада три и пять, высота '+Math.round(S.pos.y*3.28084)+' футов. Продолжайте заход, доложите три мили.','217, Marshal, roger. Continue approach, report three miles.','atc');}
-else if(!cfg){setFreq('LSO');
-radio('ПОСАДКА','Двести семнадцатый, отрицательно. Выпустите шасси, закрылки посадочные и крюк, затем доложите шарик.','217, negative. Configure gear, flaps, hook.','warn');}
-else if(Math.abs(gsErr)>1.1||Math.abs(lat)>28){setFreq('LSO');
-radio('ПОСАДКА','Двести семнадцатый, принял, но вы '+(gsErr>0?'выше':'ниже')+' глиссады и '+(lat>0?'правее':'левее')+' осевой. Исправьте и доложите шарик.','217, correct and call the ball.','warn');}
-else{setFreq('LSO');
-radio('ПОСАДКА','Двести семнадцатый, шарик принял. Ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов. Палуба свободна, разрешаю посадку.','217, Roger ball, deck is clear, cleared to land.','lso');
-radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, шарик, остаток четыре и два.','217, Sea-Liner, ball, 4.2.','pilot');}}
 function radioLogic(dt){
 if(!inFlight()||!RADIO.on)return;
 const F=S.radioFlags,mountain=isMountain(),controller=mountain?'ВЫШКА':'ПОСАДКА';
@@ -355,4 +331,4 @@ addEventListener('pointerdown',()=>{if(AC&&AC.state==='suspended')AC.resume();},
 $('sndBtn').addEventListener('click',toggleMute);
 }
 
-export {initAudio,toggleMute,updateAudio,blip,noiseBurst,sndTouch,sndTrap,sndExplosion,sndSplash,sndGood,sndWave,sndG,RADIO,stopSpeech,setFreq,toggleRadio,radio,pttCall,radioLogic,flash,waveT,flashWave,calloutLogic,say};
+export {initAudio,toggleMute,updateAudio,blip,noiseBurst,sndTouch,sndTrap,sndExplosion,sndSplash,sndGood,sndWave,sndG,RADIO,stopSpeech,setFreq,radio,radioLogic,flash,waveT,flashWave,calloutLogic,say};

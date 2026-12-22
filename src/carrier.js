@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {D2R,V3,hdgDir,dirHdg,clamp,lerp} from './config.js';
+import {D2R,V3,hdgDir,dirHdg,lerp} from './config.js';
 import {isMountain,MT_Y} from './state.js';
 import {scene,sprite,canvasTex,oceanUni,GERSTNER_V} from './render.js';
 
