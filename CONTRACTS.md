@@ -60,4 +60,5 @@
 - `fx.js`: initFxPool, spawnP, explosion, splash, touchSmoke, updateParticles, P_POOL, WRECKAGE.
 - `result.js`: initLeaderboard, loadBoard, renderBoard, updateBriefRecord, showResult, exportReport.
 - `replay-cameras.js`: recordReplayFrame, beginReplay, updateReplay, updateCameras.
+- `flight.js`: radioAltitude, missionInfo, setupMission, startMission, restartFlight, APPR_TRIM, stabilizedApproach, resetFlight, _f, _u, _r, _va, _dir, _lift, _tmp, _q, windVec, thrustN, updateSystems, updateMission, stepPhysics, deckDynamics, runwayDynamics, placeOnDeck, trapStart, finishTrap, checkCollisions, checkMountainCollisions, crash, lastVeil, lastCkBlur, updateG.
 - `styles.css` / `index.html`: статическая разметка, importmap, `<link rel="stylesheet">`; модуль пока inline.
