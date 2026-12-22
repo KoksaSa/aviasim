@@ -1,0 +1,98 @@
+import {D2R,lerp} from './config.js';
+import {GFX,REPLAY,S,initState} from './state.js';
+import {camera,composer,initPost,initRenderBase,initRenderWorld,ocean,oceanUni,renderer,skyUni} from './render.js';
+import {carrier,initCarrier,updateCarrierFrame} from './carrier.js';
+import {clouds,initEnvironment,initTerrain,randomWeather,updateWeatherFX} from './environment.js';
+import {applyDetails,applyQuality,initInput,initKeyHints,pulseChips,setCam,syncPanel} from './controls.js';
+import {calloutLogic,initAudioListeners,radioLogic,say,setFreq,tickWave,updateAudio} from './comms.js';
+import {initLeaderboard,renderBoard} from './result.js';
+import {updateCameras,updateReplay} from './replay-cameras.js';
+import {stepPhysics,updateG} from './flight.js';
+import {drawHUD,initHud,renderReflection,tickMap,updateGrade,updateMeatball,updatePhase,updateVisuals} from './hud.js';
+import {initInstruments} from './instruments.js';
+import {drawCockpit,initCockpit} from './cockpit.js';
+import {initFxPool,updateParticles} from './fx.js';
+import {initAircraft} from './aircraft.js';
+import {initKeyboard,initResultHints,initUIEvents,initWindowEvents} from './events.js';
+
+export function start(){
+initRenderBase();
+initRenderWorld();
+
+initCarrier();
+initTerrain();
+
+/* ---------- aircraft ---------- */
+initAircraft();
+
+initFxPool();
+
+/* ---------- state ---------- */
+initState();
+
+initKeyHints();
+/* ---------- input ---------- */
+initKeyboard();
+initInput();
+/* ---------- ui ---------- */
+initUIEvents();
+
+initAudioListeners();
+initEnvironment();
+
+/* ---------- physics ---------- */
+/* ---------- leaderboard ---------- */
+initLeaderboard();
+
+/* ---------- result ---------- */
+initResultHints();
+
+/* ---------- instruments ---------- */
+initInstruments();
+/* ---------- cockpit overlay ---------- */
+initCockpit();
+initHud();
+initPost();
+/* ---------- loop ---------- */
+let last=performance.now(),acc=0;const FIXED=1/120;
+let uiTimer=0,pulseTimer=0,shadowTimer=0;
+function loop(now){
+requestAnimationFrame(loop);
+let dt=Math.min((now-last)/1000,.1);last=now;
+if(S.started&&!S.paused&&!S.resultShown&&!REPLAY.active){
+acc+=dt;let n=0;
+while(acc>=FIXED&&n<10){stepPhysics(FIXED);acc-=FIXED;n++;}
+calloutLogic();radioLogic(dt);
+tickWave(dt);
+if(S.goAround&&S.pos.y>650){S.goAround=false;S.callouts={};S.radioFlags={};say('Набрали 600 м. Развернитесь для повторного захода.');}
+}else{acc=0;updateCarrierFrame();if(!S.started||S.resultShown){S.gSm=lerp(S.gSm,1,1-Math.exp(-3*dt));S.gx=lerp(S.gx,0,1-Math.exp(-3*dt));}}
+updateReplay(dt);
+updateG(dt);
+updateVisuals(dt);
+updateParticles(dt);
+oceanUni.uTime.value=now/1000;skyUni.uTime.value=now/1000;
+clouds.forEach(c=>{c.position.x+=S.wind*.25*dt;if(c.position.x-carrier.pos.x>12000)c.position.x-=24000;else if(c.position.x-carrier.pos.x<-12000)c.position.x+=24000;});
+shadowTimer-=dt;if(shadowTimer<=0&&S.quality!=='low'){renderer.shadowMap.needsUpdate=true;shadowTimer=.22;}
+updateCameras(dt);updateWeatherFX(dt);
+ocean.position.set(Math.round(camera.position.x/8)*8,0,Math.round(camera.position.z/8)*8);
+ocean.updateMatrixWorld();
+renderReflection();
+updateGrade();
+composer.render();
+if(S.cam==='cockpit')drawCockpit(dt);
+drawHUD();updateMeatball();updatePhase();updateAudio(dt,GFX.grey);
+tickMap(dt);
+pulseTimer-=dt;if(pulseTimer<=0){pulseChips();pulseTimer=.4;}
+uiTimer-=dt;if(uiTimer<=0){syncPanel();uiTimer=.25;}}
+initWindowEvents();
+if(document.body.classList.contains('touch'))S.quality='medium';
+randomWeather(true);
+oceanUni.uSea.value=S.sea;oceanUni.uFoam.value=S.foam;oceanUni.uWindDir.value=S.windDir*D2R;
+applyDetails();
+document.body.classList.toggle('paneloff',!S.panelOn);
+setFreq('APPROACH');applyQuality();
+renderer.shadowMap.needsUpdate=true;
+syncPanel();setCam('cockpit');renderBoard();
+window.__booted=true;
+requestAnimationFrame(loop);
+}

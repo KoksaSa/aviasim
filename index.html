@@ -1,12 +1,352 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="0;url=%D1%81%D0%B0%D0%BC%D0%BE%D0%BB%D0%B5%D1%82.html">
-<title>AZURA 217 • SEA-LINER</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AZURA 217 • SEA-LINER — посадка на авианосец • перегрузки • табло рекордов</title>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<a href="%D1%81%D0%B0%D0%BC%D0%BE%D0%BB%D0%B5%D1%82.html">Запустить AZURA 217</a>
+<canvas id="gl"></canvas>
+<canvas id="ck"></canvas>
+<canvas id="hud"></canvas>
+<div id="vignette"></div><div id="grain"></div><div id="flash"></div>
+<div id="gVeil"></div>
+<div id="gTag"></div>
+
+<header id="topbar">
+  <div id="logo">
+    <svg width="34" height="26" viewBox="0 0 36 26"><path d="M2 16 Q10 10 18 14 Q26 18 34 12" stroke="#19c8b4" stroke-width="2.4" fill="none"/><path d="M18 3 L21 11 L30 13 L21 14.5 L19 22 L17 14.5 L8 13 L17 11 Z" fill="#5ec8ff"/><circle cx="30" cy="6" r="3" fill="#ffb347"/></svg>
+    <div><div class="t1">AZURA <b>217</b> • SEA-LINER</div><div class="t2">CVN-76 • перегрузки • табло рекордов</div></div>
+  </div>
+  <div id="phase">БРИФИНГ</div>
+  <button class="tb-btn on" id="panelBtn" title="Скрыть / показать панель (L)"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3V4zm2 2v12h5V6H5zm7 0v12h7V6h-7z"/></svg><span>ПАНЕЛЬ</span></button>
+  <button class="tb-btn on" id="radioTopBtn" title="Радиообмен"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7v6a7 7 0 0 0 14 0V9a7 7 0 0 0-7-7zm0 2a5 5 0 0 1 5 5v6a5 5 0 0 1-10 0V9a5 5 0 0 1 5-5zm-1 4h2v6h-2V8z"/></svg><span>РАДИО</span></button>
+  <button class="tb-btn on" id="keysBtn" title="Подсказки (K) • карта F1"><svg viewBox="0 0 24 24"><path d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg><span>КЛАВИШИ</span></button>
+  <button class="tb-btn on" id="sndBtn" title="Звук (M)"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg><span>ЗВУК ВКЛ</span></button>
+  <button class="tb-btn" id="missionMenuBtn" title="Выбрать миссию"><svg viewBox="0 0 24 24"><path d="M3 5h18v2H3zm0 6h12v2H3zm0 6h18v2H3zm14-7 5 2-5 2z"/></svg><span>МИССИИ</span></button>
+  <button class="tb-btn" id="helpBtn" title="Справка"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2v2zm1.8-6.8l-.9.9c-.7.7-.9 1.2-.9 2.4h-2v-.5c0-1.1.4-1.9 1.1-2.6l1.2-1.3c.4-.4.6-.9.6-1.4a2 2 0 1 0-4 0H7a4 4 0 1 1 8 0c0 .8-.3 1.6-.9 2.2z"/></svg><span>СПРАВКА</span></button>
+</header>
+
+<div id="keyrail"></div>
+<button class="tb-btn on" id="panelToggle" title="Скрыть / показать панель (L)">◀</button>
+
+<div id="leftStack">
+  <div id="quickBar">
+    <div class="qb"><label>Тяга</label><input type="range" id="qThr" min="0" max="100" value="30"></div>
+    <div class="qb"><label>Закр</label><div class="qseg" id="qFlap"><button data-f="0">УБР</button><button data-f="1">ПОЛ</button><button data-f="2">ПОС</button></div></div>
+    <div class="qb"><button class="qbtn" id="qGear">ШАССИ</button><button class="qbtn" id="qHook">КРЮК</button><button class="qbtn" id="qAt">A/T</button></div>
+    <div class="qb"><label>Волны</label><input type="range" id="qSea" min="0" max="2" step="0.05" value="1"></div>
+    <div class="qb"><label>Пена</label><input type="range" id="qFoam" min="0" max="1.6" step="0.05" value="1"></div>
+    <div class="qb"><label>Блики</label><input type="range" id="qFlare" min="0" max="1.5" step="0.05" value="0.85"></div>
+    <div class="qb"><select id="qCam"><option value="cockpit">Кабина</option><option value="chase">Внешняя</option><option value="wing">Крыло</option><option value="lso">Палуба</option><option value="flyby">Пролёт</option></select></div>
+    <div class="qb"><button class="qbtn on" id="qG">G-ЭФФЕКТ</button><button class="qbtn on" id="qDetail">✨</button><button class="qbtn" id="qPause">❚❚</button><button class="qbtn" id="qRestart">↻</button><button class="qbtn" id="qPtt">🎙 V</button></div>
+  </div>
+  <div id="callout"></div>
+  <div id="ticker"></div>
+</div>
+
+<div id="radio">
+  <div id="radioHead">
+    <span class="rt">РАДИООБМЕН</span>
+    <span id="radioBars"><i></i><i></i><i></i><i></i><i></i></span>
+    <span id="radioState">STBY</span>
+    <button id="radioMute" title="Выключить радио">✕</button>
+  </div>
+  <div id="radioFreqs">
+    <div data-f="APPROACH">КРУГ<b>124.500</b></div>
+    <div data-f="MARSHAL">МАРШАЛ<b>118.200</b></div>
+    <div data-f="LSO">ПОСАДКА<b>121.750</b></div>
+    <div data-f="TOWER">ВЫШКА<b>126.400</b></div>
+  </div>
+  <div id="radioLog"></div>
+  <div id="radioFoot"><button id="pttBtn">🎙 ЗАПРОС ПОСАДКИ — V</button></div>
+  <div id="radioHint">Диспетчеры говорят по-русски только в полёте. V — запросить посадку.</div>
+</div>
+
+<aside id="panel">
+  <div class="sec"><h3>ТЯГА</h3>
+    <div class="row"><label>РУД / N1</label><span class="val" id="thrVal">30%</span></div>
+    <input type="range" id="thrSlider" min="0" max="100" value="30">
+    <div class="tgl">
+      <button class="tbtn" id="brkBtn">ТОРМОЗ ␣</button>
+      <button class="tbtn" id="spdBrkBtn">ЩИТОК B</button>
+    </div>
+    <div class="tgl" style="margin-top:6px"><button class="tbtn" id="atBtn">A/T ТЯГА T</button></div>
+  </div>
+  <div class="sec"><h3>КОНФИГУРАЦИЯ</h3>
+    <div class="row"><label>Закрылки F</label></div>
+    <div class="seg" id="flapSeg"><button data-f="0">УБР</button><button data-f="1">ПОЛ.</button><button data-f="2">ПОСАД.</button></div>
+    <div class="tgl" style="margin-top:8px">
+      <button class="tbtn" id="gearBtn">ШАССИ G</button>
+      <button class="tbtn" id="hookBtn">КРЮК H</button>
+    </div>
+  </div>
+  <div class="sec"><h3>ПЕРЕГРУЗКИ</h3>
+    <div class="tgl"><button class="tbtn on violet" id="gBtn">👁 ЭФФЕКТЫ G</button></div>
+    <div class="row" style="margin-top:8px"><label>Сила эффекта</label><span class="val" id="gAmtVal">1.50</span></div>
+    <input type="range" id="gAmtSlider" min="0" max="1.5" step="0.05" value="1.5">
+    <div class="note" style="margin:2px 0 0">+Gz: серая пелена → туннельное зрение → затемнение → G-LOC. −Gz: красная пелена. Резкий штурвал на скорости даёт перегрузку.</div>
+  </div>
+  <div class="sec"><h3>КАМЕРА И ВИД</h3>
+    <select id="camSel">
+      <option value="cockpit">Кабина (приборы)</option>
+      <option value="chase">Внешняя</option>
+      <option value="wing">Иллюминатор • крыло</option>
+      <option value="lso">Палуба • LSO</option>
+      <option value="flyby">Пролёт (кино)</option>
+    </select>
+    <div class="tgl" style="margin-top:8px">
+      <button class="tbtn on" id="hudBtn">HUD</button>
+      <button class="tbtn on" id="railBtn">КЛАВИШИ K</button>
+    </div>
+    <div class="tgl" style="margin-top:6px">
+      <button class="tbtn on" id="radioBtn">РАДИО</button>
+      <button class="tbtn on" id="voiceBtn">ГОЛОС RU</button>
+    </div>
+    <div class="row" style="margin-top:8px"><label>Графика</label></div>
+    <select id="qualSel">
+      <option value="high">Кино • отражения в воде + лучи</option>
+      <option value="medium">Высокая • без отражений</option>
+      <option value="low">Быстрая • без bloom</option>
+    </select>
+  </div>
+  <div class="sec"><h3>МОРЕ И АТМОСФЕРА</h3>
+    <div class="row"><label>Волнение</label><span class="val" id="seaVal">1.00</span></div>
+    <input type="range" id="seaSlider" min="0" max="2" step="0.05" value="1">
+    <div class="row" style="margin-top:6px"><label>Пена / барашки</label><span class="val" id="foamVal">1.00</span></div>
+    <input type="range" id="foamSlider" min="0" max="1.6" step="0.05" value="1">
+    <div class="row" style="margin-top:6px"><label>Блики и лучи</label><span class="val" id="flareVal">0.85</span></div>
+    <input type="range" id="flareSlider" min="0" max="1.5" step="0.05" value="0.85">
+    <div class="row" style="margin-top:6px"><label>Атмосфера</label><span class="val" id="hazeVal">1.00</span></div>
+    <input type="range" id="hazeSlider" min="0.3" max="1.8" step="0.05" value="1">
+    <div class="row" style="margin-top:6px"><label>Обзор вниз</label><span class="val" id="lookVal">8°</span></div>
+    <input type="range" id="lookSlider" min="0" max="20" step="0.5" value="8">
+    <div class="tgl" style="margin-top:8px"><button class="tbtn on" id="detailBtn">✨ ЖИВЫЕ ДЕТАЛИ</button></div>
+  </div>
+  <div class="sec"><h3>ПОГОДА И СРЕДА</h3>
+    <div class="row"><label>Метеоусловия</label></div>
+    <select id="weatherSel">
+      <option value="clear">Ясно • спокойное море</option>
+      <option value="cloudy">Облачно • умеренный ветер</option>
+      <option value="rain">Дождь • мокрая палуба</option>
+      <option value="storm">Гроза • шквалы и молнии</option>
+      <option value="fog">Туман • видимость 900 м</option>
+      <option value="snow">Снег • видимость 3,5 км</option>
+      <option value="wind">Штормовой ветер • сильная болтанка</option>
+      <option value="night">Ясная ночь</option>
+      <option value="custom">Ручная настройка</option>
+    </select>
+    <div id="metar"><b>METAR CVN-76</b><span id="metarText">—</span></div>
+    <div class="row" style="margin-top:8px"><label>Видимость</label><span class="val" id="visVal">20,0 км</span></div>
+    <input type="range" id="visSlider" min="500" max="20000" step="100" value="20000">
+    <div class="row" style="margin-top:6px"><label>Осадки</label><span class="val" id="precipVal">0%</span></div>
+    <input type="range" id="precipSlider" min="0" max="1" step="0.05" value="0">
+    <div class="row" style="margin-top:6px"><label>Турбулентность</label><span class="val" id="turbVal">СЛАБАЯ</span></div>
+    <input type="range" id="turbSlider" min="0" max="1.5" step="0.05" value="0.15">
+    <div class="weather-strip"><button class="tbtn on" id="wiperBtn">ДВОРНИКИ</button><button class="tbtn on" id="antiIceBtn">АНТИОБЛЕД.</button></div>
+    <div class="row" style="margin-top:8px"><label>Время суток</label><span class="val" id="timeVal">18:12</span></div>
+    <input type="range" id="timeSlider" min="5" max="22" step="0.1" value="18.2">
+    <div class="row" style="margin-top:6px"><label>Ветер</label><span class="val" id="windVal">6 м/с</span></div>
+    <input type="range" id="windSlider" min="0" max="25" step="0.5" value="6">
+    <div class="row" style="margin-top:6px"><label>Направление</label><span class="val" id="windDirVal">250°</span></div>
+    <input type="range" id="windDirSlider" min="0" max="359" step="1" value="250">
+    <button class="abtn ghost" id="rndBtn" style="margin-top:8px">🎲 СЛУЧАЙНАЯ ПОГОДА</button>
+  </div>
+  <div class="sec"><h3>РЕЖИМ</h3>
+    <select id="diffSel">
+      <option value="arcade">Аркада (устойчивость)</option>
+      <option value="real">Реализм</option>
+    </select>
+    <div class="tgl" style="margin-top:8px"><button class="tbtn" id="invBtn">ИНВЕРСИЯ ↕</button></div>
+  </div>
+  <div class="sec"><h3>ПОЛЁТ</h3>
+    <button class="abtn warn" id="togaBtn">⤴ УХОД НА ВТОРОЙ КРУГ</button>
+    <button class="abtn" id="shortBtn">⌖ КОРОТКИЙ ФИНАЛ 3 КМ</button>
+    <button class="abtn" id="restartBtn">↻ ЗАХОД С 8 КМ</button>
+    <button class="abtn ghost" id="pauseBtn">❚❚ ПАУЗА — P</button>
+    <button class="abtn ghost" id="hideBtn">◀ СКРЫТЬ ПАНЕЛЬ — L</button>
+  </div>
+</aside>
+
+<div id="mapWrap"><h4>СХЕМА ЗАХОДА <span>N↑</span></h4><canvas id="map" width="336" height="336"></canvas></div>
+
+<div id="stick"><div id="knob"></div></div>
+<div id="touchThr"><div class="lbl">ТЯГА</div><div class="fill" id="thrFill"></div></div>
+<div id="touchBtns">
+  <button class="tbtn" id="tGear">ШАССИ</button>
+  <button class="tbtn" id="tFlap">ЗАКР.</button>
+  <button class="tbtn" id="tHook">КРЮК</button>
+  <button class="tbtn" id="tCam">КАМ.</button>
+</div>
+
+<div class="modal show" id="briefing">
+  <div class="card">
+    <h1>AZURA <b>217</b> • SEA-LINER</h1>
+    <div class="sub">Вид из кабины • авианосец CVN-76 • живая погода • точные приборы</div>
+    <p><b>Вы — командир экипажа.</b> Круг передаёт вас Маршалу, затем офицер посадки ведёт по глиссаде <b>3.5°</b>. На палубу <b>не выравнивают</b> — прижимают с вертикальной скоростью 3–4 м/с. Следите за <b>IAS</b>, а не путевой скоростью: ветер и турбулентность влияют на полёт. Лучшие посадки попадают в <b>табло рекордов</b>.</p>
+    <div class="hint-row" id="weatherBrief">
+      <button class="hbtn" data-weather="clear">☀ ЯСНО</button><button class="hbtn" data-weather="rain">ДОЖДЬ</button><button class="hbtn" data-weather="storm">ГРОЗА</button><button class="hbtn" data-weather="fog">ТУМАН</button><button class="hbtn" data-weather="snow">СНЕГ</button><button class="hbtn" data-weather="night">НОЧЬ</button>
+    </div>
+    <div class="brief-grid">
+      <svg id="briefMap" viewBox="0 0 400 300">
+        <defs><linearGradient id="seaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a3d62"/><stop offset="1" stop-color="#19c8b4"/></linearGradient>
+        <radialGradient id="sunG"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs>
+        <rect width="400" height="300" fill="url(#seaG)"/>
+        <circle cx="330" cy="70" r="46" fill="url(#sunG)"/><circle cx="330" cy="70" r="15" fill="#fff2cc"/>
+        <g transform="translate(170,160) rotate(-70)"><path d="M-9 26 L9 26 L12 12 L12 -26 L-12 -26 L-12 12 Z" fill="#2b648c" stroke="#5ec8ff" stroke-width="1"/><line x1="-5" y1="22" x2="5" y2="-16" stroke="#ffb347" stroke-width="2"/><rect x="6" y="-14" width="5" height="10" fill="#8fb8cf"/></g>
+        <text x="140" y="200" fill="#5ec8ff" font-size="10" font-family="Play">CVN-76</text>
+        <path d="M330 255 L205 182" stroke="#ffb347" stroke-width="1.6" stroke-dasharray="6 4" fill="none"/>
+        <text x="266" y="268" fill="#ffb347" font-size="9" font-family="Play">ГЛИССАДА 3.5°</text>
+        <g transform="translate(330,255) rotate(-55)"><path d="M0 -9 L5 5 L12 8 L5 9 L2 15 L0 10 L-2 15 L-5 9 L-12 8 L-5 5 Z" fill="#e6f4fb"/></g>
+        <g stroke="#16202a" stroke-width="2" fill="none" opacity=".65"><path d="M60 60 q6 -5 11 0 q5 -5 11 0"/><path d="M92 44 q5 -4 9 0 q4 -4 9 0"/></g>
+        <text x="18" y="286" fill="#8fb8cf" font-size="9" font-family="Play">КРУГ → МАРШАЛ → ПОСАДКА → ЗАЦЕП</text>
+      </svg>
+      <div class="keys">
+        <kbd>W/S ↑↓</kbd><span>тангаж</span>
+        <kbd>A/D ←→</kbd><span>крен</span>
+        <kbd>Q/E</kbd><span>руль направления</span>
+        <kbd>Shift/Ctrl</kbd><span>тяга (колесо мыши)</span>
+        <kbd>G / F / H</kbd><span>шасси / закрылки / крюк</span>
+        <kbd>T</kbd><span>A/T — автотяга</span>
+        <kbd>V</kbd><span>вызов диспетчера</span>
+        <kbd>L</kbd><span>скрыть панель слева</span>
+        <kbd>C / 1–5</kbd><span>камеры</span>
+        <kbd>K / F1</kbd><span>подсказки / карта</span>
+      </div>
+    </div>
+    <div class="cta-row">
+      <button class="cta" id="startLong">▶ ЗАХОД ВРУЧНУЮ • 8 КМ</button>
+      <button class="cta alt" id="startShort">⌖ КОРОТКИЙ ФИНАЛ • 3 КМ</button>
+      <button class="cta alt" id="startMountain">▲ ГОРНЫЙ АЭРОДРОМ • 5 КМ</button>
+      <button class="cta alt" id="startMountainLong">▲ ГОРНЫЙ • ЗАХОД ВРУЧНУЮ • 8 КМ</button>
+      <button class="cta alt" id="startMountainShort">▲ ГОРНЫЙ • КОРОТКИЙ ФИНАЛ • 3 КМ</button>
+    </div>
+    <div class="missionLaunch">
+      <div class="mtitle">МИССИИ • СЛУЧАЙНАЯ НАЧАЛЬНАЯ ТОЧКА</div>
+      <div class="mrow">
+        <select id="missionSel" aria-label="Вариант миссии">
+          <option value="random">Случайная миссия • авианосец или горы</option>
+          <option value="carrier-long">CVN-76 • Маршал: дальний перехват</option>
+          <option value="carrier-short">CVN-76 • Боковой выход: ближний перехват</option>
+          <option value="mountain-long">Горный аэродром • Долина: дальний выход</option>
+          <option value="mountain-short">Горный аэродром • У полосы: ближний перехват</option>
+        </select>
+        <button class="cta" id="startMission">▶ НАЧАТЬ МИССИЮ</button>
+      </div>
+      <div id="missionNote">Каждый запуск меняет сторону, удаление, высоту и курс. Выйдите к отметке на карте, установитесь на осевую и глиссаду 3.5°, затем выполните посадку вручную.</div>
+    </div>
+    <div id="briefRecord"></div>
+    <div class="note">Звук и радио включены (M — выключить всё) • C — внешняя камера • «Кино» включает отражения авианосца и неба в воде</div>
+  </div>
+</div>
+
+<div class="modal" id="result">
+  <div class="card">
+    <div class="sub" id="resSub">РАЗБОР ЗАХОДА • CVN-76</div>
+    <div id="resGrade">ОТЛИЧНО</div>
+    <div id="resLso"></div>
+    <div id="resRecordNote">🏆 НОВЫЙ РЕКОРД ЭСКАДРИЛЬИ</div>
+    <div id="resAdvice"><div class="at" id="resAdviceTitle">РАЗБОР ОШИБКИ • ЧТО ИСПРАВИТЬ</div><div class="ax" id="resAdviceText"></div></div>
+    <div class="stat-grid" id="resStats"></div>
+    <div id="lbWrap">
+      <div class="lbHead">
+        <span class="ht">🏆 ТАБЛО ЛУЧШИХ ПОСАДОК</span>
+        <div class="lbTools">
+          <div class="lbFilter" id="lbFilter"><button data-f="all" class="on">ВСЕ</button><button data-f="mine">МОИ</button><button data-f="manual">ВРУЧНУЮ</button></div>
+          <select id="lbSort"><option value="score">по оценке</option><option value="sink">по мягкости</option><option value="date">по дате</option></select>
+          <button class="lbBtn" id="lbCsv">⤓ CSV</button>
+          <button class="lbBtn danger" id="lbClear">ОЧИСТИТЬ МОИ</button>
+        </div>
+      </div>
+      <div id="lbScroll"><table id="lbTable"><thead><tr>
+        <th>#</th><th>ЭКИПАЖ</th><th>ОЦЕНКА</th><th>ТРОС</th><th>V/S м/с</th><th class="hideSm">УЗ</th><th class="hideSm">ОСЕВАЯ</th><th class="hideSm">ВЕТЕР</th><th class="hideSm">ДАТА</th>
+      </tr></thead><tbody id="lbBody"></tbody></table></div>
+      <div id="lbUndo"><span>Ваши записи удалены.</span><button id="lbUndoBtn">ВЕРНУТЬ</button></div>
+    </div>
+    <div class="missionLaunch">
+      <div class="mtitle">СЛЕДУЮЩАЯ МИССИЯ • НОВАЯ СЛУЧАЙНАЯ ТОЧКА</div>
+      <div class="mrow">
+        <select id="resMissionSel" aria-label="Следующая миссия">
+          <option value="random">Случайная миссия • авианосец или горы</option>
+          <option value="carrier-long">CVN-76 • Маршал: дальний перехват</option>
+          <option value="carrier-short">CVN-76 • Боковой выход: ближний перехват</option>
+          <option value="mountain-long">Горный аэродром • Долина: дальний выход</option>
+          <option value="mountain-short">Горный аэродром • У полосы: ближний перехват</option>
+        </select>
+        <button class="cta" id="resMission">▶ ВЫБРАТЬ И НАЧАТЬ</button>
+      </div>
+    </div>
+    <div id="resHints"><div class="ht">ПОДСКАЗКИ • БЫСТРЫЕ ДЕЙСТВИЯ</div><div class="hint-row" id="resHintRow"></div></div>
+    <div class="cta-row">
+      <button class="cta" id="resShort">↻ ПОВТОРИТЬ • НОВАЯ ТОЧКА</button>
+      <button class="cta alt" id="resReport" style="flex:.5;min-width:130px">⤓ ОТЧЁТ</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="keysModal">
+  <div class="card">
+    <button class="xbtn" id="keysClose">✕</button>
+    <h1 style="font-size:24px">КАРТА <b>УПРАВЛЕНИЯ</b></h1>
+    <div class="sub">Клавиши • мышь • сенсор • радио</div>
+    <div id="keysGrid"></div>
+    <div class="note">Голубая подсветка — нажатая клавиша. Пульсация — рекомендуемое действие.</div>
+  </div>
+</div>
+
+<div class="modal" id="help">
+  <div class="card">
+    <button class="xbtn" id="helpClose">✕</button>
+    <h1 style="font-size:24px">РУКОВОДСТВО <b>ЭКИПАЖА</b></h1>
+    <div class="sub">Заход, перегрузки, радиообмен и табло</div>
+    <div class="help-cols">
+      <div>
+        <h3>ЗАХОД</h3>
+        <p>1. Подойдите <b>с кормы</b> по осевой наклонной палубы.<br>
+        2. <b>Шасси (G)</b>, закрылки <b>ПОСАД. (F)</b>, <b>крюк (H)</b>, <b>A/T (T)</b>.<br>
+        3. Глиссада <b>3.5°</b>: «шарик» между зелёными — и на палубе слева горит настоящий IFLOLS.<br>
+        4. Цель — <b>3-й трос</b>, ~120 уз, AoA ~8°.<br>
+        5. <b>Не выравнивайте!</b> Касание 3–4 м/с — норма для палубы.</p>
+        <h3>ПЕРЕГРУЗКИ</h3>
+        <p><b>+Gz</b> (тянете штурвал): кровь отливает от головы — сначала <b>серая пелена</b>, затем <b>туннельное зрение</b>, потом <b>затемнение</b> и <b>G-LOC</b> — потеря сознания и катастрофа.<br>
+        <b>−Gz</b> (от себя): <b>красная пелена</b>.<br>
+        Пороги зависят от режима: реализм строже. Эффекты можно ослабить или отключить в панели.</p>
+        <h3>ПРИБОРЫ</h3>
+        <p><b>IAS</b> — приборная воздушная скорость для пилотирования; <b>TAS</b> — истинная воздушная; <b>GS</b> — путевая относительно земли. Высотомер показывает футы по QNH 1013, <b>RA</b> — фактическую высоту над морем или палубой. VS — фт/мин. На EICAS голубая метка — заданный N1, дуга и число — фактический N1.</p>
+        <h3>IFLOLS</h3>
+        <div class="legend"><span><i style="background:#ff9d2e"></i>оранжевый = положение</span><span><i style="background:#3ddc84"></i>зелёные = глиссада</span><span><i style="background:#ff2e44"></i>красный = низко</span></div>
+      </div>
+      <div>
+        <h3>ТАБЛО РЕКОРДОВ</h3>
+        <p>Каждая успешная посадка попадает в табло в конце захода. Фильтры <b>ВСЕ / МОИ / ВРУЧНУЮ</b>, сортировка по оценке, мягкости касания или дате, выгрузка <b>CSV</b> и удаление своих записей с возможностью <b>вернуть</b>. Записи хранятся в браузере.</p>
+        <h3>МОРЕ</h3>
+        <p>Семь волн Герстнера, пена по складыванию поверхности, собственная тень волн, ветровые полосы, солнечная дорожка и блики. Ползунки <b>Волнение</b> и <b>Пена</b> меняют картину мгновенно.</p>
+        <h3>ПОГОДА</h3>
+        <p>Дождь и снег снижают видимость, гроза создаёт шквалы и молнии, боковой ветер сносит самолёт, а турбулентность изменяет воздушный поток и угол атаки. Влажная палуба блестит. Дворники очищают стекло; противообледенительная система расходует немного топлива. Пресеты доступны уже на брифинге, тонкая настройка — в панели слева.</p>
+        <h3>ОШИБКИ</h3>
+        <p><b>Пролёт мимо палубы</b> — выравнивание.<br><b>Болтер</b> — крюк не зацепил.<br>
+        <b>Удар в корму</b> — заниженная глиссада.<br><b>Перегрузка</b> — больше 6 g разрушает конструкцию.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="pauseOv"><h2>ПАУЗА</h2><button class="cta" id="resumeBtn" style="flex:0;min-width:220px">▶ ПРОДОЛЖИТЬ — P</button></div>
+<div id="fatal"><div class="card"><h1 style="font-size:22px">СБОЙ <b>СИСТЕМЫ</b></h1><p id="fatalMsg" style="margin-top:10px">Не удалось запустить 3D. Проверьте WebGL и доступ к CDN, затем перезагрузите.</p><button class="cta" onclick="location.reload()" style="margin-top:14px">↻ ПЕРЕЗАГРУЗИТЬ</button></div></div>
+
+<script>
+window.__booted=false;
+function showFatal(message){document.getElementById('fatalMsg').textContent=message;document.getElementById('fatal').classList.add('show');}
+addEventListener('error',function(e){if(e.message)showFatal('Ошибка: '+e.message+(e.lineno?' (строка '+e.lineno+')':''));});
+addEventListener('unhandledrejection',function(e){showFatal('Ошибка: '+(e.reason&&e.reason.message?e.reason.message:e.reason));});
+setTimeout(function(){if(!window.__booted)showFatal('Не удалось запустить 3D. Проверьте WebGL и доступ к CDN, затем перезагрузите.');},12000);
+if(('ontouchstart' in window)||navigator.maxTouchPoints>0||innerWidth<900){document.body.classList.add('touch','paneloff');}
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import {start} from './src/main.js';
+start();
+</script>
 </body>
 </html>

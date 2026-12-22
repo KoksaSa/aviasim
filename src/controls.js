@@ -1,0 +1,186 @@
+import {$,clamp,R2D,CHIPS,KEY_GROUPS} from './config.js';
+import {S,isMountain,inFlight} from './state.js';
+import {renderer,composer,bloom,gradePass,resizeRefl,skyUni} from './render.js';
+import {helo,freighter,gulls,aimW,axWorld,axRight} from './carrier.js';
+import {jet} from './aircraft.js';
+import {say,radio,sndWave,sndGear,sndFlaps,sndYoke,flashWave,stopSpeech,RADIO,setFreq} from './comms.js';
+
+const chipEls={},codeChip={};
+
+export function initKeyHints(){
+const rail=$('keyrail');
+CHIPS.forEach(c=>{const d=document.createElement('div');d.className='chip';d.innerHTML='<kbd>'+c.k+'</kbd><span>'+c.label+'</span>';
+rail.appendChild(d);chipEls[c.id]=d;c.codes.forEach(code=>codeChip[code]=d);});
+const more=document.createElement('div');more.className='chip more';more.innerHTML='<kbd>F1</kbd><span>все клавиши</span>';
+more.addEventListener('click',()=>openKeys());rail.appendChild(more);
+const grid=$('keysGrid');
+KEY_GROUPS.forEach(([title,rows])=>{const g=document.createElement('div');g.className='kgroup';
+const h=document.createElement('h3');h.textContent=title;g.appendChild(h);
+const k=document.createElement('div');k.className='keys';
+rows.forEach(([key,desc])=>{const a=document.createElement('kbd');a.textContent=key;const b=document.createElement('span');b.textContent=desc;k.appendChild(a);k.appendChild(b);});
+g.appendChild(k);grid.appendChild(g);});
+$('keysClose').addEventListener('click',closeKeys);
+$('keysBtn').addEventListener('click',()=>{if($('keysModal').classList.contains('show'))closeKeys();else openKeys();});
+}
+
+function flashChip(id){const el=chipEls[id];if(!el)return;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),950);}
+let yokeAudioRoll=0,yokeAudioPitch=0,yokeAudioExtreme=0;
+function resetYokeAudio(){yokeAudioRoll=0;yokeAudioPitch=0;yokeAudioExtreme=0;}
+function updateYokeAudio(pitch,roll,dt){
+const follow=1-Math.exp(-7*Math.min(dt,.1));
+yokeAudioRoll+=(roll-yokeAudioRoll)*follow;yokeAudioPitch+=(pitch-yokeAudioPitch)*follow;
+const ar=Math.abs(yokeAudioRoll),ap=Math.abs(yokeAudioPitch),amount=Math.max(ar,ap);let extreme=0;
+if(amount>=.9)extreme=ar>=ap?(yokeAudioRoll<0?1:2):(yokeAudioPitch<0?3:4);
+if(extreme&&extreme!==yokeAudioExtreme){yokeAudioExtreme=extreme;sndYoke();}
+else if(yokeAudioExtreme&&amount<=.1){yokeAudioExtreme=0;sndYoke();}}
+function openKeys(){$('keysModal').classList.add('show');if(S.started&&!S.paused)togglePause();}
+function closeKeys(){$('keysModal').classList.remove('show');if(S.paused)togglePause();}
+function pulseChips(){
+CHIPS.forEach(c=>chipEls[c.id].classList.remove('pulse'));
+if(!S.started||S.paused||S.crashed||S.onDeck||S.trapped)return;
+const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
+if(along>0||along<-3500)return;
+if(!S.gear){chipEls.gear.classList.add('pulse');return;}
+if(S.flaps<2){chipEls.flap.classList.add('pulse');return;}
+if(!isMountain()&&!S.hook){chipEls.hook.classList.add('pulse');return;}
+if(!S.at){chipEls.at.classList.add('pulse');return;}
+const hd=Math.hypot(toAim.x,toAim.z);
+const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
+if(gsErr<-.7||gsErr>.8)chipEls.thr.classList.add('pulse');}
+
+function readControls(dt){
+let pitch=0,roll=0,yaw=0;
+if(S.keys['KeyW']||S.keys['ArrowUp'])pitch+=1;
+if(S.keys['KeyS']||S.keys['ArrowDown'])pitch-=1;
+if(S.keys['KeyA']||S.keys['ArrowLeft'])roll-=1;
+if(S.keys['KeyD']||S.keys['ArrowRight'])roll+=1;
+if(S.keys['KeyQ'])yaw-=1;if(S.keys['KeyE'])yaw+=1;
+if(S.invert)pitch=-pitch;
+if(S.stick.active){pitch+=S.stick.y;roll+=S.stick.x;}
+if(S.keys['ShiftLeft']||S.keys['ShiftRight']){S.throttle=clamp(S.throttle+dt*.35,0,1);S.apThrI=S.throttle;if(S.at){S.at=false;syncPanel();}}
+if(S.keys['ControlLeft']||S.keys['ControlRight']){S.throttle=clamp(S.throttle-dt*.35,0,1);S.apThrI=S.throttle;if(S.at){S.at=false;syncPanel();}}
+S.brakes=!!S.keys['Space']||S.brakesTouch;
+pitch=clamp(pitch,-1,1);roll=clamp(roll,-1,1);updateYokeAudio(pitch,roll,dt);
+return {pitch,roll,yaw:clamp(yaw,-1,1)};}
+
+export function initInput(){
+const glC=$('gl');
+glC.addEventListener('pointerdown',e=>{if(!S.started)return;S.drag.active=true;S.drag.ox=e.clientX;S.drag.oy=e.clientY;glC.setPointerCapture(e.pointerId);});
+glC.addEventListener('pointermove',e=>{if(!S.drag.active)return;
+if(S.cam==='cockpit'){S.lookYaw=clamp(S.lookYaw-(e.clientX-S.drag.ox)*.0035,-1.15,1.15);
+S.drag.ox=e.clientX;S.drag.oy=e.clientY;
+}else{S.stick.active=true;S.stick.x=clamp((e.clientX-S.drag.ox)/80,-1,1);S.stick.y=clamp(-(e.clientY-S.drag.oy)/80,-1,1);}});
+const dragEnd=()=>{S.drag.active=false;S.stick.active=false;S.stick.x=0;S.stick.y=0;};
+glC.addEventListener('pointerup',dragEnd);glC.addEventListener('pointercancel',dragEnd);
+glC.addEventListener('wheel',e=>{if(!S.started)return;e.preventDefault();
+S.throttle=clamp(S.throttle-Math.sign(e.deltaY)*.05,0,1);S.apThrI=S.throttle;if(S.at){S.at=false;say('A/T отключена — ручная тяга');}syncPanel();},{passive:false});
+const stickEl=$('stick'),knob=$('knob');
+stickEl.addEventListener('pointerdown',e=>{stickEl.setPointerCapture(e.pointerId);touchStick(e);});
+stickEl.addEventListener('pointermove',e=>{if(e.buttons||e.pressure>0)touchStick(e);});
+const tStickEnd=()=>{S.stick.active=false;S.stick.x=0;S.stick.y=0;knob.style.transform='translate(-50%,-50%)';};
+stickEl.addEventListener('pointerup',tStickEnd);stickEl.addEventListener('pointercancel',tStickEnd);
+function touchStick(e){const r=stickEl.getBoundingClientRect();
+const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+const m=Math.min(1,Math.hypot(dx,dy)/58),a=Math.atan2(dy,dx);
+S.stick.active=true;S.stick.x=Math.cos(a)*m;S.stick.y=-Math.sin(a)*m;
+knob.style.transform='translate(calc(-50% + '+Math.cos(a)*m*42+'px), calc(-50% + '+Math.sin(a)*m*42+'px))';}
+const thrEl=$('touchThr');let thrTouch=false;
+thrEl.addEventListener('pointerdown',e=>{thrTouch=true;thrEl.setPointerCapture(e.pointerId);setTouchThr(e);});
+thrEl.addEventListener('pointermove',e=>{if(thrTouch)setTouchThr(e);});
+thrEl.addEventListener('pointerup',()=>thrTouch=false);thrEl.addEventListener('pointercancel',()=>thrTouch=false);
+function setTouchThr(e){const r=thrEl.getBoundingClientRect();S.throttle=clamp(1-(e.clientY-r.top)/r.height,0,1);S.apThrI=S.throttle;if(S.at)S.at=false;syncPanel();}
+}
+
+function togglePanel(){S.panelOn=!S.panelOn;document.body.classList.toggle('paneloff',!S.panelOn);syncPanel();}
+function toggleGear(){S.gear=!S.gear;if(S.gear)sndGear();say(S.gear?'Шасси выпущены':'Шасси убраны',S.gear?'good':undefined);syncPanel();}
+function cycleFlaps(){const prev=S.flaps;S.flaps=(S.flaps+1)%3;if(S.flaps>prev)sndFlaps();say('Закрылки: '+['убраны','положение ПОЛ.','посадочные'][S.flaps]);syncPanel();}
+function toggleHook(){S.hook=!S.hook;say(S.hook?'Посадочный крюк выпущен':'Крюк убран',S.hook?'good':'warn');syncPanel();}
+function toggleAT(){S.at=!S.at;say(S.at?'A/T включена — автотяга держит AoA 8°':'A/T выключена',S.at?'good':undefined);syncPanel();}
+function setCam(c){S.cam=c;$('camSel').value=c;$('qCam').value=c;S.flybyInit=false;
+document.body.classList.toggle('cockpit',c==='cockpit');
+$('ck').style.display=c==='cockpit'?'block':'none';
+jet.g.visible=c!=='cockpit';jet.fus.visible=c!=='wing';
+if(c!=='cockpit')S.lookYaw=0;}
+function cycleCam(){const a=['cockpit','chase','wing','lso','flyby'];setCam(a[(a.indexOf(S.cam)+1)%a.length]);say('Камера: '+$('camSel').selectedOptions[0].text);}
+function togglePause(){if(!S.started||S.crashed||S.resultShown)return;S.paused=!S.paused;$('pauseOv').classList.toggle('show',S.paused);if(S.paused)stopSpeech();}
+function goAround(){if(S.onDeck||S.trapped||S.crashed)return;S.goAround=true;S.throttle=1;S.apThrI=1;S.at=false;
+if(S.flaps===2)S.flaps=1;
+radio('ЭКИПАЖ','Двести семнадцатый, ухожу на второй круг, набираю высоту.','217, going around, climbing.','pilot');
+radio('ВЫШКА','Двести семнадцатый, понял, набирайте три тысячи, заходите повторно.','217, roger, climb three thousand, re-enter.','atc');
+sndWave();flashWave();syncPanel();}
+function applyQuality(){
+const q=S.quality;
+const pr=q==='high'?Math.min(devicePixelRatio,1.6):q==='medium'?Math.min(devicePixelRatio,1.25):1;
+renderer.setPixelRatio(pr);composer.setPixelRatio(pr);
+bloom.enabled=q!=='low';bloom.strength=q==='high'?.52:.34;
+gradePass.uniforms.uShaft.value=q==='high'?.40:q==='medium'?.18:0;
+gradePass.uniforms.uCA.value=q==='low'?0:.0015;
+renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);
+resizeRefl();renderer.shadowMap.needsUpdate=true;}
+function applyDetails(){
+helo.visible=S.details&&!isMountain();freighter.visible=S.details&&!isMountain();
+gulls.forEach(g=>g.s.visible=S.details&&!isMountain());
+skyUni.uAurora.value=S.details?1:0;}
+
+function syncPanel(){
+$('thrVal').textContent=Math.round(S.throttle*100)+'% РУД • '+S.n1.toFixed(1)+'% N1';
+$('thrSlider').value=Math.round(S.throttle*100);$('qThr').value=Math.round(S.throttle*100);
+$('thrFill').style.height=(S.throttle*100)+'%';
+$('seaVal').textContent=S.sea.toFixed(2);$('seaSlider').value=S.sea;$('qSea').value=S.sea;
+$('foamVal').textContent=S.foam.toFixed(2);$('foamSlider').value=S.foam;$('qFoam').value=S.foam;
+$('flareVal').textContent=S.flare.toFixed(2);$('flareSlider').value=S.flare;$('qFlare').value=S.flare;
+$('gAmtVal').textContent=S.gAmt.toFixed(2);$('gAmtSlider').value=S.gAmt;
+$('hazeVal').textContent=S.haze.toFixed(2);$('hazeSlider').value=S.haze;
+$('lookVal').textContent=S.lookDown.toFixed(0)+'°';$('lookSlider').value=S.lookDown;
+[['gearBtn',S.gear],['qGear',S.gear],['tGear',S.gear],['hookBtn',S.hook],['qHook',S.hook],['tHook',S.hook],['atBtn',S.at],['qAt',S.at],['detailBtn',S.details],['qDetail',S.details],['gBtn',S.gOn],['qG',S.gOn]].forEach(([id,on])=>$(id).classList.toggle('on',on));
+$('spdBrkBtn').classList.toggle('on',S.spdBrk);$('spdBrkBtn').classList.toggle('amber',S.spdBrk);
+$('brkBtn').classList.toggle('on',S.brakes);$('brkBtn').classList.toggle('red',S.brakes);
+$('invBtn').classList.toggle('on',S.invert);$('invBtn').classList.toggle('amber',S.invert);
+$('hudBtn').classList.toggle('on',S.hudOn);$('railBtn').classList.toggle('on',S.railOn);
+$('keysBtn').classList.toggle('on',S.railOn);
+$('radioBtn').classList.toggle('on',RADIO.on);$('radioTopBtn').classList.toggle('on',RADIO.on);
+$('voiceBtn').classList.toggle('on',RADIO.voice);
+$('panelBtn').classList.toggle('on',S.panelOn);$('panelToggle').classList.toggle('on',S.panelOn);
+$('panelToggle').textContent=S.panelOn?'◀':'☰';
+$('hideBtn').textContent=S.panelOn?'◀ СКРЫТЬ ПАНЕЛЬ — L':'▶ ПОКАЗАТЬ ПАНЕЛЬ — L';
+$('qualSel').value=S.quality;$('camSel').value=S.cam;$('qCam').value=S.cam;
+$('flapSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.f===S.flaps));
+$('qFlap').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.f===S.flaps));
+const hh=Math.floor(S.hour),mm=Math.round((S.hour-hh)*60);
+$('timeVal').textContent=hh+':'+String(mm).padStart(2,'0');
+$('windSlider').value=S.wind;$('windDirSlider').value=S.windDir;$('timeSlider').value=S.hour;
+$('windVal').textContent=S.wind+' м/с';$('windDirVal').textContent=S.windDir+'°';
+$('weatherSel').value=S.weather;$('visSlider').value=S.visibility;$('precipSlider').value=S.precip;$('turbSlider').value=S.turbulence;
+$('visVal').textContent=S.visibility<1000?S.visibility+' м':(S.visibility/1000).toFixed(1)+' км';$('precipVal').textContent=Math.round(S.precip*100)+'%';
+$('turbVal').textContent=S.turbulence<.1?'НЕТ':S.turbulence<.35?'СЛАБАЯ':S.turbulence<.75?'УМЕРЕННАЯ':'СИЛЬНАЯ';
+$('wiperBtn').classList.toggle('on',S.wipers);$('antiIceBtn').classList.toggle('on',S.antiIce);
+const precipName=S.precip<.05?'':S.precipKind==='snow'?' SN':' RA';
+$('metar').querySelector('b').textContent=isMountain()?'METAR ГОРНЫЙ • RWY 26':'METAR CVN-76';
+$('metarText').textContent=(isMountain()?'MTN26':'CVN76')+' '+String(Math.round(S.hour*100)).padStart(4,'0')+'Z '+String(S.windDir).padStart(3,'0')+String(Math.round(S.wind*1.94384)).padStart(2,'0')+'KT '+Math.round(S.visibility)+'M'+precipName+' '+S.temp+'°C Q'+S.qnh;
+$('radio').classList.toggle('idle',!S.started||S.crashed||S.resultShown);}
+
+function pttCall(){
+if(!inFlight())return;
+const btn=$('pttBtn');btn.classList.add('busy');setTimeout(()=>btn.classList.remove('busy'),900);
+flashChip('ptt');
+const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
+const dist=Math.max(0,-along);const nm=(dist/1852).toFixed(1);
+const hd=Math.hypot(toAim.x,toAim.z);
+const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
+const lat=toAim.dot(axRight);
+const cfg=S.gear&&S.flaps===2&&S.hook;
+radio('ЭКИПАЖ','Маршал, Азура двести семнадцатый, '+nm+' миль, прошу разрешение на посадку.','Marshal, Azura 217, '+nm+' miles, request recovery.','pilot');
+if(S.onDeck||S.trapped){radio('ВЫШКА','Двести семнадцатый, вы на палубе, освободите зону посадки.','217, you are on deck, clear the wires.','atc');return;}
+if(dist>5200){setFreq('MARSHAL');
+radio('МАРШАЛ','Двести семнадцатый, Маршал, принял. Глиссада три и пять, высота '+Math.round(S.pos.y*3.28084)+' футов. Продолжайте заход, доложите три мили.','217, Marshal, roger. Continue approach, report three miles.','atc');}
+else if(!cfg){setFreq('LSO');
+radio('ПОСАДКА','Двести семнадцатый, отрицательно. Выпустите шасси, закрылки посадочные и крюк, затем доложите шарик.','217, negative. Configure gear, flaps, hook.','warn');}
+else if(Math.abs(gsErr)>1.1||Math.abs(lat)>28){setFreq('LSO');
+radio('ПОСАДКА','Двести семнадцатый, принял, но вы '+(gsErr>0?'выше':'ниже')+' глиссады и '+(lat>0?'правее':'левее')+' осевой. Исправьте и доложите шарик.','217, correct and call the ball.','warn');}
+else{setFreq('LSO');
+radio('ПОСАДКА','Двести семнадцатый, шарик принял. Ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов. Палуба свободна, разрешаю посадку.','217, Roger ball, deck is clear, cleared to land.','lso');
+radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, шарик, остаток четыре и два.','217, Sea-Liner, ball, 4.2.','pilot');}}
+function toggleRadio(){RADIO.on=!RADIO.on;document.body.classList.toggle('radiooff',!RADIO.on);
+if(!RADIO.on){stopSpeech();RADIO.queue.length=0;}
+syncPanel();say('Радиообмен '+(RADIO.on?'включён':'выключен'));}
+export {flashChip,openKeys,closeKeys,pulseChips,pttCall,toggleRadio,readControls,resetYokeAudio,togglePanel,toggleGear,cycleFlaps,toggleHook,toggleAT,setCam,cycleCam,togglePause,goAround,applyQuality,applyDetails,syncPanel};
