@@ -59,4 +59,5 @@
 - `environment.js`: initTerrain, initEnvironment, mountainGroup, MT_PEAKS, mountainGround, runwayAngle, mist, clouds, rainLines, snowPoints, updateWeatherFX, applyWeatherPreset, randomWeather, applyEnvironment.
 - `fx.js`: initFxPool, spawnP, explosion, splash, touchSmoke, updateParticles, P_POOL, WRECKAGE.
 - `result.js`: initLeaderboard, loadBoard, renderBoard, updateBriefRecord, showResult, exportReport.
+- `replay-cameras.js`: recordReplayFrame, beginReplay, updateReplay, updateCameras.
 - `styles.css` / `index.html`: статическая разметка, importmap, `<link rel="stylesheet">`; модуль пока inline.
