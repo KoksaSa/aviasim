@@ -27,17 +27,17 @@
 | `src/render.js` | renderer/scene/camera/lights; sky; ocean; reflection; post; canvas helpers | config, three |
 | `src/aircraft.js` | buildAirliner, jet, blob | config, render |
 | `src/carrier.js` | carrier, wires, escort, helo; updateCarrierFrame; course/ax* | config, state, render |
-| `src/comms.js` | audio init/update/sfx; speech; RADIO; ticker; flash/wave; callouts | config, state, carrier |
-| `src/controls.js` | readControls; pointer/touch; UI toggles; setCam; syncPanel; quality/details; key hints | config, state, render, carrier, aircraft, comms |
+| `src/comms.js` | audio init/update/sfx and listeners; speech; RADIO; ticker; flash/wave; callouts | config, state, carrier |
+| `src/controls.js` | readControls; pointer/touch and keys UI listeners; UI toggles; setCam; syncPanel; quality/details | config, state, render, carrier, aircraft, comms |
 | `src/environment.js` | terrain, rain/snow, weather presets, applyEnvironment, updateWeatherFX | config, state, render, carrier, controls, comms |
 | `src/fx.js` | particle pool; spawn/explosion/splash; wreckage; updateParticles | config, state, render, carrier, aircraft, environment |
-| `src/result.js` | leaderboard; gradeInfo; showResult; exportReport; load/save board | config, state, controls, comms |
+| `src/result.js` | leaderboard and its listeners; gradeInfo; showResult; exportReport | config, state, controls, comms |
 | `src/replay-cameras.js` | replay routines; updateCameras; updateReplayCamera | config, state, render, carrier, aircraft, fx, controls, comms, result |
 | `src/flight.js` | resetFlight/startMission; systems/mission; physics; collisions; crash; updateG | config, state, render, carrier, controls, comms, environment, fx, aircraft, replay-cameras |
 | `src/instruments.js` | PFD/ND/EICAS/MCP/standby canvases and draw | config, state, carrier, comms, flight |
 | `src/cockpit.js` | cockpit overlay canvases and draw | config, state, carrier, comms |
 | `src/hud.js` | HUD, map, meatball, phase, visuals, updateGrade/tickMap | config, state, render, carrier, flight, instruments, environment, fx |
-| `src/events.js` | keyboard/pointer/UI wiring, modal, board buttons, result hints | feature modules |
+| `src/events.js` | keyboard, sliders and UI buttons, result-hint buttons | feature modules |
 | `src/main.js` | init orchestration, loop, resize/visibility, boot | all + events |
 
 ## Особые контракты
