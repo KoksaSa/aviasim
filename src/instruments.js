@@ -1,6 +1,7 @@
 import {CL0,CLA,D2R,G,R2D,RHO,WING,clamp,dirHdg,lerp,wrap180} from './config.js';
 import {MT_LEN,MT_WIDTH,S,inFlight,isMountain,massNow,pressureAltFt} from './state.js';
 import {C_A,C_B,aimW,axLoc,axPerp,axRight,axWorld,carrier,course} from './carrier.js';
+import {MT_PEAKS} from './environment.js';
 import {RADIO} from './comms.js';
 import {_f,_r} from './flight.js';
 
