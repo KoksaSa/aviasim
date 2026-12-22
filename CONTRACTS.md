@@ -57,4 +57,5 @@
 - `comms.js`: initAudio, initAudioListeners, toggleMute, updateAudio, blip, noiseBurst, sndTouch, sndTrap, sndExplosion, sndSplash, sndGood, sndWave, sndG, RADIO, stopSpeech, setFreq, toggleRadio, radio, pttCall, radioLogic, flash, waveT (live), flashWave, calloutLogic, say, tickWave, resetWave.
 - `controls.js`: initKeyHints, initInput, readControls, flashChip, openKeys, closeKeys, pulseChips, togglePanel, toggleGear, cycleFlaps, toggleHook, toggleAT, setCam, cycleCam, togglePause, goAround, applyQuality, applyDetails, syncPanel.
 - `environment.js`: initTerrain, initEnvironment, mountainGroup, MT_PEAKS, mountainGround, runwayAngle, mist, clouds, rainLines, snowPoints, updateWeatherFX, applyWeatherPreset, randomWeather, applyEnvironment.
+- `fx.js`: initFxPool, spawnP, explosion, splash, touchSmoke, updateParticles, P_POOL, WRECKAGE.
 - `styles.css` / `index.html`: статическая разметка, importmap, `<link rel="stylesheet">`; модуль пока inline.
