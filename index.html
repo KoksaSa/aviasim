@@ -344,21 +344,13 @@ if(('ontouchstart' in window)||navigator.maxTouchPoints>0||innerWidth<900){docum
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
+import {R2D,D2R,G,RHO,TAN35,SIN35,clamp,lerp,smooth,$,V3,hdgDir,dirHdg,wrap180,DRY_MASS,WING,CL0,FLAP_CD,CLA,MISSIONS,CHIPS,KEY_GROUPS,C_DAY,C_SET,C_NIGHT,WEATHER,LB_KEY,REF} from './src/config.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 
-const R2D=180/Math.PI,D2R=Math.PI/180,G=9.81,RHO=1.225;
-const TAN35=Math.tan(3.5*D2R),SIN35=Math.sin(3.5*D2R);
-const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
-const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
-const $=id=>document.getElementById(id);
-const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
-const hdgDir=h=>V3(Math.sin(h*D2R),0,-Math.cos(h*D2R));
-const dirHdg=d=>(Math.atan2(d.x,-d.z)*R2D+360)%360;
-const wrap180=a=>((a+540)%360)-180;
 
 let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'});}
@@ -1176,7 +1168,6 @@ if(d.mesh.position.y<floor+.5){d.mesh.position.y=floor+.5;d.vel.multiplyScalar(.
 }}
 
 /* ---------- state ---------- */
-const DRY_MASS=17800,WING=62,CL0=[.1,.5,.95],FLAP_CD=[0,.02,.05],CLA=4.8;
 const massNow=()=>DRY_MASS+S.fuel;
 const airDensity=()=>RHO*Math.exp(-Math.max(0,S.pos.y)/8500);
 const pressureAltFt=()=>S.pos.y*3.28084+(1013.25-S.qnh)*27;
@@ -1204,11 +1195,6 @@ apThrI:.2,
 radioFlags:{},radioCall:0,finished:false};
 const REPLAY={frames:[],active:false,elapsed:0,duration:0,ok:false,lastSample:-Infinity,shotA:V3(),shotB:V3(),sideA:V3(),sideB:V3(),impact:false,wasDeck:false,lastTrap:-1};
 function setAttitude(hdg,pitch,roll){S.quat.setFromEuler(new THREE.Euler(pitch*D2R,-hdg*D2R,-roll*D2R,'YXZ'));}
-const MISSIONS={
-'carrier-long':{mode:'long',name:'МАРШАЛ • ДАЛЬНИЙ ПЕРЕХВАТ',minD:7000,maxD:9000,minLat:900,maxLat:1700,intercept:3200,speed:96},
-'carrier-short':{mode:'short',name:'БОКОВОЙ ВЫХОД • БЛИЖНИЙ ПЕРЕХВАТ',minD:4000,maxD:5200,minLat:450,maxLat:1000,intercept:2000,speed:68},
-'mountain-long':{mode:'mountain',name:'ДОЛИНА • ДАЛЬНИЙ ВЫХОД',minD:6800,maxD:8500,minLat:900,maxLat:1600,intercept:3000,speed:82},
-'mountain-short':{mode:'mountain',name:'У ПОЛОСЫ • БЛИЖНИЙ ПЕРЕХВАТ',minD:4000,maxD:5000,minLat:450,maxLat:900,intercept:1900,speed:65}};
 const missionDef=()=>S.mission?MISSIONS[S.mission]:null;
 function missionInfo(){
 const target=aimW.clone().addScaledVector(axWorld,-S.interceptDist),delta=target.clone().sub(S.pos),hd=Math.hypot(delta.x,delta.z);
@@ -1297,23 +1283,6 @@ $('briefing').classList.remove('show');$('result').classList.remove('show');$('p
 setCam('cockpit');syncPanel();initAudio();}
 
 /* ---------- key hints ---------- */
-const CHIPS=[
-{id:'pitch',codes:['KeyW','KeyS','ArrowUp','ArrowDown'],k:'W/S',label:'тангаж'},
-{id:'roll',codes:['KeyA','KeyD','ArrowLeft','ArrowRight'],k:'A/D',label:'крен'},
-{id:'yaw',codes:['KeyQ','KeyE'],k:'Q/E',label:'руль'},
-{id:'thr',codes:['ShiftLeft','ShiftRight','ControlLeft','ControlRight'],k:'⇧/Ctrl',label:'тяга'},
-{id:'gear',codes:['KeyG'],k:'G',label:'шасси'},
-{id:'flap',codes:['KeyF'],k:'F',label:'закрылки'},
-{id:'hook',codes:['KeyH'],k:'H',label:'крюк'},
-{id:'at',codes:['KeyT'],k:'T',label:'A/T'},
-{id:'brk',codes:['KeyB'],k:'B',label:'щиток'},
-{id:'wheel',codes:['Space'],k:'␣',label:'тормоз'},
-{id:'ptt',codes:['KeyV'],k:'V',label:'радио'},
-{id:'cam',codes:['KeyC','Digit1','Digit2','Digit3','Digit4','Digit5'],k:'C',label:'камера'},
-{id:'panel',codes:['KeyL'],k:'L',label:'панель'},
-{id:'pause',codes:['KeyP'],k:'P',label:'пауза'},
-{id:'reset',codes:['KeyR'],k:'R',label:'заново'},
-{id:'mute',codes:['KeyM'],k:'M',label:'звук'}];
 const chipEls={},codeChip={};
 (function buildRail(){
 const rail=$('keyrail');
@@ -1322,12 +1291,6 @@ rail.appendChild(d);chipEls[c.id]=d;c.codes.forEach(code=>codeChip[code]=d);});
 const more=document.createElement('div');more.className='chip more';more.innerHTML='<kbd>F1</kbd><span>все клавиши</span>';
 more.addEventListener('click',()=>openKeys());rail.appendChild(more);})();
 function flashChip(id){const el=chipEls[id];if(!el)return;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),950);}
-const KEY_GROUPS=[
-['ПОЛЁТ',[['W / ↑','нос вверх'],['S / ↓','нос вниз'],['A / ←','крен влево'],['D / →','крен вправо'],['Q / E','руль направления'],['Shift','тяга больше'],['Ctrl','тяга меньше'],['колесо мыши','тяга ±5%']]],
-['КОНФИГУРАЦИЯ',[['G','шасси'],['F','закрылки: УБР → ПОЛ. → ПОСАД.'],['H','посадочный крюк'],['T','A/T — автотяга по AoA'],['B','воздушный щиток'],['Space','тормоз на палубе']]],
-['ПЕРЕГРУЗКИ',[['+3.2 g','серая пелена'],['+4.2 g','туннельное зрение'],['+5.2 g','затемнение'],['+5.8 g долго','G-LOC — потеря сознания'],['−1.6 g','красная пелена'],['ползунок','сила эффекта / отключение']]],
-['ВИД И ИНТЕРФЕЙС',[['L','скрыть / показать панель'],['C','следующая камера'],['1–5','кабина / внешняя / крыло / палуба / пролёт'],['K','полоса подсказок'],['drag мышью','осмотр в кабине'],['Обзор вниз','наклон взгляда']]],
-['МОРЕ И СИСТЕМА',[['Волнение','высота волн'],['Пена','барашки и складки'],['Блики','лучи и вспышка'],['F1','эта карта'],['P / R / M','пауза / заново / звук']]]];
 (function buildKeysModal(){
 const grid=$('keysGrid');
 KEY_GROUPS.forEach(([title,rows])=>{const g=document.createElement('div');g.className='kgroup';
@@ -1866,20 +1829,8 @@ else if(!F.roger&&dist<1400){F.roger=true;radio(controller,mountain?'Двест�
 if(dist<170&&!F.ramp){F.ramp=true;radio(controller,mountain?'Двести семнадцатый, порог полосы. Выравнивание, плавное касание.':'Двести семнадцатый, над кормой. Не выравнивайте!',mountain?'217, threshold, flare for a smooth touchdown.':'217, over the ramp, do not flare.',mountain?'atc':'lso');}}
 
 /* ---------- environment ---------- */
-const C_DAY={zen:0x1d5fa8,mid:0x4a9fd8,low:0x9fd4ea,hor:0xd8ecf4,sun:0xfff4e0,fog:0xbcd8e4,deep:0x04223a,shal:0x0f6f68};
-const C_SET={zen:0x141a3e,mid:0x6a3f7a,low:0xff7a4d,hor:0xffc46b,sun:0xffb36a,fog:0xd8a078,deep:0x082033,shal:0x1a6a63};
-const C_NIGHT={zen:0x03060f,mid:0x071228,low:0x0d2038,hor:0x16304a,sun:0x9fc0e0,fog:0x081422,deep:0x02080f,shal:0x061c26};
 const tC=new THREE.Color(),tC2=new THREE.Color();
 function mixEnv(a,b,t){const o={};for(const k in a)o[k]=tC.set(a[k]).lerp(tC2.set(b[k]),t).getHex();return o;}
-const WEATHER={
-clear:{wind:5,sea:.55,visibility:20000,precip:0,turbulence:.12,cloudCover:.2,haze:.65,temp:22},
-cloudy:{wind:9,sea:1,visibility:12000,precip:0,turbulence:.3,cloudCover:.72,haze:1,temp:17},
-rain:{wind:11,sea:1.25,visibility:6000,precip:.7,turbulence:.5,cloudCover:.9,haze:1.15,temp:14,kind:'rain',wet:1},
-storm:{wind:17,sea:1.8,visibility:2500,precip:1,turbulence:1.2,cloudCover:1,haze:1.35,temp:16,kind:'rain',wet:1},
-fog:{wind:3,sea:.45,visibility:900,precip:0,turbulence:.08,cloudCover:.5,haze:1,temp:12},
-snow:{wind:8,sea:.85,visibility:3500,precip:.75,turbulence:.4,cloudCover:.88,haze:1.1,temp:-5,kind:'snow',wet:.55},
-wind:{wind:22,sea:1.65,visibility:14000,precip:0,turbulence:1.05,cloudCover:.5,haze:.9,temp:15},
-night:{wind:5,sea:.6,visibility:18000,precip:0,turbulence:.12,cloudCover:.18,haze:.7,temp:16,hour:22}};
 function applyWeatherPreset(name,silent){
 const p=WEATHER[name];if(!p)return;
 S.weather=name;S.wind=p.wind;S.sea=p.sea;S.visibility=p.visibility;S.precip=p.precip;S.turbulence=p.turbulence;
@@ -2196,13 +2147,6 @@ if(cb!==lastCkBlur){lastCkBlur=cb;$('ck').style.filter=cb>.05?'blur('+cb.toFixed
 }
 
 /* ---------- leaderboard ---------- */
-const LB_KEY='azura217.board.v1';
-const REF=[
-{id:'r1',ts:Date.UTC(2026,10,4,17,12),name:'CDR ORLOV',src:'ref',score:97,wire:3,sink:3.05,speed:121,lat:.6,mode:'manual',wind:8,sea:.8},
-{id:'r2',ts:Date.UTC(2026,10,9,18,40),name:'LT SOKOLOV',src:'ref',score:91,wire:3,sink:3.35,speed:124,lat:1.4,mode:'manual',wind:12,sea:1.2},
-{id:'r3',ts:Date.UTC(2026,10,14,7,25),name:'MAJ BELOV',src:'ref',score:84,wire:2,sink:3.80,speed:128,lat:2.6,mode:'manual',wind:14,sea:1.4},
-{id:'r4',ts:Date.UTC(2026,10,21,19,5),name:'LT KRYLOV',src:'ref',score:76,wire:4,sink:4.10,speed:131,lat:3.4,mode:'manual',wind:10,sea:1.0},
-{id:'r5',ts:Date.UTC(2026,11,2,6,50),name:'ENS ZORIN',src:'ref',score:63,wire:2,sink:4.55,speed:135,lat:5.1,mode:'manual',wind:16,sea:1.6}];
 let BOARD=[],lbFilter='all',lbSort='score',lbNewId=null,lbBackup=null;
 function loadBoard(){
 try{const raw=localStorage.getItem(LB_KEY);
