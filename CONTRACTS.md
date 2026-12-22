@@ -1,0 +1,48 @@
+# CONTRACTS.md — черновик (Фаза 1)
+
+Статус: план, код ещё не переносился. Реальные экспорты фиксируются по мере выноса.
+
+## Вход и ассеты
+- Точка входа после рефакторинга: `index.html`; стили: `styles.css`; JS: `src/*.js`.
+- Запуск только по HTTP(S): ES-модули и importmap. Сборки нет.
+- Внешние ассеты: CDN `three@0.160.0` и шрифты jsDelivr; локальных путей, `fetch` и JSON-файлов нет.
+- Importmap остаётся в `index.html`; ключи `three` и `three/addons/` не менять.
+
+## Инварианты
+- Импорт модуля без побочных эффектов: WebGL, DOM, listeners, canvas — только из `init*`.
+- Зависимости направлены только вниз; циклы запрещены.
+- Порядок инициализации задаёт `main.js` и повторяет исходный порядок.
+- Порядок старта: render → carrier → terrain → aircraft → fx → state → hints → input/UI listeners → audio listeners → environment → leaderboard → canvases → post → final boot.
+- Мутирующие bindings принадлежат одному владельцу. Исключения: `scenario` (setScenario), `waveT` (tickWave/resetWave), `mapTimer` (tickMap).
+- `S`, `REPLAY`, `GFX`, `RADIO`, `BOARD` — общие объекты: поля менять можно, сами bindings не переприсваивать.
+- Логика, порядок вычислений, константы, имена и DOM-id не меняются; найденные баги не чинятся.
+- Исходная версия сохранена в git-коммите `before modularization`.
+
+## План модулей (владелец → зависимости)
+
+| Модуль | Планируемое содержимое | Импортирует |
+|---|---|---|
+| `src/config.js` | helpers; R2D…; MISSIONS/WEATHER/CHIPS/KEY_GROUPS; DRY_MASS… | three |
+| `src/state.js` | S, REPLAY, GFX; scenario/isMountain/inFlight/missionDef; setScenario | config, three |
+| `src/render.js` | renderer/scene/camera/lights; sky; ocean; reflection; post; canvas helpers | config, three |
+| `src/aircraft.js` | buildAirliner, jet, blob | config, render |
+| `src/carrier.js` | carrier, wires, escort, helo; updateCarrierFrame; course/ax* | config, state, render |
+| `src/comms.js` | audio init/update/sfx; speech; RADIO; ticker; flash/wave; callouts | config, state, carrier |
+| `src/controls.js` | readControls; pointer/touch; UI toggles; setCam; syncPanel; quality/details; key hints | config, state, render, carrier, aircraft, comms |
+| `src/environment.js` | terrain, rain/snow, weather presets, applyEnvironment, updateWeatherFX | config, state, render, carrier, controls, comms |
+| `src/fx.js` | particle pool; spawn/explosion/splash; wreckage; updateParticles | config, state, render, carrier, aircraft, environment |
+| `src/result.js` | leaderboard; gradeInfo; showResult; exportReport; load/save board | config, state, controls, comms |
+| `src/replay-cameras.js` | replay routines; updateCameras; updateReplayCamera | config, state, render, carrier, aircraft, fx, controls, comms, result |
+| `src/flight.js` | resetFlight/startMission; systems/mission; physics; collisions; crash; updateG | config, state, render, carrier, controls, comms, environment, fx, aircraft, replay-cameras |
+| `src/instruments.js` | PFD/ND/EICAS/MCP/standby canvases and draw | config, state, carrier, comms, flight |
+| `src/cockpit.js` | cockpit overlay canvases and draw | config, state, carrier, comms |
+| `src/hud.js` | HUD, map, meatball, phase, visuals, updateGrade/tickMap | config, state, render, carrier, flight, instruments, environment, fx |
+| `src/events.js` | keyboard/pointer/UI wiring, modal, board buttons, result hints | feature modules |
+| `src/main.js` | init orchestration, loop, resize/visibility, boot | all + events |
+
+## Особые контракты
+- `updateGrade` остаётся в `hud.js`: он использует `_tmp` (владелец `flight.js`) и `_pf` (владелец HUD), иначе получится цикл.
+- `drawPFD` использует `_f` и `_r` из `flight.js`; это чтение/мутация объектов, не переприсваивание.
+- Межмодульные присваивания заменяются только явными функциями: `setScenario`, `tickWave`, `resetWave`, `tickMap`.
+- `events.js` регистрирует обработчики в исходном порядке; обработчики не срабатывают во время синхронной инициализации.
+- Циклических импортов в таблице нет; проверка выполняется по графу импортов после каждого шага.
