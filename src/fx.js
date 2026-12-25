@@ -25,7 +25,9 @@ mesh.rotateX((Math.random()-.5)*.8);mesh.rotateY((Math.random()-.5)*.8);mesh.rot
 mesh.castShadow=true;scene.add(mesh);
 const vel=V3((Math.random()-.5)*66,(Math.random()*44)+13,(Math.random()-.5)*66);
 const outward=mesh.position.clone().sub(pos);if(outward.lengthSq()>1)vel.addScaledVector(outward.normalize(),18+Math.random()*28);
-WRECKAGE.push({mesh,vel,spin:V3((Math.random()-.5)*7,(Math.random()-.5)*8,(Math.random()-.5)*7),life:5+Math.random()*3,max:8});
+/* Debris and its smoke stay in the scene until resetFlight disposes them. */
+WRECKAGE.push({mesh,vel,spin:V3((Math.random()-.5)*7,(Math.random()-.5)*8,(Math.random()-.5)*7),life:Infinity,max:Infinity,
+smoking:i<7,smokeTimer:Math.random()*.3});
 }
 }
 function explosion(pos,withDebris=false){
@@ -75,6 +77,10 @@ for(let i=WRECKAGE.length-1;i>=0;i--){const d=WRECKAGE[i];d.life-=dt;if(d.life<=
 d.vel.y-=23*dt;d.mesh.position.addScaledVector(d.vel,dt);d.mesh.rotation.x+=d.spin.x*dt;d.mesh.rotation.y+=d.spin.y*dt;d.mesh.rotation.z+=d.spin.z*dt;
 const floor=isMountain()?mountainGround(wToCarrier(d.mesh.position)):seaHeight(d.mesh.position.x,d.mesh.position.z,S.time,S.sea);
 if(d.mesh.position.y<floor+.5){d.mesh.position.y=floor+.5;d.vel.multiplyScalar(.28);d.spin.multiplyScalar(.45);}
+if(d.smoking){d.smokeTimer-=dt;if(d.smokeTimer<=0){d.smokeTimer=.2+Math.random()*.22;
+const p=d.mesh.position.clone().add(V3(0,.45,0));
+const v=V3((Math.random()-.5)*1.8,2.4+Math.random()*2.2,(Math.random()-.5)*1.8).addScaledVector(d.vel,.035);
+spawnP(p,v,i%2?0x43484d:0x55595d,2.2+Math.random()*1.5,3+Math.random()*1.5,-.65,1.3+Math.random()*.8,.34,false);}}
 }}
 
 export function initFxPool(){

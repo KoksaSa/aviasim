@@ -44,7 +44,9 @@ g.fillStyle='#ffb347';g.beginPath();g.moveTo(0,-150);g.lineTo(-8,-136);g.lineTo(
 g.strokeStyle='#ffb347';g.lineWidth=3;
 g.beginPath();g.moveTo(cx-46,cy);g.lineTo(cx-16,cy);g.lineTo(cx-16,cy+10);g.moveTo(cx+46,cy);g.lineTo(cx+16,cy);g.lineTo(cx+16,cy+10);g.moveTo(cx,cy-6);g.lineTo(cx,cy+6);g.stroke();
 const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
-if(along<-30&&along>-4000){
+/* ILS-style glideslope/localizer guidance is valid on the whole 8 km approach, not only inside 4 km. */
+const gsOn=along<-30&&along>-8500;
+if(gsOn){
 const hd2=Math.hypot(toAim.x,toAim.z);
 const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd2,1))*R2D-3.5;
 g.strokeStyle='#ff4fd8';g.lineWidth=4;
@@ -99,7 +101,7 @@ if(dg%30===0){const lbl=dg===0?'N':dg===90?'E':dg===180?'S':dg===270?'W':String(
 const cd=wrap180(course-hd),cx2=cx+cd*3.4;
 g.fillStyle='#ff4fd8';g.beginPath();g.moveTo(cx2,486);g.lineTo(cx2-6,494);g.lineTo(cx2+6,494);g.closePath();g.fill();g.restore();
 g.fillStyle='#3ddc84';g.font='bold 16px "Share Tech Mono",monospace';g.textAlign='center';g.fillText(String(Math.round(hd)).padStart(3,'0'),cx,446);
-if(along<-30&&along>-4000){
+if(gsOn){
 const hd2=Math.hypot(toAim.x,toAim.z);
 const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd2,1))*R2D-3.5;
 const gy=cy-clamp(gsErr,-1.2,1.2)*90;
@@ -111,7 +113,7 @@ for(let i=-2;i<=2;i++){g.strokeStyle='#8fb8cf';g.beginPath();g.arc(cx+i*40,408,2
 g.font='bold 15px "Share Tech Mono",monospace';g.textAlign='left';
 g.fillStyle=S.at?'#3ddc84':'#8fb8cf';g.fillText(S.at?'SPD':'—',30,30);
 g.fillStyle='#8fb8cf';g.textAlign='center';g.fillText('HDG',cx,30);
-g.fillStyle=along>-4000?'#3ddc84':'#8fb8cf';g.textAlign='right';g.fillText(along>-4000?'G/S':'VNAV',482,30);
+g.fillStyle=gsOn?'#3ddc84':'#8fb8cf';g.textAlign='right';g.fillText(gsOn?'G/S':'VNAV',482,30);
 g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.textAlign='left';
 g.fillText('FLP '+['UP','HALF','FULL'][S.flaps],30,52);
 const gearMoving=S.gearPos>.05&&S.gearPos<.95,hookMoving=S.hookPos>.05&&S.hookPos<.95;
@@ -171,11 +173,12 @@ const ca=Math.PI*.75+n1Cmd/100*Math.PI*1.5;g.strokeStyle='#5ec8ff';g.lineWidth=3
 g.fillStyle='#e6f4fb';g.font='bold 30px "Share Tech Mono",monospace';g.textAlign='center';g.fillText(n1.toFixed(1),cx,118);
 g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.fillText('N1 %',cx,150);g.fillText('ENG '+(i+1),cx,40);
 g.fillStyle=S.egt>750?'#ffb347':'#e6f4fb';g.font='14px "Share Tech Mono",monospace';g.fillText('EGT '+Math.round(S.egt)+'°C',cx,176);});
-g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('FF '+S.fuelFlow.toFixed(2)+' KG/S',256,194);
+g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('РАСХОД '+S.fuelFlow.toFixed(2)+' КГ/С',256,194);
 g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.textAlign='left';
-g.fillText('FLAPS',30,210);g.fillStyle='#1c3a52';g.fillRect(30,222,180,14);
+/* This bar is the flap position. It used to read FLAPS / UP-HALF-FULL in English, which was easy to mistake for a fuel tank (half on the 8 km approach, full after landing flaps). */
+g.fillText('ЗАКРЫЛКИ',30,210);g.fillStyle='#1c3a52';g.fillRect(30,222,180,14);
 g.fillStyle='#3ddc84';g.fillRect(30,222,180*S.flapPos/2,14);
-g.fillStyle='#e6f4fb';g.font='bold 16px "Share Tech Mono",monospace';g.fillText(['UP','HALF','FULL'][S.flaps],220,234);
+g.fillStyle='#e6f4fb';g.font='bold 16px "Share Tech Mono",monospace';g.fillText(['УБР','ПОЛ.','ПОСАД.'][S.flaps],220,234);
 g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.fillText('GEAR',30,262);
 [S.gearPos>.9,S.gearPos>.9,S.gearPos>.9].forEach((dn,i)=>{g.fillStyle=dn?'#3ddc84':'#3a4a58';g.beginPath();g.arc(90+i*36,258,9,0,7);g.fill();});
 g.fillStyle='#8fb8cf';g.fillText('HOOK',30,292);
@@ -204,8 +207,8 @@ g.fillStyle='#8fb8cf';g.font='11px "Share Tech Mono",monospace';g.textAlign='lef
 g.fillText('MAX '+S.maxG.toFixed(1)+'  MIN '+(S.minG<9?S.minG:0).toFixed(1),gx0,gy0+gh+30);
 g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='left';
 g.fillText('AOA '+(S.aoa*R2D).toFixed(1)+'°  '+(S.beta*R2D).toFixed(1)+'° SLIP',300,282);
-g.fillStyle=S.fuel<600?'#ff4757':'#3ddc84';g.fillText('FUEL '+Math.round(S.fuel)+' KG',300,300);
-g.fillStyle='#8fb8cf';g.fillText('USED '+Math.round(S.fuelUsed)+' KG  QNH '+S.qnh,300,318);
+g.fillStyle=S.fuel<600?'#ff4757':'#3ddc84';g.fillText('ТОПЛИВО '+Math.round(S.fuel)+' КГ',300,300);
+g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.fillText('ИЗРАСХОД. '+Math.round(S.fuelUsed)+' КГ  QNH '+S.qnh,300,318);
 g.fillStyle=S.antiIce?'#5ec8ff':'#3a4a58';g.fillText('ANTI-ICE '+(S.antiIce?'ON':'OFF'),300,338);
 g.fillStyle=RADIO.on&&inFlight()?'#5ec8ff':'#3a4a58';g.fillText('COM '+(RADIO.on&&inFlight()?'RU':'IDLE'),300,356);
 const gl=g.createLinearGradient(0,0,512,384);gl.addColorStop(0,'rgba(255,255,255,.06)');gl.addColorStop(.4,'rgba(255,255,255,0)');
@@ -214,7 +217,8 @@ function drawMCP(){
 const g=mcpG;g.clearRect(0,0,1024,96);g.fillStyle='#15191f';g.fillRect(0,0,1024,96);
 const mcpShade=g.createLinearGradient(0,0,0,96);mcpShade.addColorStop(0,'rgba(94,200,255,.12)');mcpShade.addColorStop(.45,'rgba(94,200,255,0)');mcpShade.addColorStop(1,'rgba(0,0,0,.24)');g.fillStyle=mcpShade;g.fillRect(0,0,1024,96);
 g.fillStyle='rgba(255,255,255,.05)';g.fillRect(0,0,1024,2);g.textBaseline='middle';
-const items=[['SPD','121',S.at],['HDG',String(Math.round(course)).padStart(3,'0'),false],['ALT','G/S 3.5',false],['A/T',S.at?'ARM':'OFF',S.at],['APP','OFF',false],['G-LIM',S.diff==='real'?'5.3':'5.8',true]];
+const toAim=S.pos.clone().sub(aimW),al=toAim.dot(axWorld),appOn=al<-30&&al>-8500&&!S.crashed&&!S.onDeck;
+const items=[['СКОР','121',S.at],['КУРС',String(Math.round(course)).padStart(3,'0'),false],['ГЛИССАДА','3.5°',false],['A/T',S.at?'ARM':'OFF',S.at],['APP',appOn?'ARM':'OFF',appOn],['G-LIM',S.diff==='real'?'5.3':'5.8',true]];
 items.forEach(([k,v,on],i)=>{const x=30+i*168;
 g.fillStyle='#8fb8cf';g.font='16px "Share Tech Mono",monospace';g.textAlign='left';g.fillText(k,x,20);
 g.fillStyle=on?'#3ddc84':'#ffb347';g.font='bold '+(i===2?22:30)+'px "Share Tech Mono",monospace';g.fillText(v,x,58);

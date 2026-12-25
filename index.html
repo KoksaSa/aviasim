@@ -84,8 +84,8 @@
   </div>
   <div class="sec"><h3>ПЕРЕГРУЗКИ</h3>
     <div class="tgl"><button class="tbtn on violet" id="gBtn">👁 ЭФФЕКТЫ G</button></div>
-    <div class="row" style="margin-top:8px"><label>Сила эффекта</label><span class="val" id="gAmtVal">1.00</span></div>
-    <input type="range" id="gAmtSlider" min="0" max="1.5" step="0.05" value="1">
+    <div class="row" style="margin-top:8px"><label>Сила эффекта</label><span class="val" id="gAmtVal">1.50</span></div>
+    <input type="range" id="gAmtSlider" min="0" max="1.5" step="0.05" value="1.5">
     <div class="note" style="margin:2px 0 0">+Gz: серая пелена → туннельное зрение → затемнение → G-LOC. −Gz: красная пелена. Резкий штурвал на скорости даёт перегрузку.</div>
   </div>
   <div class="sec"><h3>КАМЕРА И ВИД</h3>
@@ -147,7 +147,7 @@
     <div class="weather-strip"><button class="tbtn on" id="wiperBtn">ДВОРНИКИ</button><button class="tbtn on" id="antiIceBtn">АНТИОБЛЕД.</button></div>
     <div class="row" style="margin-top:8px"><label>Время суток</label><span class="val" id="timeVal">18:12</span></div>
     <input type="range" id="timeSlider" min="5" max="22" step="0.1" value="18.2">
-    <div class="row" style="margin-top:6px"><label>Ветер</label><span class="val" id="windVal">6 м/с</span></div>
+    <div class="row" style="margin-top:6px"><label>Ветер</label><span class="val" id="windVal">12 уз</span></div>
     <input type="range" id="windSlider" min="0" max="25" step="0.5" value="6">
     <div class="row" style="margin-top:6px"><label>Направление</label><span class="val" id="windDirVal">250°</span></div>
     <input type="range" id="windDirSlider" min="0" max="359" step="1" value="250">
@@ -219,6 +219,8 @@
       <button class="cta" id="startLong">▶ ЗАХОД ВРУЧНУЮ • 8 КМ</button>
       <button class="cta alt" id="startShort">⌖ КОРОТКИЙ ФИНАЛ • 3 КМ</button>
       <button class="cta alt" id="startMountain">▲ ГОРНЫЙ АЭРОДРОМ • 5 КМ</button>
+      <button class="cta alt" id="startMountainLong">▲ ГОРНЫЙ • ЗАХОД ВРУЧНУЮ • 8 КМ</button>
+      <button class="cta alt" id="startMountainShort">▲ ГОРНЫЙ • КОРОТКИЙ ФИНАЛ • 3 КМ</button>
     </div>
     <div class="missionLaunch">
       <div class="mtitle">МИССИИ • СЛУЧАЙНАЯ НАЧАЛЬНАЯ ТОЧКА</div>
@@ -278,6 +280,7 @@
     <div id="resHints"><div class="ht">ПОДСКАЗКИ • БЫСТРЫЕ ДЕЙСТВИЯ</div><div class="hint-row" id="resHintRow"></div></div>
     <div class="cta-row">
       <button class="cta" id="resShort">↻ ПОВТОРИТЬ • НОВАЯ ТОЧКА</button>
+      <button class="cta" id="resSameWeather">↻ ПОВТОРИТЬ • ТА ЖЕ ПОГОДА</button>
       <button class="cta alt" id="resReport" style="flex:.5;min-width:130px">⤓ ОТЧЁТ</button>
     </div>
   </div>
@@ -311,7 +314,7 @@
         <b>−Gz</b> (от себя): <b>красная пелена</b>.<br>
         Пороги зависят от режима: реализм строже. Эффекты можно ослабить или отключить в панели.</p>
         <h3>ПРИБОРЫ</h3>
-        <p><b>IAS</b> — приборная воздушная скорость для пилотирования; <b>TAS</b> — истинная воздушная; <b>GS</b> — путевая относительно земли. Высотомер показывает футы по QNH 1013, <b>RA</b> — фактическую высоту над морем или палубой. VS — фт/мин. На EICAS голубая метка — заданный N1, дуга и число — фактический N1.</p>
+        <p><b>IAS</b> — приборная воздушная скорость для пилотирования; <b>TAS</b> — истинная воздушная; <b>GS</b> — путевая относительно земли. Высотомер показывает футы по QNH 1013, <b>RA</b> — фактическую высоту над морем или палубой. VS — фт/мин. На EICAS голубая метка — заданный N1, дуга и число — фактический N1. На PFD шкалы глиссады (справа, ромбик) и курсовой оси ВПП (снизу, треугольник) работают на всём заходе с 8 км — вверху справа горит <b>G/S</b>; на ND показаны посадочный курс <b>CRS</b>, ось ВПП и ветер <b>WIND</b>.</p>
         <h3>IFLOLS</h3>
         <div class="legend"><span><i style="background:#ff9d2e"></i>оранжевый = положение</span><span><i style="background:#3ddc84"></i>зелёные = глиссада</span><span><i style="background:#ff2e44"></i>красный = низко</span></div>
       </div>

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {D2R,RHO,DRY_MASS,MISSIONS,V3} from './config.js';
+import {D2R,RHO,DRY_MASS,MISSIONS,V3,clamp} from './config.js';
 
 export let scenario='long';
 export function setScenario(mode){scenario=mode;}
@@ -16,14 +16,14 @@ export function initState(){
  mode:'long',started:false,paused:false,crashed:false,crashReason:'',crashKind:'',
  pos:V3(),vel:V3(),quat:new THREE.Quaternion(),omega:V3(),
  throttle:.3,gear:false,gearPos:0,flaps:0,flapPos:0,hook:false,hookPos:0,spdBrk:false,brakes:false,brakesTouch:false,
- at:false,diff:'arcade',invert:false,
+ at:true,diff:'arcade',invert:false,
  cam:'cockpit',hudOn:true,railOn:true,panelOn:!document.body.classList.contains('paneloff'),
- quality:'high',sea:1,foam:1,flare:.85,haze:1,details:true,gOn:true,gAmt:1,lookYaw:0,lookDown:8,
+ quality:'high',sea:1,foam:1,flare:.85,haze:1,details:true,gOn:true,gAmt:1.5,lookYaw:0,lookDown:6,
  wind:6,windDir:250,hour:18.2,qnh:1013,temp:18,
  weather:'clear',visibility:20000,precip:0,precipKind:'rain',turbulence:.15,cloudCover:.25,wet:0,wipers:true,antiIce:true,lightning:0,nextLightning:8,
  aoa:0,beta:0,gload:1,gSm:1,gx:0,locT:0,gState:'',gBeat:0,vs:0,vsSm:0,ias:0,tas:0,gs:0,radAlt:0,stall:false,overspeed:false,
  n1:44,egt:420,fuel:4200,fuelUsed:0,fuelFlow:0,headwind:0,crosswind:0,
- onDeck:false,trapped:false,trapWire:-1,deckS:0,deckLat:0,deckSpeed:0,runout:0,doneT:0,
+ onDeck:false,trapped:false,trapWire:-1,deckS:0,deckLat:0,deckSpeed:0,runwayYaw:0,runout:0,doneT:0,
  touch:null,gsSamples:0,gsSum:0,maxG:0,minG:9,maxBank:0,bounces:0,
  time:0,shake:0,callouts:{},goAround:false,
  stick:{active:false,x:0,y:0},keys:{},drag:{active:false,ox:0,oy:0},
@@ -38,3 +38,14 @@ export const massNow=()=>DRY_MASS+S.fuel;
 export const airDensity=()=>RHO*Math.exp(-Math.max(0,S.pos.y)/8500);
 export const pressureAltFt=()=>S.pos.y*3.28084+(1013.25-S.qnh)*27;
 export function inFlight(){return S.started&&!S.crashed&&!S.resultShown;}
+/* Small 2D panel vibration while rolling on the mountain runway. Amplitude is linear in speed and exactly zero at rest,
+   paused, crashed or outside the runway; both the cockpit canvas and HUD canvas use this same offset so the glass stays aligned. */
+export function panelShake(){
+ if(!isMountain()||!S.started||S.paused||S.crashed||S.resultShown||REPLAY.active||S.cam!=='cockpit')return null;
+ if(!S.onDeck||S.deckS<0||S.deckS>MT_LEN||Math.abs(S.deckLat)>MT_WIDTH/2)return null;
+ const k=clamp(S.deckSpeed/65,0,1);if(k<=0)return null;
+ const t=S.time;
+ return{x:(Math.sin(t*57)+.45*Math.sin(t*93+1.7))*1.1*k,
+        y:(Math.sin(t*68+.6)+.5*Math.sin(t*121+2.1))*1.6*k,
+        r:Math.sin(t*49+.3)*.0012*k};
+}

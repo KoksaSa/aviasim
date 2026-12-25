@@ -4,10 +4,10 @@ import {GFX,MT_LEN,MT_WIDTH,MT_Y,REPLAY,S,airDensity,inFlight,isMountain,massNow
 import {scene,seaHeight} from './render.js';
 import {C_A,DECK_Y,GEAR_H,WIRES,aimW,axLen,axLoc,axPerp,axRight,axWorld,cToWorld,carrier,cg,course,escort,freighter,gulls,helo,iflols,radar,sternW,updateCarrierFrame,wToCarrier,wake,wires} from './carrier.js';
 import {mountainGround,mountainGroup,randomWeather,runwayAngle} from './environment.js';
-import {readControls,setCam,syncPanel} from './controls.js';
-import {RADIO,flash,flashWave,initAudio,radio,say,setFreq,sndExplosion,sndG,sndGood,sndSplash,sndTouch,sndTrap,sndWave,stopSpeech} from './comms.js';
+import {autopilotConfig,readControls,resetAutopilotConfig,resetYokeAudio,setCam,syncPanel} from './controls.js';
+import {RADIO,flash,flashWave,initAudio,radio,say,setFreq,sndG,sndGood,sndTouch,sndTrap,sndWave,stopSpeech} from './comms.js';
 import {blob,jet} from './aircraft.js';
-import {P_POOL,WRECKAGE,explosion,spawnP,splash,touchSmoke} from './fx.js';
+import {P_POOL,WRECKAGE,spawnP,touchSmoke} from './fx.js';
 import {beginReplay,recordReplayFrame} from './replay-cameras.js';
 
 function radioAltitude(){const loc=wToCarrier(S.pos);
@@ -19,7 +19,12 @@ const target=aimW.clone().addScaledVector(axWorld,-S.interceptDist),delta=target
 const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld),lat=toAim.dot(axRight),gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(Math.hypot(toAim.x,toAim.z),1))*R2D-3.5;
 return {target,delta,hd,hdg:dirHdg(delta),along,lat,gsErr};}
 function setupMission(id){
-const m=MISSIONS[id],d=lerp(m.minD,m.maxD,Math.random()),side=Math.random()<.5?-1:1,lat=side*lerp(m.minLat,m.maxLat,Math.random());
+const m=MISSIONS[id];
+/* Point of entry is remembered so a replay can rebuild the exact same scene; a fresh
+   run (restartFlight) clears S.missionParams to get a new random point. */
+let d,side,lat;
+if(S.missionParams&&S.missionParams.id===id){d=S.missionParams.d;side=S.missionParams.side;lat=S.missionParams.lat;}
+else{d=lerp(m.minD,m.maxD,Math.random());side=Math.random()<.5?-1:1;lat=side*lerp(m.minLat,m.maxLat,Math.random());S.missionParams={id,d,side,lat};}
 S.mission=id;S.missionCaptured=false;S.interceptDist=Math.min(m.intercept,d-1400);
 S.pos.copy(sternW).addScaledVector(axWorld,-d).addScaledVector(axRight,lat);
 S.pos.y=aimW.y+d*TAN35+lerp(30,180,Math.random());
@@ -37,6 +42,12 @@ const m=MISSIONS[id];if(!m)return;resetFlight(m.mode,id);}
 function restartFlight(){
 /* A fresh attempt gets a fresh preset, wind direction and time of day. */
 randomWeather(true,true);
+S.missionParams=null;
+if(S.mission)startMission(S.mission);else resetFlight(S.mode);
+}
+/* Replay of the same scene: weather is left untouched and the mission entry point is
+   restored from S.missionParams, so the pilot can retry under identical conditions. */
+function restartSameWeather(){
 if(S.mission)startMission(S.mission);else resetFlight(S.mode);
 }
 const APPR_TRIM=.14;
@@ -57,10 +68,14 @@ S.throttle=APPR_TRIM;S.apThrI=APPR_TRIM;S.gear=true;S.flaps=2;}
 
 function resetFlight(mode,missionId=null){
 REPLAY.active=false;REPLAY.frames.length=0;REPLAY.lastSample=-Infinity;document.body.classList.remove('replay');
-setScenario(mode);S.mode=mode;S.mission=missionId;S.missionCaptured=false;S.interceptDist=0;S.started=true;S.paused=false;S.crashed=false;S.onDeck=false;S.trapped=false;S.trapWire=-1;S.touch=null;S.resultShown=false;S.finished=false;
-S.bounces=0;S.runout=0;S.doneT=0;S.gsSamples=0;S.gsSum=0;S.maxG=0;S.minG=9;S.maxBank=0;S.callouts={};S.goAround=false;
+resetYokeAudio();resetAutopilotConfig();
+const mtn=mode==='mountain'||mode==='mountain-short'||mode==='mountain-long';
+setScenario(mtn?'mountain':'carrier');S.mode=mode;S.mission=missionId;S.missionCaptured=false;S.interceptDist=0;S.started=true;S.paused=false;S.crashed=false;S.onDeck=false;S.trapped=false;S.trapWire=-1;S.touch=null;S.resultShown=false;S.finished=false;
+S.bounces=0;S.runout=0;S.doneT=0;S.runwayYaw=0;S.gsSamples=0;S.gsSum=0;S.maxG=0;S.minG=9;S.maxBank=0;S.callouts={};S.goAround=false;
 S.omega.set(0,0,0);S.brakes=false;S.spdBrk=false;S.stall=false;S.shake=0;S.lookYaw=0;S.trapCamDone=false;S.prevLocal=null;
 S.gSm=1;S.gx=0;S.locT=0;S.gState='';
+/* A/T (autopilot approach configuration) is ON by default in every mission; the pilot can still switch it off with T or the throttle. */
+S.at=true;
 S.apThrI=.2;S.fuel=4200;S.fuelUsed=0;
 S.radioFlags={};S.radioCall=0;
 RADIO.queue.length=0;stopSpeech();$('radioLog').innerHTML='';setFreq('APPROACH');
@@ -75,11 +90,25 @@ P_POOL.forEach(p=>{p.life=0;p.s.visible=false;});
 WRECKAGE.forEach(d=>{scene.remove(d.mesh);d.mesh.geometry.dispose();d.mesh.material.dispose();});WRECKAGE.length=0;
 $('callout').classList.remove('show');$('ticker').innerHTML='';$('gTag').classList.remove('show');
 if(mode==='mountain'){
-stabilizedApproach(5000);S.hook=false;S.at=true;
+stabilizedApproach(5000);S.hook=false;
 radio('ВЫШКА','Азура двести семнадцатый, горный аэродром, полоса два шесть, ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94384)+' узлов. Полоса свободна.','217, Mountain Tower, runway 26, cleared to land.','atc');
 radio('ЭКИПАЖ','Полоса два шесть, заход по глиссаде три и пять, шасси выпущено.','217, runway 26, established on final.','pilot');
+}else if(mode==='mountain-short'){
+stabilizedApproach(3000);S.hook=false;
+setFreq('TOWER');
+radio('ВЫШКА','Азура двести семнадцатый, горный аэродром, полоса два шесть, ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94384)+' узлов. Три километра, короткий финал, полоса свободна.','217, Mountain Tower, runway 26, three kilometres, short final, cleared to land.','atc');
+radio('ЭКИПАЖ','Полоса два шесть, короткий финал, шасси выпущено.','217, runway 26, short final, gear down.','pilot');
+}else if(mode==='mountain-long'){
+S.pos.copy(sternW).addScaledVector(axWorld,-8000);S.pos.y=aimW.y+8000*TAN35+60;
+S.pos.y=Math.max(S.pos.y,mountainGround(wToCarrier(S.pos))+GEAR_H+320);
+setAttitude(course,1,0);
+S.vel.copy(axWorld).multiplyScalar(110);
+S.throttle=.3;S.apThrI=.3;S.gear=false;S.flaps=1;S.hook=false;
+setFreq('TOWER');
+radio('ВЫШКА','Азура двести семнадцатый, горный аэродром, полоса два шесть. Заход с восьми километров, курс посадки '+Math.round(course)+' градусов. Полоса свободна.','217, Mountain Tower, runway 26, eight-kilometre approach, cleared to land.','atc');
+radio('ЭКИПАЖ','Вышка, Азура двести семнадцатый, заход с восьми километров на полосу два шесть.','Mountain Tower, Azura 217, eight-kilometre approach, runway 26.','pilot');
 }else if(mode==='short'){
-stabilizedApproach(3000);S.hook=true;S.at=true;
+stabilizedApproach(3000);S.hook=true;
 setFreq('LSO');
 radio('ПОСАДКА','Двести семнадцатый, три мили, шарик вижу. Ветер двести пятьдесят, двенадцать узлов. Палуба свободна.','217, LSO, three miles, Roger ball. Deck is clear.','lso');
 radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, шарик, остаток четыре и два.','217, Sea-Liner, ball, four point two.','pilot');
@@ -87,7 +116,7 @@ radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, 
 S.pos.copy(sternW).addScaledVector(axWorld,-8000);S.pos.y=aimW.y+8000*TAN35+60;
 setAttitude(course,1,0);
 S.vel.copy(axWorld).multiplyScalar(110);S.vel.add(carrier.vel);
-S.throttle=.3;S.apThrI=.3;S.gear=false;S.flaps=1;S.hook=false;S.at=false;
+S.throttle=.3;S.apThrI=.3;S.gear=false;S.flaps=1;S.hook=false;
 setFreq('APPROACH');
 radio('КРУГ','Азура двести семнадцатый, Круг, радиолокационный контакт. Ожидайте посадку на авианосец, курс посадки двести пятьдесят девять.','Azura 217, Approach, radar contact. Expect CVN-76, bearing 259.','atc');
 radio('ЭКИПАЖ','Круг, Азура двести семнадцатый, ожидаю авианосец, двести пятьдесят девять.','Approach, Azura 217, expect carrier, 259.','pilot');
@@ -135,6 +164,7 @@ recordReplayFrame();
 if(S.crashed)return;
 updateSystems(dt);
 if(S.onDeck||S.trapped){deckDynamics(dt);return;}
+if(S.at)autopilotConfig(dt);
 const ctl=readControls(dt);
 _f.set(0,0,-1).applyQuaternion(S.quat);_u.set(0,1,0).applyQuaternion(S.quat);_r.set(1,0,0).applyQuaternion(S.quat);
 const wv=windVec(),rho=airDensity();
@@ -223,18 +253,25 @@ const thr=thrustN((S.n1-20)/80);
 let acc=thr/massNow()-.45;
 if(S.brakes)acc-=5.5;
 S.deckSpeed=Math.max(0,S.deckSpeed+acc*dt);
-S.deckS+=S.deckSpeed*dt;S.runout=Math.max(0,S.deckS-S.touch.s);
-S.deckLat=clamp(S.deckLat+ctl.yaw*Math.min(3,S.deckSpeed*.05)*dt,-60,60);
+const steer=clamp(ctl.yaw+ctl.roll,-1,1),turnAuthority=.055/(1+S.deckSpeed/100);
+const targetYaw=steer*turnAuthority;
+S.runwayYaw=lerp(S.runwayYaw,targetYaw,1-Math.exp(-2.2*dt));
+S.deckS+=S.deckSpeed*Math.cos(S.runwayYaw)*dt;
+S.deckLat+=S.deckSpeed*Math.sin(S.runwayYaw)*dt;
+S.runout=Math.max(0,S.deckS-S.touch.s);
 placeOnDeck();
-if(S.deckS>MT_LEN-5){crash('Выкат за пределы горной полосы','deck');return;}
-if(Math.abs(S.deckLat)>MT_WIDTH/2+1){crash('Сход с полосы на горный рельеф','deck');return;}
+/* Leaving the runway onto the flat airfield grass is normal taxiing, not an incident.
+   Only real obstacles end the rollout: mountain slopes around the valley and the island shore. */
+const gx=C_A.x+axLoc.x*S.deckS+axPerp.x*S.deckLat,gz=C_A.z+axLoc.z*S.deckS+axPerp.z*S.deckLat;
+if(mountainGround({x:gx,z:gz})>MT_Y+1.5){crash('Столкновение с горным рельефом','deck');return;}
+if(Math.hypot(gx,gz)>2950){crash('Выкат за пределы аэродрома — самолёт съехал в воду','water');return;}
 if(S.deckSpeed<.25){S.deckSpeed=0;S.gx=0;if(!S.finished){S.doneT+=dt;if(S.doneT>1.2){S.finished=true;sndGood();flash('#3ddc84',.15);say('Полная остановка. Горный аэродром, полоса 26.','good');beginReplay(true);}}}}
 function placeOnDeck(){
 const lp=V3(C_A.x+axLoc.x*S.deckS+axPerp.x*S.deckLat,(isMountain()?MT_Y:DECK_Y)+GEAR_H,C_A.z+axLoc.z*S.deckS+axPerp.z*S.deckLat);
 S.pos.copy(cToWorld(lp));
-const target=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-course*D2R,0,'YXZ'));
+const target=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-(course+(isMountain()?S.runwayYaw*R2D:0))*D2R,0,'YXZ'));
 S.quat.slerp(target,.12);
-S.vel.copy(axWorld).multiplyScalar(S.deckSpeed).add(carrier.vel);
+S.vel.copy(hdgDir(course+(isMountain()?S.runwayYaw*R2D:0))).multiplyScalar(S.deckSpeed).add(carrier.vel);
 S.vs=0;S.aoa=0;S.stall=false;S.gload=1;}
 function trapStart(i){
 if(S.trapped)return;
@@ -271,6 +308,7 @@ if(sink>4.8&&S.bounces<1){S.bounces++;S.vel.y=sink*.3;S.pos.y=DECK_Y+GEAR_H+.1;
 radio('ПОСАДКА','Двести семнадцатый, подскок! Держите тангаж, тягу!','217, you bounced!','warn');sndTouch();S.shake=.6;return;}
 S.onDeck=true;S.deckS=s;S.deckLat=lat;S.deckSpeed=Math.max(20,S.vel.clone().sub(carrier.vel).length());
 S.touch={sink,speed:S.vel.clone().sub(carrier.vel).length()*1.94384,lat,s};
+RADIO.queue.length=0;stopSpeech(); /* cut any leftover approach radio so it does not play over the rollout */
 sndTouch();touchSmoke(S.pos);S.shake=Math.min(1,sink/4);flash('#ffffff',.1);
 say('Касание палубы: '+sink.toFixed(1)+' м/с, '+Math.round(S.touch.speed)+' уз');
 if(S.hook&&S.hookPos>.8){
@@ -289,10 +327,14 @@ const sink=-S.vel.y;
 if(sink>5){crash('Разрушение шасси: вертикальная скорость '+sink.toFixed(1)+' м/с при касании','deck');return;}
 if(sink>3.6&&S.bounces<1){S.bounces++;S.vel.y=sink*.18;S.pos.y=MT_Y+GEAR_H+.1;sndTouch();S.shake=.6;
 radio('ВЫШКА','Азура двести семнадцатый, подскок. Плавно удерживайте направление и примите последующее касание.','217, bounced landing, maintain runway alignment.','warn');return;}
-S.onDeck=true;S.trapWire=-1;S.deckS=s;S.deckLat=lat;S.deckSpeed=Math.max(0,S.vel.length());S.doneT=0;
+S.onDeck=true;S.trapWire=-1;S.deckS=s;S.deckLat=lat;S.deckSpeed=Math.max(0,S.vel.length());S.runwayYaw=0;S.doneT=0;
 S.touch={sink,speed:S.vel.length()*1.94384,lat,s};
+RADIO.queue.length=0;stopSpeech(); /* cut any leftover approach radio so it does not play over the rollout */
+/* Landing confirmed: the tower acknowledges and clears the runway right at touchdown. */
+radio('ВЫШКА','Азура двести семнадцатый, посадка зафиксирована. Снижайте скорость, освобождайте полосу влево по ближайшей дорожке.','Azura 217, landing confirmed. Reduce speed, vacate the runway to the left via the nearest taxiway.','atc');
+radio('ЭКИПАЖ','Вас понял, снижаю скорость, освобождаю влево. Азура двести семнадцатый.','Roger, reducing speed, vacating left. Azura 217.','pilot');
+radio('ВЫШКА','Полоса свободна. Добро пожаловать, следуйте к терминалу, стоянка 4.','Runway is clear. Welcome, taxi to the terminal, stand 4.','atc');
 sndTouch();touchSmoke(S.pos);S.shake=Math.min(1,sink/4);flash('#ffffff',.1);
-radio('ВЫШКА','Азура двести семнадцатый, касание полосы два шесть. Выкат по осевой, торможение по готовности.','217, runway 26 touchdown, roll out and brake as required.','atc');
 say('Касание полосы: '+sink.toFixed(1)+' м/с, '+Math.round(S.touch.speed)+' уз. Тормоз — Пробел.','good');
 placeOnDeck();return;}
 if(loc.y<=mountainGround(loc)+GEAR_H){crash('Столкновение с горным рельефом','deck');}}
@@ -301,8 +343,6 @@ if(S.crashed)return;
 S.crashed=true;S.finished=true;S.crashReason=reason;S.crashKind=kind;S.onDeck=false;S.trapped=false;S.shake=1.6;
 S.gx=0;
 RADIO.queue.length=0;stopSpeech();
-flash('#ff4757',.4);
-if(kind==='water'){splash(S.pos);sndSplash();}else{explosion(S.pos);sndExplosion();}
 jet.g.visible=false;blob.visible=false;
 wires.forEach(w=>{w.mesh.visible=true;w.line.visible=false;});
 say('КАТАСТРОФА: '+reason,'bad');
@@ -313,7 +353,7 @@ function updateG(dt){
 S.gSm=lerp(S.gSm,S.gload,1-Math.exp(-5*dt));
 const real=S.diff==='real';
 const gp=Math.max(0,S.gSm),gn=Math.max(0,-S.gSm);
-const t0=real?2.7:3.2,t1=real?3.7:4.2,t2=real?4.6:5.2,t3=real?5.3:5.8;
+const t0=3,t1=real?3.7:4.2,t2=real?4.6:5.2,t3=real?5.3:5.8;
 const amt=S.gOn?S.gAmt:0;
 let grey=smooth(t0,t2,gp)*amt;
 let black=smooth(t1,t3+0.6,gp)*amt;
@@ -340,4 +380,4 @@ const cb=Math.round(GFX.blur*10)/10;
 if(cb!==lastCkBlur){lastCkBlur=cb;$('ck').style.filter=cb>.05?'blur('+cb.toFixed(1)+'px)':'none';}
 }
 
-export {radioAltitude,missionInfo,setupMission,startMission,restartFlight,APPR_TRIM,stabilizedApproach,resetFlight,_f,_u,_r,_va,_dir,_lift,_tmp,_q,windVec,thrustN,updateSystems,updateMission,stepPhysics,deckDynamics,runwayDynamics,placeOnDeck,trapStart,finishTrap,checkCollisions,checkMountainCollisions,crash,lastVeil,lastCkBlur,updateG};
+export {radioAltitude,missionInfo,setupMission,startMission,restartFlight,restartSameWeather,APPR_TRIM,stabilizedApproach,resetFlight,_f,_u,_r,_va,_dir,_lift,_tmp,_q,windVec,thrustN,updateSystems,updateMission,stepPhysics,deckDynamics,runwayDynamics,placeOnDeck,trapStart,finishTrap,checkCollisions,checkMountainCollisions,crash,lastVeil,lastCkBlur,updateG};

@@ -53,11 +53,14 @@ body.railoff #keyrail,body.paneloff #keyrail{display:none}
 .chip.active kbd{background:#04121c;color:#7fd8ff;border-color:#04121c}
 .chip.flash{animation:chipFlash .9s ease-out}
 @keyframes chipFlash{0%{background:var(--gold);color:#1a1204;box-shadow:0 0 22px rgba(255,179,71,.9)}100%{background:transparent}}
-.chip.pulse{border-color:rgba(255,179,71,.65);animation:chipPulse 1.15s ease-in-out infinite}
-.chip.pulse kbd{color:var(--amber);border-color:rgba(255,179,71,.6)}
-@keyframes chipPulse{0%,100%{box-shadow:0 0 0 rgba(255,179,71,0)}50%{box-shadow:0 0 15px rgba(255,179,71,.6)}}
 .chip.more{cursor:pointer;color:var(--amber);border-color:rgba(255,179,71,.35)}
 .chip.more:hover{background:rgba(255,179,71,.14)}
+.chip.on{border-color:var(--amber);background:rgba(255,179,71,.08);box-shadow:inset 0 0 0 1px rgba(255,179,71,.55),0 0 12px rgba(255,179,71,.45)}
+.chip.on kbd{color:var(--amber);background:#1d1408;border-color:var(--amber)}
+/* Warning that a required system is NOT configured: red, never the orange used for an active system. */
+.chip.pulse{border-color:rgba(255,71,87,.85);background:rgba(255,71,87,.08);animation:chipPulse 1.15s ease-in-out infinite}
+.chip.pulse kbd{color:var(--red);background:#1d080b;border-color:rgba(255,71,87,.85)}
+@keyframes chipPulse{0%,100%{box-shadow:inset 0 0 0 1px rgba(255,71,87,.35),0 0 0 rgba(255,71,87,0)}50%{box-shadow:inset 0 0 0 1px rgba(255,71,87,.85),0 0 15px rgba(255,71,87,.65)}}
 #leftStack{position:fixed;left:288px;top:104px;width:min(392px,33vw);z-index:18;display:flex;flex-direction:column;gap:9px;pointer-events:none;transition:left .3s cubic-bezier(.2,.9,.25,1),width .3s}
 body.paneloff #leftStack{left:56px;width:min(700px,66vw)}
 #quickBar{display:none;pointer-events:auto;flex-wrap:wrap;gap:6px;align-items:center;padding:9px 11px;background:var(--panel);border:1px solid var(--line2);backdrop-filter:blur(10px);

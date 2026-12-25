@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import {$,D2R,R2D,V3,clamp,dirHdg,lerp} from './config.js';
-import {GFX,MT_LEN,MT_WIDTH,MT_Y,S,isMountain,pressureAltFt} from './state.js';
+import {$,D2R,R2D,V3,clamp,dirHdg,lerp,CK_EYE_X,CK_EYE_Y,CK_EYE_Z} from './config.js';
+import {GFX,MT_LEN,MT_WIDTH,MT_Y,REPLAY,S,isMountain,panelShake,pressureAltFt} from './state.js';
 import {camera,gradePass,ocean,oceanUni,reflRT,renderer,scene,seaHeight,skyUni} from './render.js';
-import {C_A,C_B,DECK_Y,aimW,axLoc,axPerp,axRight,axWorld,bowL,bowR,cToWorld,carrier,course,escort,flag,freighter,gulls,hStrobe,helo,ifBall,ifDatumL,ifDatumR,ifWaveL,ifWaveR,rotor,tRotor,wToCarrier,wake} from './carrier.js';
+import {C_A,C_B,DECK_Y,aimW,axLoc,axPerp,axRight,axWorld,bowL,bowR,cToWorld,carrier,escort,flag,freighter,gulls,hStrobe,helo,ifBall,ifDatumL,ifDatumR,ifWaveL,ifWaveR,rotor,tRotor,wToCarrier,wake} from './carrier.js';
 import {MT_PEAKS,mist,mountainGround,rainLines,snowPoints} from './environment.js';
 import {waveT} from './comms.js';
 import {_tmp,missionInfo} from './flight.js';
@@ -68,7 +68,7 @@ function camAhead(p){camera.getWorldDirection(_pf);return _tmp.copy(p).sub(camer
 function hudProject(p){
  if(S.cam!=='cockpit')return camAhead(p)?proj(p):null;
  _he.set(-S.lookDown*D2R,0,0,'YXZ');_hq.setFromEuler(_he).premultiply(S.quat);_hqi.copy(_hq).invert();
- _hd.set(-.5,.95-S.gSm*.012,-11.5).applyQuaternion(S.quat).add(S.pos);
+ _hd.set(CK_EYE_X,CK_EYE_Y-S.gSm*.012,CK_EYE_Z).applyQuaternion(S.quat).add(S.pos);
  _pv.copy(p).sub(_hd).applyQuaternion(_hqi);
  const depth=-_pv.z;if(depth<=1)return null;
  const t=Math.tan(HUD_FOV*.5*D2R),asp=HW/Math.max(1,HH);
@@ -77,6 +77,8 @@ function hudProject(p){
 function drawHUD(){
 hg.clearRect(0,0,HW,HH);
 if(!S.started||!S.hudOn)return;
+const shk=panelShake();
+if(shk){const ps=clamp(Math.min(HW,HH)/900,.65,1.5);hg.save();hg.translate(HW*.5+shk.x*ps,HH*.5+shk.y*ps);hg.rotate(shk.r);hg.scale(1.01,1.01);hg.translate(-HW*.5,-HH*.5);}
 const green='#3ddc84',amber='#ffb347',red='#ff4757';
 const sc=clamp(Math.min(HW,HH)/800,.6,1.1),cx=HW/2,cy=HH/2,gTop=cy-58*sc;
 hg.lineWidth=1.5*sc;hg.font=(13*sc)+'px "Share Tech Mono",monospace';hg.textBaseline='middle';
@@ -95,13 +97,16 @@ hg.moveTo(fp.x,fp.y-8*sc);hg.lineTo(fp.x,fp.y-15*sc);hg.stroke();hg.shadowBlur=0
 const rwY=(isMountain()?MT_Y:DECK_Y)+.3,corners=isMountain()?[
 cToWorld(V3(C_A.x-axPerp.x*MT_WIDTH/2,rwY,C_A.z-axPerp.z*MT_WIDTH/2)),cToWorld(V3(C_A.x+axPerp.x*MT_WIDTH/2,rwY,C_A.z+axPerp.z*MT_WIDTH/2)),
 cToWorld(V3(C_A.x+axLoc.x*MT_LEN+axPerp.x*MT_WIDTH/2,rwY,C_A.z+axLoc.z*MT_LEN+axPerp.z*MT_WIDTH/2)),cToWorld(V3(C_A.x+axLoc.x*MT_LEN-axPerp.x*MT_WIDTH/2,rwY,C_A.z+axLoc.z*MT_LEN-axPerp.z*MT_WIDTH/2))]:[
-cToWorld(V3(C_A.x,rwY,C_A.z)),cToWorld(V3(C_A.x+axPerp.x*26,rwY,C_A.z+axPerp.z*26)),cToWorld(V3(C_B.x+axPerp.x*26,rwY,C_B.z+axPerp.z*26)),cToWorld(V3(C_B.x,rwY,C_B.z))];
+cToWorld(V3(C_A.x-axPerp.x*13.5,rwY,C_A.z-axPerp.z*13.5)),cToWorld(V3(C_A.x+axPerp.x*13.5,rwY,C_A.z+axPerp.z*13.5)),
+cToWorld(V3(C_B.x+axPerp.x*13.5,rwY,C_B.z+axPerp.z*13.5)),cToWorld(V3(C_B.x-axPerp.x*13.5,rwY,C_B.z-axPerp.z*13.5))];
 const ps=corners.map(hudProject);
 if(ps.every(p=>p)){
+/* At night the real runway/deck lights mark the edges: do not draw the synthetic green outline over them. */
+if(skyUni.uNight.value<=.12){
 hg.strokeStyle='rgba(61,220,132,.5)';hg.shadowColor=green;hg.shadowBlur=5;
-hg.beginPath();hg.moveTo(ps[0].x,ps[0].y);ps.slice(1).forEach(p=>hg.lineTo(p.x,p.y));hg.closePath();hg.stroke();hg.shadowBlur=0;
-const ap=hudProject(aimW);if(ap){hg.strokeStyle=amber;hg.beginPath();hg.arc(ap.x,ap.y,10*sc,0,7);hg.stroke();
-hg.fillStyle=amber;hg.font=(11*sc)+'px "Share Tech Mono",monospace';hg.textAlign='left';hg.fillText(isMountain()?'ПОЛОСА 26':'ТРОС 3',ap.x+14*sc,ap.y);}}
+hg.beginPath();hg.moveTo(ps[0].x,ps[0].y);ps.slice(1).forEach(p=>hg.lineTo(p.x,p.y));hg.closePath();hg.stroke();hg.shadowBlur=0;}
+/* Civil cockpit: no aim-point circle or runway/wire label on the combiner glass. */
+}
 hg.shadowColor=green;hg.shadowBlur=5;hg.fillStyle=S.stall||S.overspeed?red:green;
 hg.textAlign='right';hg.font='bold '+(22*sc)+'px "Share Tech Mono",monospace';hg.fillText(Math.round(S.ias),cx-96*sc,cy-12*sc);
 hg.font=(10*sc)+'px "Share Tech Mono",monospace';hg.fillText('IAS • УЗ',cx-96*sc,cy+9*sc);
@@ -110,21 +115,15 @@ hg.textAlign='left';hg.fillStyle=green;hg.font='bold '+(22*sc)+'px "Share Tech M
 hg.font=(10*sc)+'px "Share Tech Mono",monospace';hg.fillText('ВЫСОТА • ФУТ',cx+96*sc,cy+9*sc);
 hg.fillText((S.vsSm*196.85>=0?'+':'')+Math.round(S.vsSm*196.85)+' ФТ/МИН',cx+96*sc,cy+28*sc);
 if(S.radAlt*3.28084<2500){hg.fillStyle=amber;hg.fillText('RA '+Math.round(S.radAlt*3.28084),cx+96*sc,cy+48*sc);}
-hg.shadowBlur=0;hg.textAlign='center';hg.font='bold '+(16*sc)+'px "Share Tech Mono",monospace';
-const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld);
-if(S.mission&&!S.missionCaptured){const mi=missionInfo();hg.fillStyle=amber;
-hg.fillText('ПЕРЕХВАТ • КУРС '+String(Math.round(mi.hdg)).padStart(3,'0')+'°  •  ТОЧКА '+(mi.hd/1000).toFixed(1)+' КМ  •  ВЫСОТА '+Math.round(mi.target.y*3.28084)+' ФТ',cx,gTop-74*sc);}
-else if(along<0&&along>-6000){
-const hd=Math.hypot(toAim.x,toAim.z);
-const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
-hg.fillStyle=Math.abs(gsErr)<.4?green:amber;
-hg.fillText('ГЛИССАДА '+(gsErr>0?'+':'')+gsErr.toFixed(1)+'°  •  '+(-along/1000).toFixed(1)+' км  •  КУРС '+Math.round(course)+'°',cx,gTop-74*sc);}
-hg.fillStyle='#9fe4ff';hg.font=(10*sc)+'px "Share Tech Mono",monospace';
-hg.fillText('ВЕТЕР '+String(S.windDir).padStart(3,'0')+'°/'+Math.round(S.wind*1.94384)+' УЗ  •  ВИДИМОСТЬ '+(S.visibility/1000).toFixed(1)+' КМ'+(S.precip>.04?'  •  '+(S.precipKind==='snow'?'СНЕГ':'ДОЖДЬ'):''),cx,gTop-54*sc);
+hg.shadowBlur=0;hg.textAlign='center';
+/* Glideslope and course are shown by the PFD scales (from 8.5 km) and ND; wind is on the ND. Only mission intercept guidance stays on the HUD, below the combiner glass. */
+if(S.mission&&!S.missionCaptured){const mi=missionInfo();hg.fillStyle=amber;hg.font='bold '+(16*sc)+'px "Share Tech Mono",monospace';
+hg.fillText('ПЕРЕХВАТ • КУРС '+String(Math.round(mi.hdg)).padStart(3,'0')+'°  •  ТОЧКА '+(mi.hd/1000).toFixed(1)+' КМ  •  ВЫСОТА '+Math.round(mi.target.y*3.28084)+' ФТ',cx,cy+72*sc);}
 if(S.stall&&Math.sin(S.time*10)>0){hg.fillStyle=red;hg.font='bold '+(22*sc)+'px "Share Tech Mono",monospace';hg.fillText('СВАЛИВАНИЕ — ОПУСТИТЕ НОС',cx,gTop-30*sc);}
 if(S.overspeed&&Math.sin(S.time*10)>0){hg.fillStyle=red;hg.font='bold '+(20*sc)+'px "Share Tech Mono",monospace';hg.fillText('ПРЕВЫШЕНИЕ СКОРОСТИ',cx,gTop-30*sc);}
 if(S.trapped){hg.fillStyle=green;hg.font='bold '+(18*sc)+'px "Share Tech Mono",monospace';hg.fillText('ЗАЦЕПЛЕНИЕ • '+(S.trapWire+1)+'-Й ТРОС',cx,gTop-30*sc);}
 hg.shadowBlur=0;
+if(shk)hg.restore();
 $('vignette').classList.toggle('stall',S.stall);}
 
 /* ---------- map / iflols / phase ---------- */
@@ -190,9 +189,11 @@ $('phase').textContent=ph;}
 /* ---------- visuals ---------- */
 let instTimer=0,sprayTimer=0,steamTimer=4,heloAng=0;
 function updateVisuals(dt){
+/* During replay the gear/flap/hook positions come from recorded frames (updateReplay); do not overwrite them with live state. */
+if(!REPLAY.active){
 S.gearPos=lerp(S.gearPos,S.gear?1:0,1-Math.exp(-1.8*dt));
 S.flapPos=lerp(S.flapPos,S.flaps,1-Math.exp(-2*dt));
-S.hookPos=lerp(S.hookPos,S.hook?1:0,1-Math.exp(-2.5*dt));
+S.hookPos=lerp(S.hookPos,S.hook?1:0,1-Math.exp(-2.5*dt));}
 jet.g.position.copy(S.pos);jet.g.quaternion.copy(S.quat);
 const gp=S.gearPos;
 jet.gearN.rotation.x=(1-gp)*-1.5;jet.gearN.visible=gp>.02;
@@ -200,12 +201,13 @@ jet.gearL.rotation.z=(1-gp)*1.5;jet.gearL.visible=gp>.02;
 jet.gearR.rotation.z=(1-gp)*-1.5;jet.gearR.visible=gp>.02;
 const fd=S.flapPos/2*.55;
 jet.flaps.forEach((f,i)=>{f.rotation.x=-fd;f.position.z=2.6+(i%2)*.5+fd*1.1;});
-const rollIn=clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x,-1,1);
+const grounded=S.onDeck||S.trapped;
+const rollIn=grounded?0:clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x,-1,1);
 jet.ailerons[0].rotation.x=rollIn*.35;jet.ailerons[1].rotation.x=-rollIn*.35;
-const pitchIn=clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y,-1,1);
+const pitchIn=grounded?0:clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y,-1,1);
 jet.elevators.forEach(e=>e.rotation.x=-pitchIn*.3);
 jet.spoilers.forEach(sp=>sp.rotation.x=S.spdBrk?-.9:0);
-jet.hook.rotation.x=lerp(Math.PI/2,.5,S.hookPos);
+jet.hook.rotation.x=lerp(-Math.PI/2,-.91,S.hookPos);
 jet.engines.forEach(f=>f.rotation.z+=dt*(8+S.throttle*60));
 const night=skyUni.uNight.value;
 jet.strobeL.material.opacity=(S.time%1.4<.05)?1:0;

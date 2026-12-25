@@ -6,7 +6,7 @@ let AC=null,master,eng1,eng2,engGain,whine,whineGain,fanGain,fanFilt,windGain,wi
 let rumbleFilt,rumbleGain,sqFilt,sqNoiseGain,sqOsc1,sqOsc2,sq1Gain,sq2Gain,brakeGate;
 let gndRolling=false,gndJoint=-1,sqOn=false,sqT=0,sqMul=1;
 let howlFilt,howlGain,buffFilt,buffGain,rainFilt,rainGain;
-let wiperMotorGain,wiperMotorOsc,wiperWhineOsc,wiperWhineGain,wiperRubFilt,wiperRubGain,wiperSqFilt,wiperSqGain,wiperLastTurn=-1,wipersActive=false;
+let wiperMotorGain,wiperMotorOsc,wiperWhineOsc,wiperWhineGain,wiperGearFilt,wiperGearGain,wiperRubFilt,wiperRubGain,wiperSqFilt,wiperSqGain,wiperLastTurn=-1,wipersActive=false;
 function noiseBuf(){const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b;}
 function initAudio(){
 if(AC){if(AC.state==='suspended')AC.resume();return;}
@@ -41,12 +41,12 @@ rumbleGain=AC.createGain();rumbleGain.gain.value=0;rs.connect(rumbleFilt);rumble
 /* brake squeal: narrow-band noise + detuned saw/triangle, gated in stutters by updateGroundAudio */
 brakeGate=AC.createGain();brakeGate.gain.value=0;brakeGate.connect(master);
 const bs=AC.createBufferSource();bs.buffer=nb;bs.loop=true;
-sqFilt=AC.createBiquadFilter();sqFilt.type='bandpass';sqFilt.frequency.value=2000;sqFilt.Q.value=14;
-sqNoiseGain=AC.createGain();sqNoiseGain.gain.value=.34;bs.connect(sqFilt);sqFilt.connect(sqNoiseGain);sqNoiseGain.connect(brakeGate);bs.start();
-sqOsc1=AC.createOscillator();sqOsc1.type='sawtooth';sqOsc1.frequency.value=1850;
-sq1Gain=AC.createGain();sq1Gain.gain.value=.03;sqOsc1.connect(sq1Gain);sq1Gain.connect(brakeGate);sqOsc1.start();
-sqOsc2=AC.createOscillator();sqOsc2.type='triangle';sqOsc2.frequency.value=2780;
-sq2Gain=AC.createGain();sq2Gain.gain.value=.014;sqOsc2.connect(sq2Gain);sq2Gain.connect(brakeGate);sqOsc2.start();
+sqFilt=AC.createBiquadFilter();sqFilt.type='bandpass';sqFilt.frequency.value=1550;sqFilt.Q.value=4.2;
+sqNoiseGain=AC.createGain();sqNoiseGain.gain.value=.48;bs.connect(sqFilt);sqFilt.connect(sqNoiseGain);sqNoiseGain.connect(brakeGate);bs.start();
+sqOsc1=AC.createOscillator();sqOsc1.type='triangle';sqOsc1.frequency.value=720;
+sq1Gain=AC.createGain();sq1Gain.gain.value=.045;sqOsc1.connect(sq1Gain);sq1Gain.connect(brakeGate);sqOsc1.start();
+sqOsc2=AC.createOscillator();sqOsc2.type='sawtooth';sqOsc2.frequency.value=1120;
+sq2Gain=AC.createGain();sq2Gain.gain.value=.018;sqOsc2.connect(sq2Gain);sq2Gain.connect(brakeGate);sqOsc2.start();
 /* weather ambience: resonant wind howl, low gust buffeting and rain hiss (driven by S.wind/S.turbulence/S.precip) */
 const hs=AC.createBufferSource();hs.buffer=nb;hs.loop=true;
 howlFilt=AC.createBiquadFilter();howlFilt.type='bandpass';howlFilt.frequency.value=350;howlFilt.Q.value=5.5;
@@ -58,18 +58,21 @@ const rn=AC.createBufferSource();rn.buffer=nb;rn.loop=true;
 rainFilt=AC.createBiquadFilter();rainFilt.type='highpass';rainFilt.frequency.value=750;rainFilt.Q.value=.7;
 const rainTilt=AC.createBiquadFilter();rainTilt.type='highshelf';rainTilt.frequency.value=4200;rainTilt.gain.value=-5;
 rainGain=AC.createGain();rainGain.gain.value=0;rn.connect(rainFilt);rainFilt.connect(rainTilt);rainTilt.connect(rainGain);rainGain.connect(master);rn.start();
-/* wipers: electric motor hum + gear whine and rubber-blade rub/squeak on glass, pulsed with the wiper stroke rate */
+/* wipers: soft motor hum, brush/gear whirr and rubber-blade drag on glass; end-stop knocks are fired in updateWiperAudio */
 wiperMotorGain=AC.createGain();wiperMotorGain.gain.value=0;wiperMotorGain.connect(master);
-wiperMotorOsc=AC.createOscillator();wiperMotorOsc.type='sawtooth';wiperMotorOsc.frequency.value=72;
-const wml=AC.createBiquadFilter();wml.type='lowpass';wml.frequency.value=430;wml.Q.value=1.1;
+wiperMotorOsc=AC.createOscillator();wiperMotorOsc.type='triangle';wiperMotorOsc.frequency.value=64;
+const wml=AC.createBiquadFilter();wml.type='lowpass';wml.frequency.value=250;wml.Q.value=.8;
 wiperMotorOsc.connect(wml);wml.connect(wiperMotorGain);wiperMotorOsc.start();
-wiperWhineOsc=AC.createOscillator();wiperWhineOsc.type='triangle';wiperWhineOsc.frequency.value=520;
-wiperWhineGain=AC.createGain();wiperWhineGain.gain.value=.32;wiperWhineOsc.connect(wiperWhineGain);wiperWhineGain.connect(wiperMotorGain);wiperWhineOsc.start();
+wiperWhineOsc=AC.createOscillator();wiperWhineOsc.type='triangle';wiperWhineOsc.frequency.value=192;
+wiperWhineGain=AC.createGain();wiperWhineGain.gain.value=.22;wiperWhineOsc.connect(wiperWhineGain);wiperWhineGain.connect(wiperMotorGain);wiperWhineOsc.start();
+const wg=AC.createBufferSource();wg.buffer=nb;wg.loop=true;
+wiperGearFilt=AC.createBiquadFilter();wiperGearFilt.type='bandpass';wiperGearFilt.frequency.value=560;wiperGearFilt.Q.value=1.5;
+wiperGearGain=AC.createGain();wiperGearGain.gain.value=0;wg.connect(wiperGearFilt);wiperGearFilt.connect(wiperGearGain);wiperGearGain.connect(master);wg.start();
 const wr=AC.createBufferSource();wr.buffer=nb;wr.loop=true;
 wiperRubFilt=AC.createBiquadFilter();wiperRubFilt.type='bandpass';wiperRubFilt.frequency.value=1500;wiperRubFilt.Q.value=1.4;
 wiperRubGain=AC.createGain();wiperRubGain.gain.value=0;wr.connect(wiperRubFilt);wiperRubFilt.connect(wiperRubGain);wiperRubGain.connect(master);wr.start();
 const wq=AC.createBufferSource();wq.buffer=nb;wq.loop=true;
-wiperSqFilt=AC.createBiquadFilter();wiperSqFilt.type='bandpass';wiperSqFilt.frequency.value=2500;wiperSqFilt.Q.value=11;
+wiperSqFilt=AC.createBiquadFilter();wiperSqFilt.type='bandpass';wiperSqFilt.frequency.value=1900;wiperSqFilt.Q.value=5;
 wiperSqGain=AC.createGain();wiperSqGain.gain.value=0;wq.connect(wiperSqFilt);wiperSqFilt.connect(wiperSqGain);wiperSqGain.connect(master);wq.start();}
 
 function toggleMute(){S.muted=!S.muted;if(master)master.gain.setTargetAtTime(S.muted?0:.8,AC.currentTime,.05);
@@ -84,7 +87,7 @@ engGain.gain.setTargetAtTime(active?.03+S.throttle*.07:0,t,.1);
 whine.frequency.setTargetAtTime(300+n1*16,t,.08);whineGain.gain.setTargetAtTime(active?.006+S.throttle*.02:0,t,.1);
 fanFilt.frequency.setTargetAtTime(600+n1*22,t,.08);fanGain.gain.setTargetAtTime(active?.02+S.throttle*.09:0,t,.1);
 windFilt.frequency.setTargetAtTime(300+V*6,t,.1);
-windGain.gain.setTargetAtTime(active?clamp((V-25)/170,0,1)*.14+S.precip*.035:0,t,.1);
+windGain.gain.setTargetAtTime(active?clamp((V-25)/170,0,1)*.11+S.precip*.028:0,t,.1);
 seaGain.gain.setTargetAtTime(active?.012+S.sea*.012+S.precip*.016:0,t,.2);
 stallGain.gain.setTargetAtTime(active&&S.stall&&Math.sin(S.time*24)>0?.06:0,t,.02);
 strainGain.gain.setTargetAtTime(active?grey*.075:0,t,.15);
@@ -98,7 +101,8 @@ blip(52,.13,'sine',.16*grey+.05);blip(44,.16,'sine',.12*grey+.03,.16);}}}
 /* Wheel-on-ground sounds: slab rumble, main/nose gear thumps at runway joints and stuttering brake squeal.
    Brakes exist only on the mountain runway and on deck rollout (S.brakes from Space); squeal stops when wheels stop turning. */
 function sndWheelThump(g=.6,when=0,big=1){
- blip(58,.12,'sine',.24*g*big,when);noiseBurst(.12,560,85,.30*g*big,'lowpass',1.1,when);}
+ blip(58,.16,'sine',.62*g*big,when);blip(132,.085,'sine',.29*g*big,when);
+ noiseBurst(.16,680,80,.68*g*big,'lowpass',1.1,when);noiseBurst(.045,1300,380,.22*g*big,'lowpass',1.2,when);}
 function updateGroundAudio(dt,active){
  if(!AC)return;
  const t=AC.currentTime,mt=isMountain();
@@ -107,8 +111,8 @@ function updateGroundAudio(dt,active){
  else if(active&&S.trapped)v=Math.max(0,S.deckSpeed-carrier.speed);
  const rolling=active&&(S.onDeck||S.trapped)&&v>1.2;
  /* low rumble of tyres on concrete slabs (runway) or steel deck plates (carrier) */
- const rg=rolling?clamp(v/48,0,1)*(mt?.145:.095):0;
- rumbleFilt.frequency.setTargetAtTime(60+v*3.6,t,.08);
+ const rg=rolling?clamp(v/48,0,1)*(mt?.26:.17):0;
+ rumbleFilt.frequency.setTargetAtTime(70+v*5,t,.08);
  const fl=rolling?.84+.16*Math.sin(S.time*27)+.07*Math.sin(S.time*53):1; // airframe buffet from wheel rotation
  rumbleGain.gain.setTargetAtTime(rg*fl,t,.06);
  /* concrete slab joints on the mountain runway: main gear hits, nose gear follows a wheelbase (~4.6 m) later */
@@ -130,13 +134,13 @@ function updateGroundAudio(dt,active){
    else{sqOn=true;sqT=.07+Math.random()*.30;sqMul=.9+Math.random()*.2;}
   }
  }else{sqOn=false;sqT=.03;}
- const amt=braking?clamp(v/7,0,1)*clamp(1.25-v/42,.35,1):0;
+ const amt=braking?clamp(v/7,0,1)*clamp(1.25-v/42,.35,1)*1.7:0;
  brakeGate.gain.setTargetAtTime((braking&&sqOn)?amt:0,t,sqOn?.012:.028);
  if(braking&&sqOn){
-  const f=1480+v*15+Math.sin(S.time*37)*35;
-  sqOsc1.frequency.setTargetAtTime(f*sqMul,t,.015);
-  sqOsc2.frequency.setTargetAtTime(f*sqMul*1.5,t,.015);
-  sqFilt.frequency.setTargetAtTime(f*1.12,t,.02);
+  const f=720+v*8+Math.sin(S.time*23)*24+Math.sin(S.time*41)*11;
+  sqOsc1.frequency.setTargetAtTime(f*sqMul,t,.025);
+  sqOsc2.frequency.setTargetAtTime(f*sqMul*1.56,t,.02);
+  sqFilt.frequency.setTargetAtTime(1450+v*13+Math.sin(S.time*17)*90,t,.035);
  }}
 /* Weather ambience: wind howl (resonant band-passed noise) + low gust buffeting scale with wind speed and turbulence,
    rain hiss scales with precipitation intensity (liquid rain only; snow gives no hiss). */
@@ -149,45 +153,53 @@ function updateWeatherAudio(dt,active){
  const fl=1+clamp(tb*.42+.08,0,1)*.55*g1;
  const wAmt=clamp((W-2)/20,0,1);
  howlFilt.frequency.setTargetAtTime(clamp(170+W*23+g1*35,120,1500),t,.18);
- howlGain.gain.setTargetAtTime(on*wAmt*clamp(.55+.35*tb,.5,1.1)*fl*.9,t,.15);
+ howlGain.gain.setTargetAtTime(on*wAmt*clamp(.55+.35*tb,.5,1.1)*fl*.68,t,.15);
  buffFilt.frequency.setTargetAtTime(85+W*3.2,t,.25);
- buffGain.gain.setTargetAtTime(on*clamp((W-3)/20,0,1)*(.4+.55*tb)*(1+.5*tb*g2)*.7,t,.15);
+ buffGain.gain.setTargetAtTime(on*clamp((W-3)/20,0,1)*(.4+.55*tb)*(1+.5*tb*g2)*.53,t,.15);
  const rp=Math.pow(on*(S.precipKind==='rain'?clamp(S.precip,0,1):0),1.15);
  const dr=1+.10*Math.sin(tm*43)+.07*Math.sin(tm*71+1.3)+.05*Math.sin(tm*29+.4);
  rainFilt.frequency.setTargetAtTime(750+S.precip*450,t,.2);
- rainGain.gain.setTargetAtTime(rp*dr*.085,t,.12);
+ rainGain.gain.setTargetAtTime(rp*dr*.012,t,.12);
 }
-/* Wipers: motor hum/whine + rubber rub and squeak on the glass, following the drawn stroke (same 3.1 rad/s phase as drawGlassWeather).
-   Blades only actually sweep in precipitation with wipers switched on, so the sound runs only then; each stroke end gives a soft clunk/chirp. */
+/* Wipers: soft motor hum + brush/gear whirr and rubber drag/squeak on glass, following the drawn stroke (same 3.1 rad/s phase as drawGlassWeather).
+   Blades only actually sweep in precipitation with wipers switched on; at each end of the stroke the linkage knocks softly against its stop. */
 function updateWiperAudio(dt,active){
  if(!AC)return;
  const t=AC.currentTime;
  const on=!!(active&&S.wipers&&S.precip>=.02);
- const ph=S.time*3.1,sw=Math.abs(Math.cos(ph))*Math.abs(Math.cos(ph)); // blade speed over the stroke: 0 at ends, 1 mid-stroke (squared=energy)
+ const ph=S.time*3.1,spd=Math.abs(Math.cos(ph)),sw=spd*spd; // blade speed: 0 at stroke ends, 1 mid-stroke (squared=energy)
  const wet=clamp(S.precip,0,1);
- if(on&&!wipersActive){blip(96,.05,'sine',.07);noiseBurst(.05,800,240,.13,'lowpass',1.2);} // start click as the motor engages
+ if(on&&!wipersActive){noiseBurst(.04,700,180,.15,'lowpass',.9);blip(102,.05,'sine',.07);} // relay click + arm slack take-up on start
  wipersActive=on;
  const k=Math.floor((ph-Math.PI/2)/Math.PI);
  if(!on)wiperLastTurn=-1;
  else{
-  if(wiperLastTurn!==-1&&k!==wiperLastTurn){ // blade reaches the end of a stroke and reverses
-   blip(90,.07,'sine',.085);noiseBurst(.055,900,260,.16,'lowpass',1.2);
-   noiseBurst(.09,2400,1500,.075,'bandpass',5);}
+  if(wiperLastTurn!==-1&&k!==wiperLastTurn){ // arm hits the end stop: low thud, short plastic/rubber clack, tiny settle tap
+   const gv=.82+Math.random()*.36,fv=.92+Math.random()*.16;
+   toneSweep(155*fv,72*fv,.085,'sine',.14*gv);
+   noiseBurst(.055,1250*fv,430,.24*gv,'lowpass',1.15);
+   noiseBurst(.024,2300*fv,1400,.085*gv,'bandpass',2.2,.005);
+   noiseBurst(.045,760,260,.06*gv,'lowpass',1.1,.036);}
   wiperLastTurn=k;}
- /* motor hum: slightly loaded by blade drag mid-stroke; gear whine rides on the same gain */
- wiperMotorOsc.frequency.setTargetAtTime(69+9*sw,t,.06);
- wiperWhineOsc.frequency.setTargetAtTime(505+55*sw,t,.06);
- wiperMotorGain.gain.setTargetAtTime(on?.020*(.72+.28*sw):0,t,.045);
+ /* motor hum: slightly loaded mid-stroke; gear mesh/brush whirr sits on top of it */
+ wiperMotorOsc.frequency.setTargetAtTime(61+10*sw,t,.09);
+ wiperWhineOsc.frequency.setTargetAtTime(184+38*sw,t,.08);
+ wiperMotorGain.gain.setTargetAtTime(on?.052*(.68+.32*sw):0,t,.075);
+ wiperGearFilt.frequency.setTargetAtTime(520+260*sw+40*Math.sin(S.time*11.3),t,.07);
+ wiperGearGain.gain.setTargetAtTime(on?.036*(.75+.25*sw)*(.8+.2*wet):0,t,.07);
  /* rubber blade drag: wide-band rub mid-stroke plus a narrow resonant squeak that chirps with blade speed */
- wiperRubFilt.frequency.setTargetAtTime(1250+520*sw+60*Math.sin(S.time*13.7),t,.04);
- wiperRubGain.gain.setTargetAtTime(on?.058*(.22+.78*sw)*(.7+.3*wet):0,t,.035);
- wiperSqFilt.frequency.setTargetAtTime(2250+520*sw+95*Math.sin(S.time*9.3)+60*Math.sin(S.time*17.1),t,.03);
- wiperSqGain.gain.setTargetAtTime(on?.036*sw*(.35+.65*wet):0,t,.03);
+ wiperRubFilt.frequency.setTargetAtTime(780+430*sw+45*Math.sin(S.time*8.7),t,.08);
+ wiperRubGain.gain.setTargetAtTime(on?.080*(.14+.86*sw)*(.38+.62*wet):0,t,.07);
+ wiperSqFilt.frequency.setTargetAtTime(1650+360*sw+55*Math.sin(S.time*6.3),t,.07);
+ wiperSqGain.gain.setTargetAtTime(on?.024*sw*(1-.78*wet):0,t,.06);
 }
 function blip(f,dur=.08,type='sine',g=.12,when=0){if(!AC)return;const t=AC.currentTime+when;
 const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;
 gn.gain.setValueAtTime(g,t);gn.gain.exponentialRampToValueAtTime(.001,t+dur);
 o.connect(gn);gn.connect(master);o.start(t);o.stop(t+dur+.05);}
+function toneSweep(f0,f1,dur,type='triangle',g=.08,when=0){if(!AC)return;const t=AC.currentTime+when,o=AC.createOscillator(),gn=AC.createGain();o.type=type;
+o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+gn.gain.setValueAtTime(g,t);gn.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(gn);gn.connect(master);o.start(t);o.stop(t+dur+.03);}
 function noiseBurst(dur,f0,f1,g,type='lowpass',q=1,when=0){if(!AC)return;const t=AC.currentTime+when;
 const s=AC.createBufferSource();s.buffer=noiseBuf();const f=AC.createBiquadFilter();f.type=type;f.Q.value=q;
 f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(40,f1),t+dur);
@@ -195,8 +207,17 @@ const gn=AC.createGain();gn.gain.setValueAtTime(g,t);gn.gain.exponentialRampToVa
 s.connect(f);f.connect(gn);gn.connect(master);s.start(t);s.stop(t+dur+.05);}
 const sndTouch=()=>{noiseBurst(.25,500,140,.45);blip(60,.3,'sine',.4);};
 const sndTrap=()=>{noiseBurst(.4,300,90,.6);blip(55,.4,'sine',.5);};
+const sndGear=()=>{noiseBurst(.48,360,95,.36,'lowpass',1.2);toneSweep(74,112,.46,'triangle',.11);};
+const sndFlaps=()=>{noiseBurst(.055,1900,900,.20,'bandpass',2);blip(92,.09,'sine',.15,.01);};
+const sndYoke=()=>{noiseBurst(.055,1900,900,.42,'bandpass',2);blip(92,.09,'sine',.31,.01);};
 /* One short blast for aircraft destruction; no separate defeat tone. */
-const sndExplosion=()=>{noiseBurst(.72,1800,95,.9);};
+const sndExplosion=()=>{
+/* Low, layered detonation with a restrained crack and a rolling tail. */
+noiseBurst(1.05,190,38,.52,'lowpass',.85);
+noiseBurst(.72,520,62,.24,'lowpass',1.1,.035);
+noiseBurst(.16,2500,360,.14,'bandpass',.9,.018);
+toneSweep(76,31,.92,'sine',.22,.025);
+};
 const sndSplash=()=>{
 noiseBurst(.72,1250,170,.58,'lowpass');
 noiseBurst(.38,2800,650,.16,'bandpass',.8);
@@ -205,25 +226,39 @@ blip(720,.09,'sine',.045,.10);blip(980,.08,'sine',.035,.19);blip(610,.11,'sine',
 const sndGood=()=>{blip(523,.18,'sine',.13);blip(659,.18,'sine',.13,.14);blip(784,.34,'sine',.15,.28);};
 const sndWave=()=>{for(let i=0;i<3;i++){blip(620,.14,'square',.07,i*.3);blip(440,.14,'square',.07,i*.3+.15);}};
 const sndDing=()=>{blip(880,.25,'sine',.1);blip(1320,.3,'sine',.06,.05);};
-const sndClick=()=>{noiseBurst(.05,2400,1400,.16,'bandpass',2.2);};
-const sndSquelch=()=>{noiseBurst(.13,1800,900,.10,'bandpass',1.6);};
+/* Cockpit switch click for flaps, gear, hook and speedbrake. */
+const sndSwitch=()=>{noiseBurst(.035,2200,1250,.24,'bandpass',2.2);};
+/* Key-up carrier hiss: warm band-limited static before each radio voice line, no clicks. */
+const RADIO_KEYUP_MS=160;
+const sndRadioStatic=()=>{
+noiseBurst(.15,1800,1050,.15,'bandpass',.9);
+noiseBurst(.06,2800,1700,.06,'highpass',.7,.012);
+};
 const sndG=()=>{blip(180,.5,'sine',.10);noiseBurst(.5,600,180,.10);};
 
 /* ---------- RADIO ---------- */
-const RADIO={on:true,voice:true,queue:[],busy:false,timer:null,voices:{},freq:'APPROACH',ruOK:true};
+const RADIO={on:true,voice:true,queue:[],busy:false,timer:null,pumpTimer:null,voices:{},freq:'APPROACH',ruOK:true,seq:0};
 function pickVoices(){try{
 const all=speechSynthesis.getVoices();
 const ru=all.filter(v=>/^ru/i.test(v.lang));
 RADIO.ruOK=ru.length>0;
-if(ru.length){RADIO.voices.atc=ru.find(v=>/yuri|pavel|dmitri|male|artem/i.test(v.name))||ru[0];
-RADIO.voices.pilot=ru.find(v=>v!==RADIO.voices.atc)||ru[0];}
+if(ru.length){
+/* Crew (pilot) gets a male voice, controllers get a female one; fall back to another voice or pitch if only one is installed. */
+const male=/pavel|yuri|yuriy|dmitr|artem|maksim|maxim|alexander|aleksandr|ivan|sergey|sergei|andrey|andrei|boris|anton|male|павел|юрий|дмитрий|артем|максим|александр|иван|сергей|андрей|борис|антон|муж/i;
+const female=/irina|elena|alena|svetlana|anna|maria|mariya|oksana|tatyana|tatiana|natasha|natalia|milena|katya|daria|darya|yulia|julia|lyubov|female|google|ирина|елена|алена|светлана|анна|мария|оксана|татьяна|наталья|наташа|милена|катя|дария|юлия|любовь|жен/i;
+const maleVoice=ru.find(v=>male.test(v.name)&&!female.test(v.name));
+const femaleVoice=ru.find(v=>female.test(v.name)&&!male.test(v.name));
+RADIO.voices.pilot=maleVoice||ru.find(v=>v!==femaleVoice)||ru[0];
+RADIO.voices.atc=femaleVoice||ru.find(v=>v!==RADIO.voices.pilot)||ru[0];}
 else{RADIO.voices.atc=null;RADIO.voices.pilot=null;}
 $('radioHint').textContent=RADIO.ruOK?'Диспетчеры говорят по-русски только в полёте. V — запросить посадку.':'Русский голос в системе не найден — работают субтитры. V — запросить посадку.';
 }catch(e){}}
 try{pickVoices();speechSynthesis.onvoiceschanged=pickVoices;}catch(e){}
-function stopSpeech(){try{speechSynthesis.cancel();}catch(e){}
+function stopSpeech(){RADIO.seq++;try{speechSynthesis.cancel();}catch(e){}
 if(RADIO.timer){clearTimeout(RADIO.timer);RADIO.timer=null;}
+if(RADIO.pumpTimer){clearTimeout(RADIO.pumpTimer);RADIO.pumpTimer=null;}
 RADIO.busy=false;$('radio').classList.remove('rx','tx');$('radioState').textContent='STBY';}
+function speechBusy(){try{return speechSynthesis.speaking||speechSynthesis.pending;}catch(e){return false;}}
 function setFreq(f){RADIO.freq=f;document.querySelectorAll('#radioFreqs div').forEach(d=>d.classList.toggle('on',d.dataset.f===f));}
 function missionClock(){const t=Math.max(0,S.time);const m=Math.floor(t/60),s=Math.floor(t%60);
 return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
@@ -241,30 +276,40 @@ function pumpRadio(){
 if(!RADIO.on||RADIO.busy||!RADIO.queue.length)return;
 if(!inFlight()){RADIO.queue.length=0;stopSpeech();return;}
 if(S.paused){RADIO.timer=setTimeout(pumpRadio,400);return;}
-const item=RADIO.queue.shift();RADIO.busy=true;
+const item=RADIO.queue.shift();RADIO.busy=true;const seq=RADIO.seq;
 const isPilot=item.cls==='pilot';
 const el=$('radio');el.classList.remove('rx','tx');el.classList.add(isPilot?'tx':'rx');
 $('radioState').textContent=isPilot?'TX 217':'RX '+item.speaker;
-appendLine(item);sndClick();
-let done=false;
-const finish=()=>{if(done)return;done=true;
+appendLine(item);
+let done=false,keyWait=0;
+const finish=()=>{if(done||seq!==RADIO.seq)return;done=true;
 if(RADIO.timer){clearTimeout(RADIO.timer);RADIO.timer=null;}
-sndSquelch();el.classList.remove('rx','tx');$('radioState').textContent='STBY';
-RADIO.busy=false;setTimeout(pumpRadio,220);};
+if(RADIO.pumpTimer){clearTimeout(RADIO.pumpTimer);RADIO.pumpTimer=null;}
+el.classList.remove('rx','tx');$('radioState').textContent='STBY';
+RADIO.busy=false;RADIO.pumpTimer=setTimeout(()=>{RADIO.pumpTimer=null;pumpRadio();},220);};
 const est=Math.max(1600,item.ru.length*62);
+const startVoice=()=>{if(done||seq!==RADIO.seq)return;
+if(RADIO.timer){clearTimeout(RADIO.timer);RADIO.timer=null;}
 if(RADIO.voice&&!S.muted){
 try{const u=new SpeechSynthesisUtterance(item.ru);
-u.lang='ru-RU';u.rate=isPilot?1.12:1.0;u.pitch=isPilot?1.05:.85;u.volume=.95;
+u.lang='ru-RU';u.rate=isPilot?1.08:1.0;u.pitch=isPilot?.86:1.08;u.volume=.95;
 const v=isPilot?RADIO.voices.pilot:RADIO.voices.atc;if(v)u.voice=v;
 u.onend=finish;u.onerror=finish;
 speechSynthesis.speak(u);
 RADIO.timer=setTimeout(finish,est+3000);}catch(e){RADIO.timer=setTimeout(finish,est);}}
-else RADIO.timer=setTimeout(finish,est);}
+else RADIO.timer=setTimeout(finish,est);};
+/* Never key the radio over a voice that is still sounding (previous cancelled line or a crew callout):
+   wait until the speech engine is actually idle, then play key-up static and start the line after it. */
+const keyUp=()=>{if(done||seq!==RADIO.seq)return;
+if(RADIO.voice&&!S.muted&&speechBusy()&&keyWait<1800){keyWait+=50;RADIO.timer=setTimeout(keyUp,50);return;}
+if(!S.muted)sndRadioStatic();
+if(RADIO.voice&&!S.muted)RADIO.timer=setTimeout(startVoice,RADIO_KEYUP_MS);else startVoice();};
+keyUp();}
 function speakRu(txt){if(S.muted||!RADIO.voice||!inFlight())return;
-try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.rate=1.1;u.pitch=.8;u.volume=.9;
-if(RADIO.voices.atc)u.voice=RADIO.voices.atc;speechSynthesis.speak(u);}catch(e){}}
+try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.rate=1.05;u.pitch=.9;u.volume=.9;
+if(RADIO.voices.pilot)u.voice=RADIO.voices.pilot;speechSynthesis.speak(u);}catch(e){}}
 function radioLogic(dt){
-if(!inFlight()||!RADIO.on)return;
+if(!inFlight()||!RADIO.on||S.onDeck||S.trapped)return;
 const F=S.radioFlags,mountain=isMountain(),controller=mountain?'ВЫШКА':'ПОСАДКА';
 const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
 const dist=Math.max(0,-along);
@@ -272,10 +317,11 @@ const hd=Math.hypot(toAim.x,toAim.z);
 const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
 const lat=toAim.dot(axRight);
 const spdKn=S.ias;
-if(dist<6200&&!F.marshal){F.marshal=true;setFreq('MARSHAL');
+if(dist<6200&&!F.marshal){F.marshal=true;
+if(!mountain){setFreq('MARSHAL');
 radio('КРУГ','Двести семнадцатый, работайте с Маршалом, сто восемнадцать и два.','217, contact Marshal 118.2.','atc');
 radio('ЭКИПАЖ','Сто восемнадцать и два, двести семнадцатый.','118.2, 217.','pilot');
-radio('МАРШАЛ','Двести семнадцатый, Маршал. Глиссада три и пять, снижайтесь. Доложите три мили.','217, Marshal, state 3.5, report three miles.','atc');}
+radio('МАРШАЛ','Двести семнадцатый, Маршал. Глиссада три и пять, снижайтесь. Доложите три мили.','217, Marshal, state 3.5, report three miles.','atc');}}
 if(dist<3400&&!F.three){F.three=true;setFreq(mountain?'APPROACH':'LSO');
 radio('ЭКИПАЖ',mountain?'Вышка, двести семнадцатый, три мили. Шасси и закрылки посадочные.':'Маршал, двести семнадцатый, три мили. Шасси, закрылки посадочные, крюк выпущен.','Marshal, 217, three miles, configured.','pilot');
 radio(controller,mountain?'Двести семнадцатый, принял. Ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов. Полоса два шесть свободна.':'Двести семнадцатый, офицер посадки, принял. Ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов. Палуба свободна.',mountain?'217, runway 26 is clear.':'217, LSO, roger, deck is clear.',mountain?'atc':'lso');}
@@ -331,4 +377,4 @@ addEventListener('pointerdown',()=>{if(AC&&AC.state==='suspended')AC.resume();},
 $('sndBtn').addEventListener('click',toggleMute);
 }
 
-export {initAudio,toggleMute,updateAudio,blip,noiseBurst,sndTouch,sndTrap,sndExplosion,sndSplash,sndGood,sndWave,sndG,RADIO,stopSpeech,setFreq,radio,radioLogic,flash,waveT,flashWave,calloutLogic,say};
+export {initAudio,toggleMute,updateAudio,blip,noiseBurst,sndTouch,sndTrap,sndGear,sndFlaps,sndYoke,sndSwitch,sndExplosion,sndSplash,sndGood,sndWave,sndG,RADIO,stopSpeech,setFreq,radio,radioLogic,flash,waveT,flashWave,calloutLogic,say};

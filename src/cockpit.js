@@ -1,5 +1,5 @@
-import {$,R2D,clamp} from './config.js';
-import {GFX,S,isMountain} from './state.js';
+import {$,R2D,clamp,V3,G,hdgDir} from './config.js';
+import {GFX,S,isMountain,panelShake} from './state.js';
 import {course} from './carrier.js';
 import {skyUni} from './render.js';
 import {RADIO} from './comms.js';
@@ -11,30 +11,186 @@ let CW=0,CH=0,CDPR=1;
 const DUST=[];
 const SMUDGE=[{x:.22,y:.30,r:.13},{x:.74,y:.22,r:.10},{x:.44,y:.52,r:.09}];
 const GLASS_DROPS=[];
+const GLASS_TRAIL=[];
+let glassDropSpr=null;
+let glassSide=0,glassDown=1;
+const _gR=V3(),_gU=V3(),_gF=V3(),_gW=V3();
 let yokeRoll=0,yokePitch=0;
 
 function resizeCK(){CDPR=Math.min(devicePixelRatio,2);CW=innerWidth;CH=innerHeight;
-ckC.width=CW*CDPR;ckC.height=CH*CDPR;ckC.style.width=CW+'px';ckC.style.height=CH+'px';cg2.setTransform(CDPR,0,0,CDPR,0,0);}
+ckC.width=CW*CDPR;ckC.height=CH*CDPR;ckC.style.width=CW+'px';ckC.style.height=CH+'px';cg2.setTransform(CDPR,0,0,CDPR,0,0);GLASS_TRAIL.length=0;}
 function rr(g,x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,r);}
 function screw(g,x,y){g.fillStyle='#2a3138';g.beginPath();g.arc(x,y,3,0,7);g.fill();g.strokeStyle='#0a0d11';g.lineWidth=1;g.beginPath();g.moveTo(x-2,y);g.lineTo(x+2,y);g.stroke();}
-function drawGlassWeather(g,W,H,panelTop){
+function makeGlassDropSprite(){
+const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),cx=48,cy=48;
+/* Soft outer shadow + refracted body + bright specular bead: one crisp water-drop sprite. */
+let gr=g.createRadialGradient(cx+4,cy+6,8,cx,cy,41);
+gr.addColorStop(0,'rgba(3,10,18,.42)');gr.addColorStop(.58,'rgba(4,12,21,.25)');gr.addColorStop(.82,'rgba(5,15,25,.10)');gr.addColorStop(1,'rgba(5,15,25,0)');
+g.fillStyle=gr;g.beginPath();g.arc(cx,cy,41,0,7);g.fill();
+gr=g.createRadialGradient(cx-10,cy-12,2,cx+3,cy+3,32);
+gr.addColorStop(0,'rgba(238,252,255,.68)');
+gr.addColorStop(.26,'rgba(174,228,252,.36)');
+gr.addColorStop(.60,'rgba(78,144,188,.24)');
+gr.addColorStop(.85,'rgba(25,67,101,.38)');
+gr.addColorStop(1,'rgba(7,23,38,.62)');
+g.fillStyle=gr;g.beginPath();g.arc(cx,cy,30,0,7);g.fill();
+/* Dark lower-right meniscus and cool bright upper-left rim. */
+g.strokeStyle='rgba(5,20,34,.60)';g.lineWidth=3.4;g.beginPath();g.arc(cx,cy,29.1,Math.PI*.03,Math.PI*.97);g.stroke();
+g.strokeStyle='rgba(222,248,255,.48)';g.lineWidth=2.2;g.beginPath();g.arc(cx,cy,28.8,Math.PI*1.04,Math.PI*1.72);g.stroke();
+/* Caustic glow in the lower-right belly. */
+gr=g.createRadialGradient(cx+10,cy+12,1,cx+10,cy+12,15);
+gr.addColorStop(0,'rgba(194,244,255,.46)');gr.addColorStop(1,'rgba(194,244,255,0)');
+g.fillStyle=gr;g.beginPath();g.arc(cx+10,cy+12,15,0,7);g.fill();
+/* Specular glints. */
+g.fillStyle='rgba(255,255,255,.95)';g.beginPath();g.ellipse(cx-11,cy-13,6.3,3.7,-.65,0,7);g.fill();
+g.fillStyle='rgba(238,253,255,.58)';g.beginPath();g.ellipse(cx-17,cy-3,2.2,1.35,-.5,0,7);g.fill();
+g.fillStyle='rgba(224,250,255,.48)';g.beginPath();g.ellipse(cx+8,cy+18,4.1,1.6,-.2,0,7);g.fill();
+return c;
+}
+function placeGlassDrop(d,initial){
+if(d.runner){
+d.x=.05+Math.random()*.90;
+d.y=initial?Math.random()*.88:-.07-Math.random()*.10;
+d.r=2.0+Math.random()*2.4;
+d.maxVy=.10+Math.random()*.20;
+d.vy=d.maxVy*.45;
+d.vx=(Math.random()-.5)*.022;
+d.hold=Math.random()*.85;
+d.slideT=0;d.nextHold=.10+Math.random()*.34;
+d.dep=Math.random()*.08;
+d.phase=Math.random()*6.283;
+d.wob=(Math.random()-.5)*.018;
+}else{
+d.x=.025+Math.random()*.95;
+d.y=.015+Math.random()*.95;
+d.r=.65+Math.random()*1.85;
+d.phase=Math.random()*6.283;
+}
+d.gone=false;d.respawn=0;d.appear=initial?1:0;
+}
+function addGlassTrail(x,y,r,life){
+if(GLASS_TRAIL.length>150)GLASS_TRAIL.shift();
+GLASS_TRAIL.push({x,y,r,life,maxLife:life});
+}
+/* Sliding drops follow the aircraft: crosswind/sideslip drags them across the glass,
+   bank tilts effective gravity toward the low wing, and yaw rate throws them outward in a turn.
+   Pitch rate speeds/slows the downhill run; on the ground only wind acts (omega is flight-only). */
+function updateGlassPhysics(){
+_gR.set(1,0,0).applyQuaternion(S.quat);_gU.set(0,1,0).applyQuaternion(S.quat);_gF.set(0,0,-1).applyQuaternion(S.quat);
+_gW.copy(hdgDir(S.windDir)).multiplyScalar(-S.wind);
+const gust=S.wind*.10+S.turbulence*4.2,t=S.time;
+_gW.x+=(Math.sin(t*.71)+Math.sin(t*1.93+1.4)*.45+Math.sin(t*4.17)*.16)*gust;
+_gW.z+=(Math.cos(t*.53)+Math.sin(t*1.47+2.1)*.5+Math.cos(t*3.71)*.18)*gust;
+const vax=S.vel.x-_gW.x,vay=S.vel.y-_gW.y,vaz=S.vel.z-_gW.z;
+const vR=vax*_gR.x+vay*_gR.y+vaz*_gR.z,vF=vax*_gF.x+vay*_gF.y+vaz*_gF.z;
+const air=S.onDeck||S.trapped||S.crashed?0:1;
+const windSide=-clamp(vR/Math.max(Math.abs(vF),12),-1.6,1.6)*1.35;
+glassSide=clamp(windSide-_gR.y*.95+air*S.omega.y*vF/G*.75,-1.7,1.7);
+glassDown=clamp(_gU.y+air*S.omega.x*.35,.35,1.5);
+}
+function drawGlassWeather(g,W,H,panelTop,frameDt=1/60){
 if(S.precip<.02)return;
+const snow=S.precipKind==='snow';
+if(snow)GLASS_TRAIL.length=0;
+const sc=clamp(Math.min(W/1280,panelTop/475),.65,1.35);
+const count=Math.floor(GLASS_DROPS.length*clamp(S.precip,0,1));
+const dt=S.paused?0:clamp(frameDt,0,.045);
+if(!snow)updateGlassPhysics();
 g.save();g.beginPath();g.rect(0,0,W,panelTop);g.clip();
-const snow=S.precipKind==='snow',count=Math.floor(GLASS_DROPS.length*S.precip);
 let blades=[];
 if(S.wipers){const swing=Math.sin(S.time*3.1)*.62;
-blades=[{x:W*.27,a:-.28+swing},{x:W*.73,a:.28-swing}].map(b=>{const l=H*.46;return{...b,tx:b.x+Math.sin(b.a)*l,ty:panelTop-Math.cos(b.a)*l};});}
-for(let i=0;i<count;i++){const d=GLASS_DROPS[i],x=d.x*W,y=(d.y*panelTop+S.time*d.v*(snow?.15:1))%panelTop;
-let cleared=false;if(S.wipers)for(const b of blades){const dx=b.tx-b.x,dy=b.ty-panelTop,t=clamp(((x-b.x)*dx+(y-panelTop)*dy)/(dx*dx+dy*dy),0,1);
-if(Math.hypot(x-b.x-t*dx,y-panelTop-t*dy)<15)cleared=true;}
-if(cleared)continue;
-g.strokeStyle=snow?'rgba(235,248,255,.55)':'rgba(190,225,245,'+(.12+S.precip*.22)+')';g.fillStyle=g.strokeStyle;g.lineWidth=d.r*.65;
-if(snow){g.beginPath();g.arc(x,y,d.r,0,7);g.fill();}else{g.beginPath();g.moveTo(x,y);g.lineTo(x-S.vel.x*.018,y-8-d.r*4);g.stroke();g.beginPath();g.arc(x,y,d.r,0,7);g.fill();}}
-if(S.wipers)for(const b of blades){g.strokeStyle='rgba(0,0,0,.38)';g.lineWidth=12;g.beginPath();g.moveTo(b.x,panelTop);g.lineTo(b.tx,b.ty);g.stroke();
-g.strokeStyle='#111820';g.lineWidth=7;g.beginPath();g.moveTo(b.x,panelTop);g.lineTo(b.tx,b.ty);g.stroke();g.strokeStyle='#3c4752';g.lineWidth=1.5;g.stroke();}
-g.restore();}
+blades=[{x:W*.27,a:-.28+swing},{x:W*.73,a:.28-swing}].map(b=>{const l=H*.46;return{...b,l,tx:b.x+Math.sin(b.a)*l,ty:panelTop-Math.cos(b.a)*l};});}
+const clearR=17*sc;
+const hitBlade=(px,py,extra=0)=>{
+for(const b of blades){const dx=b.tx-b.x,dy=b.ty-panelTop,dd=dx*dx+dy*dy;if(dd<1)continue;
+const t=clamp(((px-b.x)*dx+(py-panelTop)*dy)/dd,0,1),qx=px-(b.x+t*dx),qy=py-(panelTop+t*dy),rr=clearR+extra;
+if(qx*qx+qy*qy<rr*rr)return b;}
+return null;
+};
+/* Fading water beads left behind by sliding drops (and tiny smear beads pushed by the blades). */
+for(let i=GLASS_TRAIL.length-1;i>=0;i--){const p=GLASS_TRAIL[i];p.life-=dt;
+if(p.life<=0||hitBlade(p.x,p.y,p.r*sc*.5)){GLASS_TRAIL.splice(i,1);}}
+for(let i=0;i<count;i++){
+const d=GLASS_DROPS[i];
+if(d.gone){if(dt>0){d.respawn-=dt;if(d.respawn<=0){placeGlassDrop(d,false);d.appear=0;}}continue;}
+if(d.appear<1)d.appear=Math.min(1,d.appear+dt*1.8);
+if(snow){
+d.y+=(.032+d.r*.008)*dt;d.x+=(Math.sin(S.time*.9+d.phase)*.012)*dt;
+if(d.y>1.03){d.y=-.04-Math.random()*.04;d.x=.03+Math.random()*.94;}
+if(hitBlade(d.x*W,d.y*panelTop,d.r*sc*.7)){d.gone=true;d.respawn=.35+Math.random()*1.5;continue;}
+continue;
+}
+if(d.runner){
+if(d.hold>0){d.hold-=dt;}
+else{
+d.y+=d.vy*glassDown*dt;
+d.x+=(d.vx+glassSide*(.055+d.r*.03)+Math.sin(S.time*2.3+d.phase)*d.wob)*dt;
+d.vy=Math.min(d.maxVy,d.vy+dt*.03);
+d.slideT+=d.vy*dt;
+if(d.x<=.025){d.x=.025;if(glassSide<-.08){d.gone=true;d.respawn=.25+Math.random()*.8;}else d.vx=Math.abs(d.vx);}
+else if(d.x>=.975){d.x=.975;if(glassSide>.08){d.gone=true;d.respawn=.25+Math.random()*.8;}else d.vx=-Math.abs(d.vx);}
+if(d.slideT>d.nextHold){d.hold=.10+Math.random()*.55;d.slideT=0;d.nextHold=.11+Math.random()*.36;d.vy=d.maxVy*(.48+Math.random()*.22);}
+if(d.y>.55&&d.y<.98&&Math.random()<dt*.22){d.hold=.18+Math.random()*.65;d.vy=d.maxVy*.5;}
+}
+}
+if(d.gone)continue;
+const px=d.x*W,py=d.y*panelTop;
+if(d.runner&&py>panelTop+12){
+d.gone=true;d.respawn=.15+Math.random()*.95;continue;
+}
+if(d.runner&&d.hold<=0&&py>-10&&py<panelTop+8){
+d.dep-=dt;
+if(d.dep<=0){d.dep=.034+Math.random()*.036;
+addGlassTrail(px+(Math.random()-.5)*3.2*sc,py+(Math.random()-.5)*3.2*sc,d.r*(.20+.18*Math.random()),1.0+Math.random()*1.5);}
+}
+const hit=hitBlade(px,py,d.r*sc*.8);
+if(hit){
+if(d.runner&&Math.random()<.45)addGlassTrail(px+(Math.random()-.5)*10*sc,py+(Math.random()-.5)*8*sc,d.r*(.22+.18*Math.random()),.35+Math.random()*.4);
+d.gone=true;d.respawn=.55+Math.random()*(d.runner?1.8:2.6);
+}
+}
+/* Trails are drawn first so the sliding drop sits on top of its wet path. */
+if(!snow){
+for(const p of GLASS_TRAIL){
+const a=Math.pow(clamp(p.life/p.maxLife,0,1),.62)*.78,sz=p.r*sc*3.2;
+g.globalAlpha=a;g.drawImage(glassDropSpr,p.x-sz/2,p.y-sz/2,sz,sz);
+}
+g.globalAlpha=1;
+}
+for(let i=0;i<count;i++){
+const d=GLASS_DROPS[i];
+if(d.gone)continue;
+const px=d.x*W,py=d.y*panelTop;
+if(snow){
+g.globalAlpha=(.35+.35*S.precip)*d.appear;g.fillStyle='#e8f4ff';g.beginPath();g.arc(px,py,Math.max(.6,d.r*sc*.78),0,7);g.fill();g.globalAlpha=1;continue;
+}
+const moving=d.runner&&d.hold<=0&&d.y>.003;
+const R=d.r*sc*(.55+.45*d.appear),sz=R*3.2;
+const sx=moving?.93:1,sy=moving?1.13:1;
+g.globalAlpha=(d.runner?.96:.88)*d.appear;
+g.drawImage(glassDropSpr,px-sz*sx/2,py-sz*sy/2,sz*sx,sz*sy);
+}
+g.globalAlpha=1;
+/* Wiper blades: shadowed rubber squeegee on a metal arm with pivot cap and clip. */
+if(S.wipers)for(const b of blades){
+const dx=b.tx-b.x,dy=b.ty-panelTop,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,nx=-uy,ny=ux;
+g.lineCap='round';
+g.strokeStyle='rgba(0,0,0,.30)';g.lineWidth=12*sc;g.beginPath();g.moveTo(b.x+2.5*sc,panelTop+1);g.lineTo(b.tx+2.5*sc,b.ty+1);g.stroke();
+g.strokeStyle='#0d141b';g.lineWidth=7.2*sc;g.beginPath();g.moveTo(b.x,panelTop);g.lineTo(b.tx,b.ty);g.stroke();
+g.strokeStyle='rgba(120,158,184,.38)';g.lineWidth=1.7*sc;g.beginPath();g.moveTo(b.x+nx*2.2*sc,panelTop+ny*2.2*sc);g.lineTo(b.tx+nx*2.2*sc,b.ty+ny*2.2*sc);g.stroke();
+/* thin arm and clip along the lower two-thirds */
+const ax=b.x+ux*l*.66,ay=panelTop+uy*l*.66;
+g.strokeStyle='#1c2731';g.lineWidth=3.2*sc;g.beginPath();g.moveTo(b.x,panelTop);g.lineTo(ax,ay);g.stroke();
+g.strokeStyle='rgba(145,175,196,.42)';g.lineWidth=1*sc;g.beginPath();g.moveTo(b.x-nx*1.0*sc,panelTop-ny*1.0*sc);g.lineTo(ax-nx*1.0*sc,ay-ny*1.0*sc);g.stroke();
+g.fillStyle='#0a1016';g.beginPath();g.moveTo(ax+nx*5*sc,ay+ny*5*sc);g.lineTo(ax+ux*5*sc,ay+uy*5*sc);g.lineTo(ax-nx*5*sc,ay-ny*5*sc);g.lineTo(ax-ux*5*sc,ay-uy*5*sc);g.closePath();g.fill();
+g.fillStyle='#131c24';g.beginPath();g.arc(b.x,panelTop,5.2*sc,0,7);g.fill();
+g.strokeStyle='rgba(130,160,180,.35)';g.lineWidth=1*sc;g.beginPath();g.arc(b.x,panelTop,5.2*sc,Math.PI,Math.PI*1.7);g.stroke();
+}
+g.lineCap='butt';g.restore();}
 function drawCockpit(frameDt=1/60){
 const g=cg2,W=CW,H=CH;g.clearRect(0,0,W,H);
+const shk=panelShake();
+if(shk){const ps=clamp(Math.min(W,H)/900,.65,1.5);g.save();g.translate(W*.5+shk.x*ps,H*.5+shk.y*ps);g.rotate(shk.r);g.scale(1.01,1.01);g.translate(-W*.5,-H*.5);}
 const touch=document.body.classList.contains('touch');
 const panelTop=H*(touch?0.70:0.66),glaH=H*0.05;
 const night=skyUni.uNight.value;
@@ -73,7 +229,7 @@ g.fillStyle=i%5===0?'#3ddc84':i%7===0?'#ffb347':'#2a3138';g.fillRect(x,H*.012,W*
 g.fillStyle='#4a5a68';g.font='9px "Share Tech Mono",monospace';g.textAlign='center';
 g.fillText('OVERHEAD • LTS  ANTI-ICE  FUEL  ELEC',W*.5,H*.036);
 /* Parked wiper arms are drawn only when the animated wipers are not sweeping the glass (drawGlassWeather). */
-if(!(S.wipers&&S.precip>=.02)){
+if(S.precip>=.02&&!S.wipers){
 g.strokeStyle='rgba(10,13,17,.85)';g.lineWidth=3.4;g.lineCap='round';
 g.beginPath();g.moveTo(W*.31,panelTop-4);g.lineTo(W*.395,panelTop-H*.032);g.stroke();
 g.beginPath();g.moveTo(W*.615,panelTop-4);g.lineTo(W*.70,panelTop-H*.032);g.stroke();
@@ -188,10 +344,11 @@ g.strokeStyle='#39424c';g.lineWidth=4;g.beginPath();g.moveTo(0,0);g.lineTo(0,-tq
 g.fillStyle=S.spdBrk?'#ffb347':'#8fb8cf';rr(g,-6,-tqH*.44-8,12,12,4);g.fill();g.restore();
 g.fillStyle='#a8bac4';g.font='bold 8px "Share Tech Mono",monospace';g.fillText('SPD',bx,tqY+31);
 const yx=W*.135,yy=H*.985;
-const rollIn=clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x,-1,1);
-const pitchIn=clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y,-1,1);
+const grounded=S.onDeck||S.trapped;
+const rollIn=grounded?0:clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x,-1,1);
+const pitchIn=grounded?0:clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y,-1,1);
 const yokeFollow=1-Math.exp(-7*Math.min(frameDt,.1));
-yokeRoll+=(rollIn-yokeRoll)*yokeFollow;yokePitch+=(pitchIn-yokePitch)*yokeFollow;
+if(grounded){yokeRoll=0;yokePitch=0;}else{yokeRoll+=(rollIn-yokeRoll)*yokeFollow;yokePitch+=(pitchIn-yokePitch)*yokeFollow;}
 g.save();g.translate(yx,yy);g.rotate(yokeRoll*.42);g.translate(0,yokePitch*H*.012);
 const stemW=Math.max(12,W*.012),stemTop=-H*.13,gripY=-H*.155,gripX=W*.052;
 /* Pedestal and metal column */
@@ -216,17 +373,19 @@ g.fillText('AZURA 217 • SEA-LINER • CAPT',W*.026,panelTop+glaH+20);
 g.fillText(isMountain()?'ГОРНЫЙ АЭРОДРОМ • RWY 26 • КУРС '+Math.round(course)+'° • ТОРМОЗ — ПРОБЕЛ':'CVN-76 • КУРС '+Math.round(course)+'° • ГЛИССАДА 3.5° • БЕЗ ВЫРАВНИВАНИЯ',W*.026,panelTop+glaH+34);
 g.fillStyle='#3a4a58';g.font='9px "Share Tech Mono",monospace';g.textAlign='right';
 g.fillText('COM1 '+RADIO.freq+' • RU',W*.976,panelTop+glaH+20);
-drawGlassWeather(g,W,H,panelTop);
+drawGlassWeather(g,W,H,panelTop,frameDt);
 const vg=g.createRadialGradient(W*.5,H*.55,H*.30,W*.5,H*.55,H*.95);
 vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.42)');
-g.fillStyle=vg;g.fillRect(0,0,W,H);}
+g.fillStyle=vg;g.fillRect(0,0,W,H);
+if(shk)g.restore();}
 
 
 export function initCockpit(){
 ckC=$('ck');cg2=ckC.getContext('2d');
 resizeCK();
 for(let i=0;i<26;i++)DUST.push({x:Math.random(),y:Math.random(),r:.6+Math.random()*1.8,a:.02+Math.random()*.05});
-for(let i=0;i<100;i++)GLASS_DROPS.push({x:Math.random(),y:Math.random(),r:.7+Math.random()*2.1,v:35+Math.random()*95});
+glassDropSpr=makeGlassDropSprite();
+for(let i=0;i<120;i++){const d={runner:i%3===0};placeGlassDrop(d,true);GLASS_DROPS.push(d);}
 }
 
 export {resizeCK,drawCockpit};

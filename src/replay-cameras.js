@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import {$,clamp,lerp,V3,R2D,D2R} from './config.js';
-import {S,REPLAY,GFX,isMountain,MT_Y} from './state.js';
+import {$,clamp,lerp,V3,R2D,D2R,CK_EYE_X,CK_EYE_Y,CK_EYE_Z} from './config.js';
+import {S,REPLAY,GFX,isMountain,MT_Y,MT_LEN,MT_WIDTH} from './state.js';
 import {camera} from './render.js';
 import {carrier,wires,DECK_Y,axPerp,axLoc,C_A,axRight,updateCarrierFrame,wToCarrier,cToWorld} from './carrier.js';
 import {jet,blob} from './aircraft.js';
 import {touchSmoke,splash,explosion} from './fx.js';
 import {setCam} from './controls.js';
-import {RADIO,stopSpeech,sndTouch,sndTrap,resetWave} from './comms.js';
+import {RADIO,stopSpeech,flash,sndExplosion,sndSplash,sndTouch,sndTrap,resetWave} from './comms.js';
 import {showResult} from './result.js';
 
 function recordReplayFrame(force=false){
@@ -50,8 +50,8 @@ if(near.deck&&!REPLAY.wasDeck){touchSmoke(S.pos);sndTouch();}
 if(trap>=0&&REPLAY.lastTrap<0)sndTrap();
 REPLAY.wasDeck=near.deck;REPLAY.lastTrap=trap;
 if(REPLAY.elapsed>=REPLAY.duration&&!REPLAY.impact){REPLAY.impact=true;
-if(!REPLAY.ok){jet.g.visible=false;blob.visible=false;
-if(S.crashKind==='water'){splash(S.pos);}else{explosion(S.pos,true);}}}
+if(!REPLAY.ok){jet.g.visible=false;blob.visible=false;flash('#ff4757',.4);
+if(S.crashKind==='water'){splash(S.pos);sndSplash();}else{explosion(S.pos,true);sndExplosion();}}}
 if(REPLAY.elapsed>=REPLAY.duration+.9){
 REPLAY.active=false;document.body.classList.remove('replay');
 S.pos.copy(last.p);S.quat.copy(last.q);S.vel.copy(last.v);carrier.pos.copy(last.c);updateCarrierFrame();
@@ -73,7 +73,7 @@ const f=_cf.set(0,0,-1).applyQuaternion(S.quat);
 let fov=70;
 const lurch=Math.min(S.gx,3.2)*.55;
 if(S.cam==='cockpit'){
-_cp.copy(S.pos).add(V3(-.5,.95-S.gSm*.012,-11.5-lurch).applyQuaternion(S.quat));
+_cp.copy(S.pos).add(V3(CK_EYE_X,CK_EYE_Y-S.gSm*.012,CK_EYE_Z-lurch).applyQuaternion(S.quat));
 camera.position.copy(_cp);
 _lookE.set(-S.lookDown*D2R+GFX.black*.05,-S.lookYaw,0,'YXZ');_lookQ.setFromEuler(_lookE);
 camera.quaternion.copy(S.quat).multiply(_lookQ);fov=70+GFX.grey*4;
@@ -102,12 +102,15 @@ const k=S.cam==='flyby'?1:1-Math.exp(-6*dt);
 if(S.cam!=='flyby')S.camPos.lerp(_cp,k);
 S.camLook.lerp(_cl,1-Math.exp(-8*dt));
 camera.position.copy(S.camPos);camera.lookAt(S.camLook);}
-const buffet=Math.max(0,Math.abs(S.gSm)-2.4)*.09+S.shake*.7;
+/* Runway roll rumble: a small speed-dependent shake that fades to zero at full stop. */
+const onRunway=isMountain()&&S.onDeck&&S.deckS>=0&&S.deckS<=MT_LEN&&Math.abs(S.deckLat)<=MT_WIDTH/2;
+const rollShake=onRunway&&!S.paused?clamp(S.deckSpeed/60,0,1)*.085:0;
+const buffet=Math.max(0,Math.abs(S.gSm)-2.4)*.09+S.shake*.7+rollShake;
 if(buffet>.002){
 camera.position.x+=(Math.random()-.5)*buffet;
 camera.position.y+=(Math.random()-.5)*buffet;
-camera.position.z+=(Math.random()-.5)*buffet;
-S.shake*=Math.exp(-3.2*dt);}
+camera.position.z+=(Math.random()-.5)*buffet;}
+if(S.shake>.0001)S.shake*=Math.exp(-3.2*dt);else S.shake=0;
 camera.fov=lerp(camera.fov,fov,1-Math.exp(-5*dt));
 camera.updateProjectionMatrix();camera.updateMatrixWorld();}
 

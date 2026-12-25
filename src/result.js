@@ -36,7 +36,7 @@ tr.innerHTML='<td class="rk">'+(i+1)+'</td>'+
 '<td class="sc '+gradeCls(r.score)+'">'+r.score+'</td>'+
 '<td>'+(r.wire===0?'ГОРЫ':'№'+r.wire)+'</td><td>'+r.sink.toFixed(2)+'</td>'+
 '<td class="hideSm">'+Math.round(r.speed)+'</td><td class="hideSm">'+Math.abs(r.lat).toFixed(1)+' м</td>'+
-'<td class="hideSm">'+r.wind+' м/с</td><td class="hideSm">'+ds+'</td>';
+'<td class="hideSm">'+Math.round(r.wind*1.94384)+' уз</td><td class="hideSm">'+ds+'</td>';
 body.appendChild(tr);});}
 
 function updateBriefRecord(){
@@ -57,8 +57,8 @@ if(!lbBackup)return;
 BOARD=BOARD.concat(lbBackup);BOARD.sort((a,b)=>b.score-a.score);saveBoard();lbBackup=null;
 $('lbUndo').classList.remove('show');renderBoard();updateBriefRecord();say('Записи восстановлены','good');});
 $('lbCsv').addEventListener('click',()=>{
-const rows=[['#','ЭКИПАЖ','ИСТОЧНИК','РЕЖИМ','ОЦЕНКА','ТРОС','VS м/с','УЗ','ОСЕВАЯ м','ВЕТЕР м/с','ВОЛНЫ','ДАТА']];
-BOARD.slice().sort((a,b)=>b.score-a.score).forEach((r,i)=>rows.push([i+1,r.name,r.src==='you'?'ВЫ':'ЭТАЛОН',r.mode==='auto'?'АП':'ВРУЧНУЮ',r.score,r.wire,r.sink.toFixed(2),Math.round(r.speed),Math.abs(r.lat).toFixed(1),r.wind,r.sea,new Date(r.ts).toLocaleString('ru-RU')]));
+const rows=[['#','ЭКИПАЖ','ИСТОЧНИК','РЕЖИМ','ОЦЕНКА','ТРОС','VS м/с','УЗ','ОСЕВАЯ м','ВЕТЕР уз','ВОЛНЫ','ДАТА']];
+BOARD.slice().sort((a,b)=>b.score-a.score).forEach((r,i)=>rows.push([i+1,r.name,r.src==='you'?'ВЫ':'ЭТАЛОН',r.mode==='auto'?'АП':'ВРУЧНУЮ',r.score,r.wire,r.sink.toFixed(2),Math.round(r.speed),Math.abs(r.lat).toFixed(1),Math.round(r.wind*1.94384),r.sea,new Date(r.ts).toLocaleString('ru-RU')]));
 const csv='\uFEFF'+rows.map(r=>r.join(';')).join('\n');
 const b=new Blob([csv],{type:'text/csv;charset=utf-8'});
 const a=document.createElement('a');a.download='azura217-leaderboard.csv';a.href=URL.createObjectURL(b);a.click();
@@ -133,7 +133,7 @@ function exportReport(){
 const gi=gradeInfo(),mountain=isMountain();const ok=S.touch&&!S.crashed;
 const lines=['AZURA 217 • SEA-LINER — ОТЧЁТ О ЗАХОДЕ','=====================================',mountain?'Горный аэродром • полоса 26 • высота 240 м':'Авианосец CVN-76 • открытый океан',
 'Дата: '+new Date().toLocaleString('ru-RU'),'Режим: '+(S.diff==='arcade'?'Аркада':'Реализм'),
-'Ветер: '+S.windDir+'° / '+S.wind+' м/с','Волнение моря: '+S.sea.toFixed(2),'Пена: '+S.foam.toFixed(2),'Время суток: '+$('timeVal').textContent,'',
+'Ветер: '+S.windDir+'° / '+Math.round(S.wind*1.94384)+' уз','Волнение моря: '+S.sea.toFixed(2),'Пена: '+S.foam.toFixed(2),'Время суток: '+$('timeVal').textContent,'',
 ok?'РЕЗУЛЬТАТ: '+(mountain?'ПОСАДКА И ОСТАНОВКА':'ЗАЦЕПЛЕНИЕ')+' • '+gi.grade+' • '+gi.score+'/100':'РЕЗУЛЬТАТ: '+S.crashReason,
 ok?(mountain?'Полоса: 26 • длина 1800 м':'Трос: №'+gi.wire):'',ok?'Вертикальная скорость: '+S.touch.sink.toFixed(2)+' м/с':'',
 ok?'Скорость касания: '+S.touch.speed.toFixed(0)+' уз':'',ok?'Отклонение от осевой: '+Math.abs(S.touch.lat).toFixed(1)+' м':'',
