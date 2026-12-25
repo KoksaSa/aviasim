@@ -208,7 +208,7 @@ g.save();g.globalAlpha=.09*(1-night);
 const warm=g.createLinearGradient(0,0,0,panelTop);warm.addColorStop(0,'rgba(255,190,130,.5)');warm.addColorStop(1,'rgba(255,190,130,0)');
 g.fillStyle=warm;g.fillRect(0,0,W,panelTop);g.restore();
 if(S.hudOn){
-/* Combiner glass is centred on the HUD boresight (screen centre), so the flight-path marker sits in the middle of it. */
+/* Combiner glass is centred on the HUD boresight (screen centre). */
 const hs=clamp(Math.min(W,H)/800,.6,1.1),hw=196*hs,hh=58*hs,hx=W*.5-hw,hy=H*.5-hh;
 g.save();g.strokeStyle='rgba(120,220,180,.13)';g.lineWidth=2;rr(g,hx,hy,hw*2,hh*2,10);g.stroke();
 const hg2=g.createLinearGradient(hx,hy,hx,hy+hh*2);hg2.addColorStop(0,'rgba(120,255,200,.035)');hg2.addColorStop(.5,'rgba(120,255,200,.012)');hg2.addColorStop(1,'rgba(120,255,200,.03)');

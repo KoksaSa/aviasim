@@ -82,18 +82,7 @@ if(shk){const ps=clamp(Math.min(HW,HH)/900,.65,1.5);hg.save();hg.translate(HW*.5
 const green='#3ddc84',amber='#ffb347',red='#ff4757';
 const sc=clamp(Math.min(HW,HH)/800,.6,1.1),cx=HW/2,cy=HH/2,gTop=cy-58*sc;
 hg.lineWidth=1.5*sc;hg.font=(13*sc)+'px "Share Tech Mono",monospace';hg.textBaseline='middle';
-/* Fixed boresight cross in the middle of the combiner glass: the green flight-path marker sits on it at AoA 8° without drift. */
-if(S.cam==='cockpit'&&!S.resultShown){
-hg.save();hg.strokeStyle='rgba(61,220,132,.55)';hg.lineWidth=1.4*sc;hg.beginPath();
-hg.moveTo(cx-13*sc,cy);hg.lineTo(cx-6*sc,cy);hg.moveTo(cx+6*sc,cy);hg.lineTo(cx+13*sc,cy);
-hg.moveTo(cx,cy-13*sc);hg.lineTo(cx,cy-6*sc);hg.moveTo(cx,cy+6*sc);hg.lineTo(cx,cy+13*sc);hg.stroke();hg.restore();}
-if(S.vel.length()>5&&!S.onDeck&&!S.trapped){
-const fpw=S.pos.clone().addScaledVector(S.vel.clone().normalize(),2000);
-const fp=hudProject(fpw);
-if(fp){hg.strokeStyle=green;hg.shadowColor=green;hg.shadowBlur=7;
-hg.beginPath();hg.arc(fp.x,fp.y,8*sc,0,7);
-hg.moveTo(fp.x-20*sc,fp.y);hg.lineTo(fp.x-8*sc,fp.y);hg.moveTo(fp.x+8*sc,fp.y);hg.lineTo(fp.x+20*sc,fp.y);
-hg.moveTo(fp.x,fp.y-8*sc);hg.lineTo(fp.x,fp.y-15*sc);hg.stroke();hg.shadowBlur=0;}}
+/* Civil cockpit: no central reticle, boresight cross or flight-path circle on the combiner glass. */
 const rwY=(isMountain()?MT_Y:DECK_Y)+.3,corners=isMountain()?[
 cToWorld(V3(C_A.x-axPerp.x*MT_WIDTH/2,rwY,C_A.z-axPerp.z*MT_WIDTH/2)),cToWorld(V3(C_A.x+axPerp.x*MT_WIDTH/2,rwY,C_A.z+axPerp.z*MT_WIDTH/2)),
 cToWorld(V3(C_A.x+axLoc.x*MT_LEN+axPerp.x*MT_WIDTH/2,rwY,C_A.z+axLoc.z*MT_LEN+axPerp.z*MT_WIDTH/2)),cToWorld(V3(C_A.x+axLoc.x*MT_LEN-axPerp.x*MT_WIDTH/2,rwY,C_A.z+axLoc.z*MT_LEN-axPerp.z*MT_WIDTH/2))]:[
