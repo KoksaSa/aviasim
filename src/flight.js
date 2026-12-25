@@ -71,7 +71,7 @@ REPLAY.active=false;REPLAY.frames.length=0;REPLAY.lastSample=-Infinity;document.
 resetYokeAudio();resetAutopilotConfig();
 const mtn=mode==='mountain'||mode==='mountain-short'||mode==='mountain-long';
 setScenario(mtn?'mountain':'carrier');S.mode=mode;S.mission=missionId;S.missionCaptured=false;S.interceptDist=0;S.started=true;S.paused=false;S.crashed=false;S.onDeck=false;S.trapped=false;S.trapWire=-1;S.touch=null;S.resultShown=false;S.finished=false;
-S.bounces=0;S.runout=0;S.doneT=0;S.runwayYaw=0;S.gsSamples=0;S.gsSum=0;S.maxG=0;S.minG=9;S.maxBank=0;S.callouts={};S.goAround=false;
+S.bounces=0;S.runout=0;S.doneT=0;S.runwayYaw=0;S.runwaySlip=0;S.gsSamples=0;S.gsSum=0;S.maxG=0;S.minG=9;S.maxBank=0;S.callouts={};S.goAround=false;
 S.omega.set(0,0,0);S.brakes=false;S.spdBrk=false;S.stall=false;S.shake=0;S.lookYaw=0;S.trapCamDone=false;S.prevLocal=null;
 S.gSm=1;S.gx=0;S.locT=0;S.gState='';
 /* A/T (autopilot approach configuration) is ON by default in every mission; the pilot can still switch it off with T or the throttle. */
@@ -249,15 +249,22 @@ if(S.deckS<2&&S.deckSpeed<carrier.speed+2)crash('Самолёт скатился
 function runwayDynamics(dt){
 const ctl=readControls(dt);
 S.gx=0;
+/* Snowy runway: lower grip makes the jet slide slightly through turns and after releasing the wheel. */
+const snowy=S.precipKind==='snow'&&S.precip>=.02?clamp(S.precip/.75,0,1):0;
 const thr=thrustN((S.n1-20)/80);
 let acc=thr/massNow()-.45;
-if(S.brakes)acc-=5.5;
+if(S.brakes)acc-=5.5*(1-.16*snowy);
 S.deckSpeed=Math.max(0,S.deckSpeed+acc*dt);
-const steer=clamp(ctl.yaw+ctl.roll,-1,1),turnAuthority=.055/(1+S.deckSpeed/100);
-const targetYaw=steer*turnAuthority;
-S.runwayYaw=lerp(S.runwayYaw,targetYaw,1-Math.exp(-2.2*dt));
+const steer=clamp(ctl.yaw+ctl.roll,-1,1),turnAuthority=.055/(1+S.deckSpeed/100)*(1-.15*snowy);
+const targetYaw=steer*turnAuthority,prevYaw=S.runwayYaw;
+S.runwayYaw=lerp(S.runwayYaw,targetYaw,1-Math.exp(-2.2*(1-.38*snowy)*dt));
+if(snowy>0){
+/* Body-frame side slip: rotating the nose leaves momentum along the old path; weak lateral grip lets it fade slowly. */
+const yawRate=(S.runwayYaw-prevYaw)/dt,grip=1.7*(1-.78*snowy);
+S.runwaySlip=clamp(S.runwaySlip+(-S.deckSpeed*yawRate-grip*S.runwaySlip)*dt,-3.5,3.5);
+}else S.runwaySlip=0;
 S.deckS+=S.deckSpeed*Math.cos(S.runwayYaw)*dt;
-S.deckLat+=S.deckSpeed*Math.sin(S.runwayYaw)*dt;
+S.deckLat+=(S.deckSpeed*Math.sin(S.runwayYaw)+S.runwaySlip*Math.cos(S.runwayYaw))*dt;
 S.runout=Math.max(0,S.deckS-S.touch.s);
 placeOnDeck();
 /* Leaving the runway onto the flat airfield grass is normal taxiing, not an incident.
@@ -265,13 +272,15 @@ placeOnDeck();
 const gx=C_A.x+axLoc.x*S.deckS+axPerp.x*S.deckLat,gz=C_A.z+axLoc.z*S.deckS+axPerp.z*S.deckLat;
 if(mountainGround({x:gx,z:gz})>MT_Y+1.5){crash('Столкновение с горным рельефом','deck');return;}
 if(Math.hypot(gx,gz)>2950){crash('Выкат за пределы аэродрома — самолёт съехал в воду','water');return;}
-if(S.deckSpeed<.25){S.deckSpeed=0;S.gx=0;if(!S.finished){S.doneT+=dt;if(S.doneT>1.2){S.finished=true;sndGood();flash('#3ddc84',.15);say('Полная остановка. Горный аэродром, полоса 26.','good');beginReplay(true);}}}}
+if(S.deckSpeed<.25){S.deckSpeed=0;S.runwaySlip=0;S.gx=0;if(!S.finished){S.doneT+=dt;if(S.doneT>1.2){S.finished=true;sndGood();flash('#3ddc84',.15);say('Полная остановка. Горный аэродром, полоса 26.','good');beginReplay(true);}}}}
 function placeOnDeck(){
 const lp=V3(C_A.x+axLoc.x*S.deckS+axPerp.x*S.deckLat,(isMountain()?MT_Y:DECK_Y)+GEAR_H,C_A.z+axLoc.z*S.deckS+axPerp.z*S.deckLat);
 S.pos.copy(cToWorld(lp));
 const target=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-(course+(isMountain()?S.runwayYaw*R2D:0))*D2R,0,'YXZ'));
 S.quat.slerp(target,.12);
-S.vel.copy(hdgDir(course+(isMountain()?S.runwayYaw*R2D:0))).multiplyScalar(S.deckSpeed).add(carrier.vel);
+S.vel.copy(hdgDir(course+(isMountain()?S.runwayYaw*R2D:0))).multiplyScalar(S.deckSpeed);
+if(isMountain())S.vel.addScaledVector(axRight,S.runwaySlip);
+S.vel.add(carrier.vel);
 S.vs=0;S.aoa=0;S.stall=false;S.gload=1;}
 function trapStart(i){
 if(S.trapped)return;
@@ -327,7 +336,7 @@ const sink=-S.vel.y;
 if(sink>5){crash('Разрушение шасси: вертикальная скорость '+sink.toFixed(1)+' м/с при касании','deck');return;}
 if(sink>3.6&&S.bounces<1){S.bounces++;S.vel.y=sink*.18;S.pos.y=MT_Y+GEAR_H+.1;sndTouch();S.shake=.6;
 radio('ВЫШКА','Азура двести семнадцатый, подскок. Плавно удерживайте направление и примите последующее касание.','217, bounced landing, maintain runway alignment.','warn');return;}
-S.onDeck=true;S.trapWire=-1;S.deckS=s;S.deckLat=lat;S.deckSpeed=Math.max(0,S.vel.length());S.runwayYaw=0;S.doneT=0;
+S.onDeck=true;S.trapWire=-1;S.deckS=s;S.deckLat=lat;S.deckSpeed=Math.max(0,S.vel.length());S.runwayYaw=0;S.runwaySlip=0;S.doneT=0;
 S.touch={sink,speed:S.vel.length()*1.94384,lat,s};
 RADIO.queue.length=0;stopSpeech(); /* cut any leftover approach radio so it does not play over the rollout */
 /* Landing confirmed: the tower acknowledges and clears the runway right at touchdown. */
