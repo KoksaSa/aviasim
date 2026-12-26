@@ -8,8 +8,9 @@ import {V3,$,D2R} from './config.js';
 
 export let renderer,scene,camera,hemi,sun,rim,amb;
 export let glowTex,skyUni,sunGlow,sunCore,sunHalo,oceanUni,ocean,reflRT;
-let sky,oceanMat;
-export let composer,bloom,gradePass;
+export let sky;
+let oceanMat;
+export let composer,bloom,gradePass,cloudPass;
 
 const NOISE_GLSL=`
 float hash21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -252,7 +253,7 @@ vec2 cl=q-uCarrier.xz;float ch=uCarrierH;
 vec2 lc=vec2(cl.x*cos(ch)+cl.y*sin(ch),-cl.x*sin(ch)+cl.y*cos(ch));
 float hull=length(lc/vec2(46.,182.));
 float hullFoam=smoothstep(1.30,1.02,hull)*smoothstep(.88,1.02,hull)*(.5+.5*fbm(q*.25+uTime*.9));
-foam=clamp(foam*uFoam+hullFoam*.9,0.,1.);
+foam=clamp(foam*uFoam+hullFoam*.3,0.,1.);
 col=mix(col,vec3(.93,.97,.98),foam*.74);
 col=mix(col,vec3(.88,.95,.97),streak*.15*uFoam*clamp(s,.2,2.)*fade);
 vec3 farCol=uFog*.84+uDeep*.16;
@@ -264,9 +265,48 @@ ocean.frustumCulled=false;ocean.renderOrder=1;scene.add(ocean);
 reflRT=new THREE.WebGLRenderTarget(2,2,{type:THREE.HalfFloatType,depthBuffer:true});
 }
 
+/* Композитинг облаков по глубине: небо cloudscape (уже лежит в кадре как фон сцены) перекрывает
+   геометрию только там, где облако ближе неё. Пиксели чистого неба не трогаем — в них уже фон,
+   дождь, снег и прочие полупрозрачные эффекты сцены. */
+const CloudShader={
+uniforms:{tDiffuse:{value:null},tCloud:{value:null},tDepth:{value:null},tMaskDepth:{value:null},tMaskCov:{value:null},
+uNear:{value:.08},uFar:{value:40000},uMaskFar:{value:34000},uTanHalfFov:{value:Math.tan(35*Math.PI/180)},uAspect:{value:1}},
+vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+fragmentShader:`uniform sampler2D tDiffuse,tCloud,tDepth,tMaskDepth,tMaskCov;
+uniform float uNear,uFar,uMaskFar,uTanHalfFov,uAspect;varying vec2 vUv;
+float linZ(float d){float z=d*2.0-1.0;return 2.0*uNear*uFar/(uFar+uNear-z*(uFar-uNear));}
+void main(){
+vec4 sc=texture2D(tDiffuse,vUv);
+float d=texture2D(tDepth,vUv).x;
+/* Clear depth is 1.0. Far geometry (30 km ocean at far=40000) also yields d~0.999999;
+   the old 0.99999 threshold wrongly treated the sea as sky and clouds did not cover it. */
+float geoK=1.0-step(0.9999999,d);
+if(geoK<0.001){gl_FragColor=sc;return;}
+float zs=linZ(d);
+/* zs is depth along the camera axis, while the cloud mask stores ray distance.
+   Convert for off-axis pixels, otherwise a cloud can be judged behind the geometry. */
+vec2 ndc=vUv*2.0-1.0;
+float rayK=length(vec3(ndc.x*uAspect*uTanHalfFov,ndc.y*uTanHalfFov,1.0));
+float zsRay=zs*rayK;
+float cov=texture2D(tMaskCov,vUv).a;
+float zc=texture2D(tMaskDepth,vUv).r*uMaskFar;
+float front=smoothstep(-0.6,0.6,(zsRay-zc)/max(zc*0.05,60.0));
+float a=clamp(cov*front*geoK,0.0,1.0);
+vec3 bg=texture2D(tCloud,vUv).rgb;
+gl_FragColor=vec4(mix(sc.rgb,bg,a),sc.a);
+}`};
+
 export function initPost(){
-composer=new EffectComposer(renderer);
+/* буферы сцены получают текстуру глубины — по ней пасс облаков решает, облако перед горой или за ней */
+const dt1=new THREE.DepthTexture(innerWidth,innerHeight);
+const rt1=new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,depthTexture:dt1});
+composer=new EffectComposer(renderer,rt1);
+composer.renderTarget2.depthTexture=new THREE.DepthTexture(innerWidth,innerHeight);
 composer.addPass(new RenderPass(scene,camera));
+/* пасс облаков: небо/облака cloudscape перекрывают геометрию сцены по глубине (включается адаптером) */
+cloudPass=new ShaderPass(CloudShader);
+cloudPass.enabled=false;
+composer.addPass(cloudPass);
 bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.52,.78,.72);
 composer.addPass(bloom);
 const GradeShader={

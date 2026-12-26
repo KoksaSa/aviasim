@@ -87,8 +87,9 @@ engGain.gain.setTargetAtTime(active?.03+S.throttle*.07:0,t,.1);
 whine.frequency.setTargetAtTime(300+n1*16,t,.08);whineGain.gain.setTargetAtTime(active?.006+S.throttle*.02:0,t,.1);
 fanFilt.frequency.setTargetAtTime(600+n1*22,t,.08);fanGain.gain.setTargetAtTime(active?.02+S.throttle*.09:0,t,.1);
 windFilt.frequency.setTargetAtTime(300+V*6,t,.1);
-windGain.gain.setTargetAtTime(active?clamp((V-25)/170,0,1)*.11+S.precip*.028:0,t,.1);
-seaGain.gain.setTargetAtTime(active?.012+S.sea*.012+S.precip*.016:0,t,.2);
+const pl=S.precipLocal??S.precip;
+windGain.gain.setTargetAtTime(active?clamp((V-25)/170,0,1)*.11+pl*.028:0,t,.1);
+seaGain.gain.setTargetAtTime(active?.012+S.sea*.012+pl*.016:0,t,.2);
 stallGain.gain.setTargetAtTime(active&&S.stall&&Math.sin(S.time*24)>0?.06:0,t,.02);
 strainGain.gain.setTargetAtTime(active?grey*.075:0,t,.15);
 updateGroundAudio(dt,active);
@@ -156,9 +157,10 @@ function updateWeatherAudio(dt,active){
  howlGain.gain.setTargetAtTime(on*wAmt*clamp(.55+.35*tb,.5,1.1)*fl*.68,t,.15);
  buffFilt.frequency.setTargetAtTime(85+W*3.2,t,.25);
  buffGain.gain.setTargetAtTime(on*clamp((W-3)/20,0,1)*(.4+.55*tb)*(1+.5*tb*g2)*.53,t,.15);
- const rp=Math.pow(on*(S.precipKind==='rain'?clamp(S.precip,0,1):0),1.15);
+ const pp=S.precipLocal??S.precip;
+ const rp=Math.pow(on*(S.precipKind==='rain'?clamp(pp,0,1):0),1.15);
  const dr=1+.10*Math.sin(tm*43)+.07*Math.sin(tm*71+1.3)+.05*Math.sin(tm*29+.4);
- rainFilt.frequency.setTargetAtTime(750+S.precip*450,t,.2);
+ rainFilt.frequency.setTargetAtTime(750+pp*450,t,.2);
  rainGain.gain.setTargetAtTime(rp*dr*.012,t,.12);
 }
 /* Wipers: soft motor hum + brush/gear whirr and rubber drag/squeak on glass, following the drawn stroke (same 3.1 rad/s phase as drawGlassWeather).
@@ -166,9 +168,10 @@ function updateWeatherAudio(dt,active){
 function updateWiperAudio(dt,active){
  if(!AC)return;
  const t=AC.currentTime;
- const on=!!(active&&S.wipers&&S.precip>=.02);
+ const pp=S.precipLocal??S.precip;
+ const on=!!(active&&S.wipers&&pp>=.02);
  const ph=S.time*3.1,spd=Math.abs(Math.cos(ph)),sw=spd*spd; // blade speed: 0 at stroke ends, 1 mid-stroke (squared=energy)
- const wet=clamp(S.precip,0,1);
+ const wet=clamp(pp,0,1);
  if(on&&!wipersActive){noiseBurst(.04,700,180,.15,'lowpass',.9);blip(102,.05,'sine',.07);} // relay click + arm slack take-up on start
  wipersActive=on;
  const k=Math.floor((ph-Math.PI/2)/Math.PI);
@@ -309,7 +312,7 @@ function speakRu(txt){if(S.muted||!RADIO.voice||!inFlight())return;
 try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.rate=1.05;u.pitch=.9;u.volume=.9;
 if(RADIO.voices.pilot)u.voice=RADIO.voices.pilot;speechSynthesis.speak(u);}catch(e){}}
 function radioLogic(dt){
-if(!inFlight()||!RADIO.on||S.onDeck||S.trapped)return;
+if(!inFlight()||!RADIO.on||S.onDeck||S.trapped||(S.callouts.wo&&!S.goAround))return;
 const F=S.radioFlags,mountain=isMountain(),controller=mountain?'ВЫШКА':'ПОСАДКА';
 const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
 const dist=Math.max(0,-along);
@@ -333,7 +336,7 @@ radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, 
 radio('ПОСАДКА','Двести семнадцатый, шарик принял.','217, Roger ball.','lso');}}
 else radio(controller,mountain?'Двести семнадцатый, выпустите шасси и установите посадочные закрылки.':'Двести семнадцатый, вы не в посадочной конфигурации. Шасси, закрылки, крюк — немедленно!','217, not configured!','warn');}
 S.radioCall-=dt;
-if(S.radioCall<=0&&dist<2200&&dist>60&&!S.onDeck&&!S.trapped){
+if(S.radioCall<=0&&!S.callouts.wo&&dist<2200&&dist>60&&!S.onDeck&&!S.trapped){
 if(gsErr<-0.85){radio(controller,mountain?'Двести семнадцатый, ниже глиссады! Добавьте тягу, выполните безопасный набор.':'Двести семнадцатый, вы низко! Тягу добавить, не срежьте корму!','217, you are low, power!','warn');S.radioCall=6;}
 else if(gsErr>1.0){radio(controller,'Двести семнадцатый, вы высоко. Снижайтесь, убавьте тягу.','217, you are high.','warn');S.radioCall=6;}
 else if(lat>26){radio(controller,'Двести семнадцатый, правее осевой — берите левее!','217, come left.','warn');S.radioCall=6;}
@@ -359,6 +362,20 @@ const radalt=S.radAlt*3.28084;
 const toAim=S.pos.clone().sub(aimW);
 const along=toAim.dot(axWorld);
 if(along>200||along<-3500||Math.abs(toAim.dot(axRight))>150)return;
+/* unstable approach warnings and wave-off command (manual flight only, the autopilot has its own go-around) */
+const airborne=along<-60&&!S.crashed&&!(S.mission&&!S.missionCaptured);
+if(airborne&&radalt<600&&S.vs<-12&&!S.callouts.pull){S.callouts.pull=true;showCallout('ТЯНИ ВВЕРХ!',true);speakRu('Тяни вверх');}
+if(airborne&&S.flaps===2&&S.ias>200&&!S.callouts.flapSpd){S.callouts.flapSpd=true;showCallout('СКОРОСТЬ! ЗАКРЫЛКИ',true);speakRu('Скорость');}
+if(airborne&&!S.ap&&!S.callouts.wo&&(-along<1400||radalt<500)){
+const hd=Math.max(1,Math.hypot(toAim.x,toAim.z)),gs=Math.atan2(S.pos.y-aimW.y,hd)*R2D-3.5;
+const lat=toAim.dot(axRight);
+const why=!S.gear?'ШАССИ НЕ ВЫПУЩЕНО':S.flaps!==2?'ЗАКРЫЛКИ НЕ В ПОСАДОЧНОМ':!isMountain()&&!S.hook?'КРЮК НЕ ВЫПУЩЕН':gs<-1.2?'СЛИШКОМ НИЗКО':gs>1.5?'СЛИШКОМ ВЫСОКО':Math.abs(lat)>Math.max(30,-along*.04)?(lat>0?'ПРАВЕЕ ОСИ':'ЛЕВЕЕ ОСИ'):S.ias>180?'СКОРОСТЬ ВЕЛИКА':S.ias<95?'СКОРОСТЬ МАЛА':S.vs<-9?'СЛИШКОМ БЫСТРОЕ СНИЖЕНИЕ':'';
+/* the fault has to last, a single bump must not wave the pilot off */
+if(!why)S.callouts.woT=undefined;
+else{if(S.callouts.woT===undefined)S.callouts.woT=S.time;
+if(S.time-S.callouts.woT>=(along>-300?.5:1)){S.callouts.wo=why;
+RADIO.queue.length=0;stopSpeech();flashWave(); /* the wave-off jumps the radio queue */
+showCallout('УХОД: '+why,true);if(!RADIO.on)speakRu('Уходите на второй круг');}}}
 const list=[[500,'ПЯТЬСОТ','Пятьсот'],[200,'МИНИМУМЫ','Минимумы'],[100,'СТО','Сто'],[50,'ПЯТЬДЕСЯТ','Пятьдесят'],[40,'СОРОК','Сорок'],[30,'ТРИДЦАТЬ','Тридцать'],[20,'ДВАДЦАТЬ','Двадцать'],[10,'ДЕСЯТЬ','Десять']];
 for(const [ft,txt,sp] of list){
 if(radalt<ft&&!S.callouts[ft]){S.callouts[ft]=true;showCallout(txt);speakRu(sp);if(ft===500)sndDing();}}

@@ -152,6 +152,16 @@ body.paneloff #panel{transform:translateX(-124%);opacity:0;pointer-events:none}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .row label{font-size:11px;letter-spacing:1px;color:var(--steel);text-transform:uppercase}
 .row .val{font-family:'Share Tech Mono';font-size:12px;color:var(--amber);min-width:56px;text-align:right}
+.row .val.live{color:var(--green);text-shadow:0 0 8px rgba(61,220,132,.45)}
+.row .val.low{color:var(--red)}
+.fuelReadout{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:5px}
+.fuelNum{font-family:'Share Tech Mono';font-size:20px;font-weight:700;color:var(--green);letter-spacing:.5px;text-shadow:0 0 10px rgba(61,220,132,.3)}
+.fuelNum.low{color:var(--red);text-shadow:0 0 10px rgba(255,71,87,.45)}
+.fuelFlow{font-family:'Share Tech Mono';font-size:12px;color:var(--amber)}
+.fuelbar{height:9px;background:#0c1a2a;border:1px solid var(--line2);overflow:hidden}
+.fuelbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#1ba862,#3ddc84);transition:width .25s linear}
+.fuelbar i.low{background:linear-gradient(90deg,#c22438,#ff4757)}
+.fuelUsed{font-family:'Share Tech Mono';font-size:10px;color:var(--steel);margin-top:4px;letter-spacing:.4px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:5px;background:linear-gradient(90deg,#0e2c46,#1c4a6e);border:1px solid var(--line)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6.5px;background:var(--sky);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);box-shadow:0 0 10px rgba(94,200,255,.7);transition:.1s}
@@ -338,3 +348,13 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
   #lbTable .hideSm{display:none}
   #lbScroll{max-height:190px}
 }
+
+/* short final: clear the view */
+body.final #keyrail{display:none}
+body.final #radio{opacity:.55}
+
+/* cockpit: the map is the last block of the instrument row */
+body.cockpit:not(.touch) #mapWrap{left:var(--map-x,auto);top:var(--map-y,auto);right:auto;bottom:auto;width:var(--map-s,186px);height:var(--map-s,186px);padding:6px;box-sizing:border-box;clip-path:none;border-radius:7px;display:flex;flex-direction:column}
+body.cockpit:not(.touch) #mapWrap h4{margin-bottom:4px;white-space:nowrap;overflow:hidden}
+body.cockpit:not(.touch) #map{width:100%;height:auto;flex:1;min-height:0;object-fit:cover}
+body.cockpit.replay #mapWrap{display:none}

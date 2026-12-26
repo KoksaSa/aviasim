@@ -1,4 +1,4 @@
-import {$,clamp,R2D,CHIPS,KEY_GROUPS} from './config.js';
+import {$,clamp,R2D,CHIPS,KEY_GROUPS,CLOUDSCAPE,FUEL_CAP,AP_MODE_RU} from './config.js';
 import {S,isMountain,inFlight} from './state.js';
 import {renderer,composer,bloom,gradePass,resizeRefl,skyUni} from './render.js';
 import {helo,freighter,gulls,aimW,axWorld,axRight} from './carrier.js';
@@ -59,8 +59,10 @@ if(S.invert)pitch=-pitch;
 if(S.stick.active){pitch+=S.stick.y;roll+=S.stick.x;}
 if(S.keys['ShiftLeft']||S.keys['ShiftRight']){S.throttle=clamp(S.throttle+dt*.35,0,1);S.apThrI=S.throttle;if(S.at){S.at=false;syncPanel();}}
 if(S.keys['ControlLeft']||S.keys['ControlRight']){S.throttle=clamp(S.throttle-dt*.35,0,1);S.apThrI=S.throttle;if(S.at){S.at=false;syncPanel();}}
-S.brakes=!!S.keys['Space']||S.brakesTouch;
+S.brakes=!!S.keys['Space']||S.brakesTouch||(S.ap&&S.apMode==='ROLLOUT');
 pitch=clamp(pitch,-1,1);roll=clamp(roll,-1,1);
+/* Manual stick/yoke input disconnects the autopilot; A/T stays independent and is switched off only by throttle input. */
+if(S.ap&&(Math.abs(pitch)>.05||Math.abs(roll)>.05||Math.abs(yaw)>.05))disconnectAP('Автопилот отключён — ручное управление');
 /* On the runway/deck the aircraft is steered with the wheel keys (A/D, Q/E): the yoke does not animate and gives no sound. */
 if(S.onDeck||S.trapped)resetYokeAudio();else updateYokeAudio(pitch,roll,dt);
 return {pitch,roll,yaw:clamp(yaw,-1,1)};}
@@ -108,7 +110,16 @@ function cycleFlaps(){setFlapsState((S.flaps+1)%3);}
 function toggleHook(){setHookState(!S.hook);}
 function toggleSpdBrk(){setSpdBrkState(!S.spdBrk);}
 function toggleAT(){S.at=!S.at;say(S.at?'A/T включена — автотяга держит AoA 8°':'A/T выключена',S.at?'good':undefined);syncPanel();}
-/* Autopilot approach configuration (when A/T is on):
+function disconnectAP(reason){
+if(!S.ap&&S.apMode==='OFF')return false;
+S.ap=false;S.apMode='OFF';say(reason||'Автопилот отключён');syncPanel();return true;}
+function toggleAP(){
+if(S.onDeck||S.trapped||S.crashed){say('Автопилот недоступен на земле','warn');return;}
+if(!S.ap){S.ap=true;S.apMode=S.goAround?'GA':'ARM';S.apThrI=clamp(S.throttle,.1,.9);
+say('Автопилот включён — '+(AP_MODE_RU[S.apMode]||S.apMode),'good');}
+else{S.ap=false;S.apMode='OFF';say('Автопилот отключён');}
+syncPanel();}
+/* Autopilot approach configuration (when the autopilot is on and still in the approach modes):
    <= 8 km: retract speedbrake and set flaps 1; <= 3.6 km: gear down, flaps landing, hook down on the carrier.
    Actions are queued 0.35 s apart so each switch gives its own click and mechanical sound. */
 const AP_PREP_DIST=8000,AP_LAND_DIST=3600,AP_STEP_DELAY=.35;
@@ -117,7 +128,7 @@ function resetAutopilotConfig(){apCfgStage=0;apCfgQueue.length=0;gearReport.pend
 function apEnqueue(fn,tag){apCfgQueue.push({fn,tag,t:apCfgQueue.length?AP_STEP_DELAY:0});}
 function apPending(tag){return !!tag&&apCfgQueue.some(q=>q.tag===tag);}
 function autopilotConfig(dt){
-if(!S.at||!inFlight()||S.onDeck||S.trapped||S.crashed){apCfgQueue.length=0;return;}
+if(!S.ap||!(S.apMode==='ARM'||S.apMode==='LOC'||S.apMode==='APP')||!inFlight()||S.onDeck||S.trapped||S.crashed){apCfgQueue.length=0;return;}
 const along=S.pos.clone().sub(aimW).dot(axWorld);
 if(along>=0)return;
 const dist=-along;
@@ -138,6 +149,7 @@ if(c!=='cockpit')S.lookYaw=0;}
 function cycleCam(){const a=['cockpit','chase','wing','lso','flyby'];setCam(a[(a.indexOf(S.cam)+1)%a.length]);say('Камера: '+$('camSel').selectedOptions[0].text);}
 function togglePause(){if(!S.started||S.crashed||S.resultShown)return;S.paused=!S.paused;$('pauseOv').classList.toggle('show',S.paused);if(S.paused)stopSpeech();}
 function goAround(){if(S.onDeck||S.trapped||S.crashed)return;S.goAround=true;S.throttle=1;S.apThrI=1;S.at=false;resetAutopilotConfig();
+if(S.ap){S.apMode='GA';say('Автопилот: уход на второй круг','warn');}
 if(S.flaps===2)S.flaps=1;
 radio('ЭКИПАЖ','Двести семнадцатый, ухожу на второй круг, набираю высоту.','217, going around, climbing.','pilot');
 radio('ВЫШКА','Двести семнадцатый, понял, набирайте три тысячи, заходите повторно.','217, roger, climb three thousand, re-enter.','atc');
@@ -147,7 +159,7 @@ const q=S.quality;
 const pr=q==='high'?Math.min(devicePixelRatio,1.6):q==='medium'?Math.min(devicePixelRatio,1.25):1;
 renderer.setPixelRatio(pr);composer.setPixelRatio(pr);
 bloom.enabled=q!=='low';bloom.strength=q==='high'?.52:.34;
-gradePass.uniforms.uShaft.value=q==='high'?.40:q==='medium'?.18:0;
+gradePass.uniforms.uShaft.value=CLOUDSCAPE?0:(q==='high'?.40:q==='medium'?.18:0);
 gradePass.uniforms.uCA.value=q==='low'?0:.0015;
 renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);
 resizeRefl();renderer.shadowMap.needsUpdate=true;}
@@ -167,7 +179,14 @@ $('gAmtVal').textContent=S.gAmt.toFixed(2);$('gAmtSlider').value=S.gAmt;
 $('hazeVal').textContent=S.haze.toFixed(2);$('hazeSlider').value=S.haze;
 $('lookVal').textContent=S.lookDown.toFixed(0)+'°';$('lookSlider').value=S.lookDown;
 const gearOut=S.gear&&S.gearPos>=.9,hookOut=S.hook&&S.hookPos>=.9;
-[['gearBtn',gearOut],['qGear',gearOut],['tGear',gearOut],['hookBtn',hookOut],['qHook',hookOut],['tHook',hookOut],['atBtn',S.at],['qAt',S.at],['detailBtn',S.details],['qDetail',S.details],['gBtn',S.gOn],['qG',S.gOn]].forEach(([id,on])=>$(id).classList.toggle('on',on));
+[['gearBtn',gearOut],['qGear',gearOut],['tGear',gearOut],['hookBtn',hookOut],['qHook',hookOut],['tHook',hookOut],['atBtn',S.at],['qAt',S.at],['apBtn',S.ap],['qAp',S.ap],['tAp',S.ap],['detailBtn',S.details],['qDetail',S.details],['gBtn',S.gOn],['qG',S.gOn]].forEach(([id,on])=>$(id).classList.toggle('on',on));
+const apModeTxt=AP_MODE_RU[S.apMode]||S.apMode||'ОТКЛ';
+$('apModeVal').textContent=apModeTxt;$('apModeVal').classList.toggle('live',S.ap);
+$('fuelVal').textContent=Math.round(S.fuel)+' кг';$('fuelFlowVal').textContent=S.fuelFlow.toFixed(2)+' кг/с';
+$('fuelUsedVal').textContent='Израсходовано '+Math.round(S.fuelUsed)+' кг';
+const fuelFrac=clamp(S.fuel/FUEL_CAP,0,1);
+$('fuelBar').style.width=(fuelFrac*100).toFixed(1)+'%';$('fuelBar').classList.toggle('low',fuelFrac<.15);
+$('fuelVal').classList.toggle('low',fuelFrac<.15);
 if(gearReport.pending===1&&S.gear&&S.gearPos>=.9){gearReport.pending=0;say((gearReport.auto?'Автопилот: ':'')+'шасси выпущены','good');}
 else if(gearReport.pending===-1&&!S.gear&&S.gearPos<=.1){gearReport.pending=0;say((gearReport.auto?'Автопилот: ':'')+'шасси убраны');}
 $('spdBrkBtn').classList.toggle('on',S.spdBrk);$('spdBrkBtn').classList.toggle('amber',S.spdBrk);
@@ -187,14 +206,14 @@ const hh=Math.floor(S.hour),mm=Math.round((S.hour-hh)*60);
 $('timeVal').textContent=hh+':'+String(mm).padStart(2,'0');
 $('windSlider').value=S.wind;$('windDirSlider').value=S.windDir;$('timeSlider').value=S.hour;
 $('windVal').textContent=Math.round(S.wind*1.94384)+' уз';$('windDirVal').textContent=S.windDir+'°';
-$('weatherSel').value=S.weather;$('visSlider').value=S.visibility;$('precipSlider').value=S.precip;$('turbSlider').value=S.turbulence;
-$('visVal').textContent=S.visibility<1000?S.visibility+' м':(S.visibility/1000).toFixed(1)+' км';$('precipVal').textContent=Math.round(S.precip*100)+'%';
+$('weatherSel').value=S.weather;$('visSlider').value=S.visibility;$('cloudSlider').value=S.cloudCover;$('precipSlider').value=S.precip;$('turbSlider').value=S.turbulence;
+$('visVal').textContent=S.visibility<1000?S.visibility+' м':(S.visibility/1000).toFixed(1)+' км';$('cloudVal').textContent=Math.round(S.cloudCover*100)+'%';$('precipVal').textContent=Math.round(S.precip*100)+'%';
 $('turbVal').textContent=S.turbulence<.1?'НЕТ':S.turbulence<.35?'СЛАБАЯ':S.turbulence<.75?'УМЕРЕННАЯ':'СИЛЬНАЯ';
 $('wiperBtn').classList.toggle('on',S.wipers);$('antiIceBtn').classList.toggle('on',S.antiIce);
 const precipName=S.precip<.05?'':S.precipKind==='snow'?' SN':' RA';
 $('metar').querySelector('b').textContent=isMountain()?'METAR ГОРНЫЙ • RWY 26':'METAR CVN-76';
 $('metarText').textContent=(isMountain()?'MTN26':'CVN76')+' '+String(Math.round(S.hour*100)).padStart(4,'0')+'Z '+String(S.windDir).padStart(3,'0')+String(Math.round(S.wind*1.94384)).padStart(2,'0')+'KT '+Math.round(S.visibility)+'M'+precipName+' '+S.temp+'°C Q'+S.qnh;
-[['gear',gearOut],['flap',S.flaps>0],['hook',hookOut],['at',S.at],['brk',S.spdBrk],['wheel',S.brakes]].forEach(([id,on])=>{const el=chipEls[id];if(el)el.classList.toggle('on',!!on);});
+[['gear',gearOut],['flap',S.flaps>0],['hook',hookOut],['at',S.at],['ap',S.ap],['brk',S.spdBrk],['wheel',S.brakes]].forEach(([id,on])=>{const el=chipEls[id];if(el)el.classList.toggle('on',!!on);});
 $('radio').classList.toggle('idle',!S.started||S.crashed||S.resultShown);}
 
 function pttCall(){
@@ -221,4 +240,4 @@ radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, 
 function toggleRadio(){RADIO.on=!RADIO.on;document.body.classList.toggle('radiooff',!RADIO.on);
 if(!RADIO.on){stopSpeech();RADIO.queue.length=0;}
 syncPanel();say('Радиообмен '+(RADIO.on?'включён':'выключен'));}
-export {flashChip,openKeys,closeKeys,pulseChips,pttCall,toggleRadio,readControls,resetYokeAudio,resetAutopilotConfig,autopilotConfig,togglePanel,toggleGear,cycleFlaps,toggleHook,toggleSpdBrk,toggleAT,setCam,cycleCam,togglePause,goAround,applyQuality,applyDetails,syncPanel};
+export {flashChip,openKeys,closeKeys,pulseChips,pttCall,toggleRadio,readControls,resetYokeAudio,resetAutopilotConfig,autopilotConfig,togglePanel,toggleGear,cycleFlaps,toggleHook,toggleSpdBrk,toggleAT,toggleAP,disconnectAP,setCam,cycleCam,togglePause,goAround,applyQuality,applyDetails,syncPanel};

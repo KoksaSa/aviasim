@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {$,D2R,clamp,lerp,V3,C_DAY,C_SET,C_NIGHT,WEATHER} from './config.js';
+import {$,D2R,clamp,lerp,V3,C_DAY,C_SET,C_NIGHT,WEATHER,CLOUDSCAPE} from './config.js';
 import {S,inFlight,MT_Y,MT_LEN,MT_WIDTH} from './state.js';
 import {scene,camera,renderer,hemi,sun,rim,amb,skyUni,oceanUni,sunGlow,sunCore,sunHalo,glowTex,sprite,canvasTex} from './render.js';
 import {carrier,C_A,axLoc,axPerp,deck,strip,winMat,edgeLights,floodCones,mastLight} from './carrier.js';
@@ -23,6 +23,7 @@ let coastSeg;
 let coastBands;
 let coastMesh;
 let MT_PEAKS;
+let MT_PEAK_MAPS;
 let mountainRock;
 let rwTex;
 let runwayCenter;
@@ -70,14 +71,47 @@ const top=pos.length/3;pos.push(h*.035*Math.sin(seed),h,h*.03*Math.cos(seed));c.
 for(let i=0;i<seg;i++){const a=(rings-1)*(seg+1)+i;idx.push(a,top,a+1);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();return geo;}
 
-function mountainGround(loc){let h=MT_Y;for(const [s,lat,r,mh] of MT_PEAKS){const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat,d=Math.hypot(loc.x-x,loc.z-z);if(d<r)h=Math.max(h,MT_Y+(1-d/r)*(mh-3));}return h;}
+/* Collision height field sampled from the actual mountain meshes. makeMountain() adds an angular
+   ridge and a radius modulation (the visible base reaches ~1.4·r), so the old r-cone left the
+   outer slopes without collision; at the runway end a ~130 m mountain had zero height. Each peak
+   is rasterized once into a local height grid, and the collision follows the terrain that is drawn. */
+const PEAK_MAP_N=192;
+function buildMountainMap(geometry,r){
+const pos=geometry.attributes.position.array,idx=geometry.index.array;
+const R=r*1.45,N=PEAK_MAP_N,cell=2*R/N,data=new Float32Array(N*N).fill(-1e9);
+for(let t=0;t<idx.length;t+=3){
+const ia=idx[t]*3,ib=idx[t+1]*3,ic=idx[t+2]*3;
+const ax=pos[ia],ay=pos[ia+1],az=pos[ia+2],bx=pos[ib],by=pos[ib+1],bz=pos[ib+2],cx=pos[ic],cy=pos[ic+1],cz=pos[ic+2];
+const i0=Math.max(0,Math.floor((Math.min(ax,bx,cx)+R)/cell)),i1=Math.min(N-1,Math.floor((Math.max(ax,bx,cx)+R)/cell));
+const j0=Math.max(0,Math.floor((Math.min(az,bz,cz)+R)/cell)),j1=Math.min(N-1,Math.floor((Math.max(az,bz,cz)+R)/cell));
+const den=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(den)<1e-9)continue;
+for(let gj=j0;gj<=j1;gj++){const pz=-R+(gj+.5)*cell;for(let gi=i0;gi<=i1;gi++){
+const px=-R+(gi+.5)*cell;
+const w1=((bz-cz)*(px-cx)+(cx-bx)*(pz-cz))/den,w2=((cz-az)*(px-cx)+(ax-cx)*(pz-cz))/den,w3=1-w1-w2;
+if(w1>=-1e-3&&w2>=-1e-3&&w3>=-1e-3){const y=w1*ay+w2*by+w3*cy,k=gj*N+gi;if(y>data[k])data[k]=y;}}}}
+return {data,N,cell,R};}
+function mountainGround(loc){
+let h=MT_Y;
+if(!MT_PEAK_MAPS)return h;
+for(const mp of MT_PEAK_MAPS){
+const dx=loc.x-mp.x,dz=loc.z-mp.z;
+const mx=dx*mp.cos-dz*mp.sin,mz=dx*mp.sin+dz*mp.cos;
+const gi=Math.floor((mx+mp.R)/mp.cell),gj=Math.floor((mz+mp.R)/mp.cell);
+if(gi<0||gi>=mp.N||gj<0||gj>=mp.N)continue;
+const y=mp.data[gj*mp.N+gi];
+if(y>-1e8){const wy=MT_Y-3+y;if(wy>h)h=wy;}}
+return h;}
 
 function updateWeatherFX(dt){
-const active=S.precip>.02,quality=S.quality==='low'?.4:S.quality==='medium'?.7:1;
+/* Local precipitation: rain/snow falls from the cloud deck downwards. Above the deck the
+   camera-following rain volume must stay empty, otherwise it rains above the clouds. */
+const below=CLOUDSCAPE?clamp((S.cloudDeck-S.pos.y)/150,0,1):1;
+S.precipLocal=clamp(S.precip*below,0,1);
+const active=S.precipLocal>.02,quality=S.quality==='low'?.4:S.quality==='medium'?.7:1;
 rainLines.visible=active&&S.precipKind!=='snow';snowPoints.visible=active&&S.precipKind==='snow';
 rainLines.position.copy(camera.position);snowPoints.position.copy(camera.position);
-rainMat.opacity=S.precip*.42;snowMat.opacity=S.precip*.85;
-const rn=Math.floor(RAIN_MAX*S.precip*quality),sn=Math.floor(SNOW_MAX*S.precip*quality);
+rainMat.opacity=S.precipLocal*.42;snowMat.opacity=S.precipLocal*.85;
+const rn=Math.floor(RAIN_MAX*S.precipLocal*quality),sn=Math.floor(SNOW_MAX*S.precipLocal*quality);
 rainGeo.setDrawRange(0,rn*2);snowGeo.setDrawRange(0,sn);
 if(!S.paused){
 const vx=-S.vel.x*dt,vz=-S.vel.z*dt;
@@ -89,7 +123,7 @@ rainGeo.attributes.position.needsUpdate=true;
 for(let i=0;i<sn;i++){const j=i*3;snowSeeds[j]+=vx+Math.sin(S.time*1.7+i)*dt*.65;snowSeeds[j+1]-=(1.5+(i%7)*.12)*dt;snowSeeds[j+2]+=vz;
 if(snowSeeds[j+1]<-30)snowSeeds[j+1]=65;if(snowSeeds[j]<-75)snowSeeds[j]+=150;else if(snowSeeds[j]>75)snowSeeds[j]-=150;if(snowSeeds[j+2]<-75)snowSeeds[j+2]+=150;else if(snowSeeds[j+2]>75)snowSeeds[j+2]-=150;}
 snowGeo.attributes.position.needsUpdate=true;
-if(S.weather==='storm'&&inFlight()){S.nextLightning-=dt;if(S.nextLightning<=0){S.nextLightning=5+Math.random()*13;S.lightning=1;flash('#d9eaff',.48);applyEnvironment();
+if(!CLOUDSCAPE&&S.weather==='storm'&&inFlight()){S.nextLightning-=dt;if(S.nextLightning<=0){S.nextLightning=5+Math.random()*13;S.lightning=1;flash('#d9eaff',.48);applyEnvironment();
 setTimeout(()=>{noiseBurst(1.5,180,45,.5);blip(42,1.1,'sine',.35);},450+Math.random()*900);}}}
 if(S.lightning>0){S.lightning=Math.max(0,S.lightning-dt*2.6);flashEnvTimer-=dt;if(flashEnvTimer<=0){flashEnvTimer=.07;applyEnvironment();}}
 }
@@ -141,10 +175,12 @@ coastMesh = new THREE.Mesh(coastGeo,new THREE.MeshStandardMaterial({vertexColors
 coastMesh.receiveShadow=true;
 mountainGroup.add(coastMesh);
 MT_PEAKS = [[-1800,-1100,760,720],[-900,950,650,570],[300,-1050,720,850],[1050,980,800,980],[2100,-800,700,760],[2600,500,900,1100],[-2600,1200,850,900]];
+MT_PEAK_MAPS = [];
 mountainRock = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02});
 MT_PEAKS.forEach(([s,lat,r,h],i)=>{const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat,seed=i*1.73+.4;
 const peak=new THREE.Group();peak.position.set(x,MT_Y-3,z);peak.rotation.y=i*.37;mountainGroup.add(peak);
 const m=new THREE.Mesh(makeMountain(r,h,seed),mountainRock);m.castShadow=true;m.receiveShadow=true;peak.add(m);
+MT_PEAK_MAPS.push(Object.assign(buildMountainMap(m.geometry,r),{x,z,cos:Math.cos(i*.37),sin:Math.sin(i*.37)}));
 /* Subtle exposed-rock seams trace the larger gullies down the slopes. */
 for(let seam=0;seam<5;seam++){const a=seam/5*Math.PI*2+seed*.4,pts=[];
 for(let j=0;j<=12;j++){const t=.18+j/12*.68,ang=a+.11*Math.sin(t*7+seed),ridge=1+.17*Math.sin(ang*3+seed)+.105*Math.sin(ang*7-seed)+.055*Math.sin(ang*13+seed*2)+.028*Math.sin(ang*23-seed);
@@ -386,8 +422,8 @@ if(rwWashMats)rwWashMats.forEach(m=>{m.opacity=runwayOn*m.userData.washOpacity;}
 sunGlow.position.copy(sd).multiplyScalar(16000);sunGlow.material.opacity=(1-night)*.5*(1-S.cloudCover*.8);sunGlow.material.color.set(env.sun);
 sunCore.position.copy(sd).multiplyScalar(15800);sunCore.material.opacity=(1-night)*.85*(1-S.cloudCover*.9);
 sunHalo.position.copy(sd).multiplyScalar(16200);sunHalo.material.opacity=(1-night)*.16*(1-S.cloudCover*.8);sunHalo.material.color.set(env.low);
-clouds.forEach((c,i)=>{c.visible=i<Math.round(S.cloudCover*clouds.length);c.material.opacity=lerp(.35+S.cloudCover*.55,.14+S.cloudCover*.3,night);c.material.color.set(S.cloudCover>.75?0x8b96a2:setF>.3?0xffd8c0:0xffffff);});
-mist.forEach(m=>{m.material.opacity=lerp(.09,.04,night)*S.haze*(1+(20000/S.visibility-1)*.25);m.material.color.set(env.hor);});
+clouds.forEach((c,i)=>{c.visible=!CLOUDSCAPE&&i<Math.round(S.cloudCover*clouds.length);c.material.opacity=lerp(.35+S.cloudCover*.55,.14+S.cloudCover*.3,night);c.material.color.set(S.cloudCover>.75?0x8b96a2:setF>.3?0xffd8c0:0xffffff);});
+mist.forEach(m=>{m.visible=!CLOUDSCAPE;m.material.opacity=lerp(.09,.04,night)*S.haze*(1+(20000/S.visibility-1)*.25);m.material.color.set(env.hor);});
 deck.material.roughness=lerp(.88,.24,S.wet);deck.material.metalness=lerp(.08,.38,S.wet);strip.material.roughness=lerp(.9,.2,S.wet);strip.material.metalness=S.wet*.3;
 renderer.shadowMap.needsUpdate=true;syncPanel();}
 

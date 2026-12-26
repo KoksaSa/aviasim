@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {D2R,RHO,DRY_MASS,MISSIONS,V3,clamp} from './config.js';
+import {D2R,RHO,DRY_MASS,FUEL_CAP,MISSIONS,V3,clamp} from './config.js';
 
 export let scenario='long';
 export function setScenario(mode){scenario=mode;}
@@ -16,13 +16,13 @@ export function initState(){
  mode:'long',started:false,paused:false,crashed:false,crashReason:'',crashKind:'',
  pos:V3(),vel:V3(),quat:new THREE.Quaternion(),omega:V3(),
  throttle:.3,gear:false,gearPos:0,flaps:0,flapPos:0,hook:false,hookPos:0,spdBrk:false,brakes:false,brakesTouch:false,
- at:true,diff:'arcade',invert:false,
+ at:true,ap:false,apMode:'OFF',diff:'arcade',invert:false,
  cam:'cockpit',hudOn:true,railOn:true,panelOn:!document.body.classList.contains('paneloff'),
  quality:'high',sea:1,foam:1,flare:.85,haze:1,details:true,gOn:true,gAmt:1.5,lookYaw:0,lookDown:6,
  wind:6,windDir:250,hour:18.2,qnh:1013,temp:18,
- weather:'clear',visibility:20000,precip:0,precipKind:'rain',turbulence:.15,cloudCover:.25,wet:0,wipers:true,antiIce:true,lightning:0,nextLightning:8,
+ weather:'clear',visibility:20000,precip:0,precipLocal:0,precipKind:'rain',turbulence:.15,cloudCover:.25,cloudDeck:1550,wet:0,wipers:true,antiIce:true,lightning:0,nextLightning:8,
  aoa:0,beta:0,gload:1,gSm:1,gx:0,locT:0,gState:'',gBeat:0,vs:0,vsSm:0,ias:0,tas:0,gs:0,radAlt:0,stall:false,overspeed:false,
- n1:44,egt:420,fuel:4200,fuelUsed:0,fuelFlow:0,headwind:0,crosswind:0,
+ n1:44,egt:420,fuel:FUEL_CAP,fuelUsed:0,fuelFlow:0,headwind:0,crosswind:0,
  onDeck:false,trapped:false,trapWire:-1,deckS:0,deckLat:0,deckSpeed:0,runwayYaw:0,runwaySlip:0,runout:0,doneT:0,
  touch:null,gsSamples:0,gsSum:0,maxG:0,minG:9,maxBank:0,bounces:0,
  time:0,shake:0,callouts:{},goAround:false,
@@ -30,6 +30,7 @@ export function initState(){
  camPos:V3(6000,600,600),camLook:V3(),flybyInit:false,flybySide:V3(1,0,0),
  muted:false,resultShown:false,prevLocal:null,trapCamDone:false,
  apThrI:.2,
+ glassFog:0,glassVeil:null,
  radioFlags:{},radioCall:0,finished:false};
 }
 export function setAttitude(hdg,pitch,roll){S.quat.setFromEuler(new THREE.Euler(pitch*D2R,-hdg*D2R,-roll*D2R,'YXZ'));}

@@ -1,5 +1,5 @@
-import {D2R,lerp} from './config.js';
-import {GFX,REPLAY,S,initState} from './state.js';
+import {CLOUDSCAPE,D2R,lerp} from './config.js';
+import {GFX,MT_Y,REPLAY,S,initState,isMountain} from './state.js';
 import {camera,composer,initPost,initRenderBase,initRenderWorld,ocean,oceanUni,renderer,skyUni} from './render.js';
 import {carrier,initCarrier,updateCarrierFrame} from './carrier.js';
 import {clouds,initEnvironment,initTerrain,randomWeather,updateWeatherFX} from './environment.js';
@@ -13,7 +13,9 @@ import {initInstruments} from './instruments.js';
 import {drawCockpit,initCockpit} from './cockpit.js';
 import {initFxPool,updateParticles} from './fx.js';
 import {initAircraft} from './aircraft.js';
+import {initContrail,updateContrail} from './contrail.js';
 import {initKeyboard,initResultHints,initUIEvents,initWindowEvents} from './events.js';
+import {initCloudscape,tickCloudscape} from './cloudscape-adapter.js';
 
 export function start(){
 initRenderBase();
@@ -24,6 +26,7 @@ initTerrain();
 
 /* ---------- aircraft ---------- */
 initAircraft();
+initContrail();
 
 initFxPool();
 
@@ -53,6 +56,7 @@ initInstruments();
 initCockpit();
 initHud();
 initPost();
+if(CLOUDSCAPE)initCloudscape();
 /* ---------- loop ---------- */
 let last=performance.now(),acc=0;const FIXED=1/120;
 let uiTimer=0,pulseTimer=0,shadowTimer=0;
@@ -64,7 +68,7 @@ acc+=dt;let n=0;
 while(acc>=FIXED&&n<10){stepPhysics(FIXED);acc-=FIXED;n++;}
 calloutLogic();radioLogic(dt);
 tickWave(dt);
-if(S.goAround&&S.pos.y>650){S.goAround=false;S.callouts={};S.radioFlags={};say('Набрали 600 м. Развернитесь для повторного захода.');}
+if(S.goAround&&S.pos.y>(isMountain()?MT_Y+600:650)){S.goAround=false;S.callouts={};S.radioFlags={};say('Набрали 600 м. Развернитесь для повторного захода.');}
 }else{acc=0;updateCarrierFrame();if(!S.started||S.resultShown){S.gSm=lerp(S.gSm,1,1-Math.exp(-3*dt));S.gx=lerp(S.gx,0,1-Math.exp(-3*dt));}}
 updateReplay(dt);
 updateG(dt);
@@ -73,7 +77,7 @@ updateParticles(dt);
 oceanUni.uTime.value=now/1000;skyUni.uTime.value=now/1000;
 clouds.forEach(c=>{c.position.x+=S.wind*.25*dt;if(c.position.x-carrier.pos.x>12000)c.position.x-=24000;else if(c.position.x-carrier.pos.x<-12000)c.position.x+=24000;});
 shadowTimer-=dt;if(shadowTimer<=0&&S.quality!=='low'){renderer.shadowMap.needsUpdate=true;shadowTimer=.22;}
-updateCameras(dt);updateWeatherFX(dt);
+updateCameras(dt);updateWeatherFX(dt);updateContrail(dt);if(CLOUDSCAPE)tickCloudscape(dt);
 ocean.position.set(Math.round(camera.position.x/8)*8,0,Math.round(camera.position.z/8)*8);
 ocean.updateMatrixWorld();
 renderReflection();
