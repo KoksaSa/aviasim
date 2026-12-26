@@ -141,7 +141,7 @@ g.save();g.beginPath();g.rect(12,12,72,h-24);g.clip();g.strokeStyle='rgba(255,17
 for(let y=-h;y<h*2;y+=30){g.beginPath();g.moveTo(0,y);g.lineTo(90,y-90);g.stroke();}g.restore();
 g.fillStyle='rgba(235,241,245,.78)';g.font='bold 34px Arial';g.textAlign='center';g.fillText('LANDING AREA',w*.50,vz(126));
 g.fillStyle='#ffb347';g.font='bold 38px Arial';g.fillText('NO PARK',w*.84,vz(-68));});
-deck = new THREE.Mesh(new THREE.BoxGeometry(76,1.2,330),new THREE.MeshStandardMaterial({map:deckTex,roughness:.88,metalness:.08}));
+deck = new THREE.Mesh(new THREE.BoxGeometry(76,1.2,330),new THREE.MeshStandardMaterial({map:deckTex,roughness:.88,metalness:.08,emissive:0xffffff,emissiveMap:deckTex,emissiveIntensity:.1}));
 deck.position.y=DECK_Y-.6;
 deck.castShadow=true;
 deck.receiveShadow=true;
@@ -149,11 +149,15 @@ cg.add(deck);
 stripGrp = new THREE.Group();
 stripGrp.position.set((C_A.x+C_B.x)/2,DECK_Y+.04,(C_A.z+C_B.z)/2);
 stripGrp.rotation.y=-Math.atan2(axLoc.x,-axLoc.z);
-strip = new THREE.Mesh(new THREE.PlaneGeometry(27,axLen+6),new THREE.MeshStandardMaterial({color:0x474e55,roughness:.9}));
+const stripTex=canvasTex(256,2048,(g,w,h)=>{g.fillStyle='#737b83';g.fillRect(0,0,w,h);
+g.fillStyle='#f4f6f8';g.fillRect(0,0,13,h);g.fillRect(w-13,0,13,h);
+for(let i=0;i<8;i++)g.fillRect(24+i*28,h-150,13,140); /* threshold bars at the stern end */
+g.fillRect(0,h-10,w,10);g.fillStyle='#ffd23a';g.fillRect(17,0,4,h);g.fillRect(w-21,0,4,h);});
+strip = new THREE.Mesh(new THREE.PlaneGeometry(27,axLen+6),new THREE.MeshStandardMaterial({map:stripTex,roughness:.9,emissive:0xffffff,emissiveMap:stripTex,emissiveIntensity:.18}));
 strip.rotation.x=-Math.PI/2;
 strip.receiveShadow=true;
 stripGrp.add(strip);
-cLine = new THREE.Mesh(new THREE.BoxGeometry(.6,.03,axLen),new THREE.MeshBasicMaterial({color:0xf0f2f4}));
+cLine = new THREE.Mesh(new THREE.BoxGeometry(1.3,.03,axLen),new THREE.MeshBasicMaterial({color:0xf0f2f4}));
 cLine.position.y=.06;
 stripGrp.add(cLine);
 cg.add(stripGrp);
@@ -229,7 +233,7 @@ cg.add(island);
 wires = [];
 WIRES.forEach(s=>{
 const p=V3(C_A.x+axLoc.x*s,DECK_Y+.32,C_A.z+axLoc.z*s);
-const w=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,25,6),new THREE.MeshStandardMaterial({color:0x1e242a,roughness:.55}));
+const w=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,25,6),new THREE.MeshStandardMaterial({color:0xdfe5ea,roughness:.55,emissive:0x555b60}));
 w.rotation.z=Math.PI/2;w.rotation.y=Math.atan2(axLoc.x,-axLoc.z);w.position.copy(p);cg.add(w);
 [-1,1].forEach(k=>{const sup=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,1.4),catMat);
 sup.position.set(p.x+axPerp.x*k*12.5,DECK_Y+.2,p.z+axPerp.z*k*12.5);cg.add(sup);});
@@ -237,15 +241,19 @@ const lg=new THREE.BufferGeometry().setFromPoints([V3(),V3(),V3()]);
 const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:0xf0f2f4}));line.visible=false;cg.add(line);
 wires.push({s,mesh:w,line,p});});
 edgeLights = [];
-for(let z=-160;z<=160;z+=26){[-37,37].forEach(x=>{const s=sprite(0x9fe4ff,2.4,0);s.position.set(x,DECK_Y+.5,z);cg.add(s);edgeLights.push(s);});}
+for(let z=-160;z<=160;z+=26){[-37,37].forEach(x=>{const s=sprite(0x9fe4ff,1.2,0);s.position.set(x,DECK_Y+.5,z);cg.add(s);edgeLights.push(s);});}
 for(let i=0;i<7;i++){const s=sprite(0x3ddc84,2.8,0);s.position.set(C_A.x+axPerp.x*(-12+i*4),DECK_Y+.5,C_A.z+axPerp.z*(-12+i*4));cg.add(s);edgeLights.push(s);}
+const lamp=(c,size,x,y,z)=>{const s=sprite(c,size,0);s.position.set(x,y,z);stripGrp.add(s);edgeLights.push(s);};
+for(let z=axLen/2;z>=-axLen/2;z-=14){lamp(0xfff4d8,1.3,-13.7,.35,z);lamp(0xfff4d8,1.3,13.7,.35,z);lamp(0xffffff,.9,0,.3,z-7);}
+for(let i=0;i<6;i++)lamp(0xff9d2e,1.5,0,-1.5-i*2.4,axLen/2+20); /* vertical drop lights under the ramp for line-up */
+const ramp=new THREE.Mesh(new THREE.BoxGeometry(72,.08,1.6),new THREE.MeshBasicMaterial({color:0xd8dde2}));ramp.position.set(0,DECK_Y+.05,164);cg.add(ramp);
 sternL = sprite(0xff4444,3.4,0);
 sternL.position.set(-18,DECK_Y+.6,164);
 cg.add(sternL);
 edgeLights.push(sternL);
 floodCones = [];
 [[18,-20],[-30,60],[16,-110]].forEach(([x,z])=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.2,.25,9,6),catMat);m.position.set(x,DECK_Y+4.5,z);cg.add(m);
-const s=sprite(0xfff0cc,13,0);s.position.set(x,DECK_Y+9,z);cg.add(s);edgeLights.push(s);
+const s=sprite(0xfff0cc,4,0);s.position.set(x,DECK_Y+9,z);cg.add(s);edgeLights.push(s);
 const cone=new THREE.Mesh(new THREE.ConeGeometry(11,20,14,1,true),new THREE.MeshBasicMaterial({color:0xffe6b8,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
 cone.position.set(x,DECK_Y-.5,z);cg.add(cone);floodCones.push(cone);});
 iflols = new THREE.Group();
@@ -304,14 +312,12 @@ wake.rotation.x=-Math.PI/2;
 wake.position.set(-8,0,165+440);
 wake.renderOrder=3;
 cg.add(wake);
-bowL = sprite(0xdff0f8,22,.45,false);
+bowL = sprite(0xdff0f8,10,.45,false);
 bowL.position.set(-30,1.6,-150);
-bowL.material.depthTest=false;
 bowL.renderOrder=4;
 cg.add(bowL);
-bowR = sprite(0xdff0f8,22,.45,false);
+bowR = sprite(0xdff0f8,10,.45,false);
 bowR.position.set(30,1.6,-150);
-bowR.material.depthTest=false;
 bowR.renderOrder=4;
 cg.add(bowR);
 scene.add(cg);

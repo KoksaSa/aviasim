@@ -28,14 +28,14 @@ header{padding:30px clamp(18px,5vw,70px) 24px;border-bottom:1px solid #1c3b50;ba
 <div class="section">Наземные и интерфейсные</div><div class="grid">
 <article class="card"><div><h2>Колёса по стыкам полосы</h2><p>Два последовательных удара основных и носовой стоек.</p></div><button data-sound="wheels">Прослушать</button></article>
 <article class="card"><div><h2>Тормозной скрип</h2><p>Низкое трение шин с неровным металлическим визгом при торможении.</p></div><button data-sound="brake">Прослушать</button></article>
-<article class="card"><div><h2>Щелчок переключателя</h2><p>Короткий сухой щелчок интерфейса.</p></div><button data-sound="click">Прослушать</button></article>
-<article class="card"><div><h2>Радио: шум канала</h2><p>Короткое шипение при открытии связи.</p></div><button data-sound="radio">Прослушать</button></article>
+<article class="card"><div><h2>Щелчок переключателя</h2><p>Короткий сухой щелчок при переключении закрылков, шасси, крюка и воздушного щитка.</p></div><button data-sound="click">Прослушать</button></article>
+<article class="card"><div><h2>Радио: шум канала</h2><p>Короткое тёплое шипение несущей перед голосом, без щелчков.</p></div><button data-sound="radio">Прослушать</button></article>
 <article class="card"><div><h2>Гром</h2><p>Длинный низкий раскат с мягким затуханием.</p></div><button data-sound="thunder">Прослушать</button></article>
  </div>
 <div class="section">Механика самолёта</div><div class="grid">
 <article class="card"><div><h2>Выпуск шасси</h2><p>Гидравлический привод, створки ниш и фиксация стойки.</p></div><button data-sound="gear">Прослушать</button></article>
 <article class="card"><div><h2>Выпуск закрылков</h2><p>Электромеханический привод и мягкий щелчок фиксатора.</p></div><button data-sound="flaps">Прослушать</button></article>
-<article class="card"><div><h2>Удар штурвала</h2><p>Тот же механический щелчок, что при фиксации закрылков, громче втрое. Срабатывает на крайнем отклонении и при возврате в центр.</p></div><button data-sound="yoke">Прослушать</button></article>
+<article class="card"><div><h2>Удар штурвала</h2><p>Тот же механический щелчок, что при фиксации закрылков, примерно вдвое громче. Срабатывает на крайнем отклонении и при возврате в центр.</p></div><button data-sound="yoke">Прослушать</button></article>
 </div>
 <div class="src">Источники звуков приложения: src/comms.js, src/environment.js, src/flight.js, src/fx.js</div></main>
 <script>
@@ -49,7 +49,7 @@ if(name==='engine'){f.type='lowpass';f.frequency.value=290;f.Q.value=.8;v.gain.v
 if(name==='wind'){f.type='lowpass';f.frequency.value=380;f.Q.value=.7;v.gain.value=.05}
 if(name==='wipers'){f.type='bandpass';f.frequency.value=900;f.Q.value=1.1;v.gain.value=.075;osc=c.createOscillator();ov=c.createGain();osc.type='triangle';osc.frequency.value=63;ov.gain.value=.045;osc.connect(ov);ov.connect(master);osc.start();
 const rb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),rd=rb.getChannelData(0);for(let i=0;i<rd.length;i++)rd[i]=Math.random()*2-1;rainSrc=c.createBufferSource();rainSrc.buffer=rb;rainSrc.loop=true;const rf=c.createBiquadFilter();rf.type='highpass';rf.frequency.value=850;rainGain=c.createGain();rainGain.gain.value=.012;rainSrc.connect(rf);rf.connect(rainGain);rainGain.connect(master);rainSrc.start();
-let tick=0;const timer=setInterval(()=>{if(!loops.has(name))return;const phase=c.currentTime*3.1,sw=Math.abs(Math.cos(phase));f.frequency.setTargetAtTime(700+500*sw,c.currentTime,.07);if(Math.floor(phase/Math.PI)!==tick){tick=Math.floor(phase/Math.PI);noise(.035,520,130,.06,'lowpass')}} ,80);loops.set(name,{src,v,osc,ov,rainSrc,rainGain,timer,button});src.start();button.classList.add('on');button.textContent='Остановить';return}
+let tick=0;const timer=setInterval(()=>{if(!loops.has(name))return;const phase=c.currentTime*3.1,sw=Math.abs(Math.cos(phase));f.frequency.setTargetAtTime(700+500*sw,c.currentTime,.07);if(Math.floor(phase/Math.PI)!==tick){tick=Math.floor(phase/Math.PI);const gv=.82+Math.random()*.36,fv=.92+Math.random()*.16;tone(155*fv,.085,'sine',.14*gv,0,72*fv);noise(.055,1250*fv,430,.24*gv,'lowpass',1.15);noise(.024,2300*fv,1400,.085*gv,'bandpass',2.2,.005);noise(.045,760,260,.06*gv,'lowpass',1.1,.036)}} ,80);loops.set(name,{src,v,osc,ov,rainSrc,rainGain,timer,button});src.start();button.classList.add('on');button.textContent='Остановить';return}
 src.start();loops.set(name,{src,v,osc,ov,button});button.classList.add('on');button.textContent='Остановить'}
 function stopLoop(name){const x=loops.get(name);if(!x)return;clearInterval(x.timer);try{x.src.stop();x.osc?.stop();x.rainSrc?.stop()}catch{}x.v.disconnect();x.ov?.disconnect();x.rainGain?.disconnect();x.button.classList.remove('on');x.button.textContent='Запустить';loops.delete(name)}
 function play(id){switch(id){
@@ -61,7 +61,7 @@ case'good':tone(523,.18,'sine',.12);tone(659,.18,'sine',.12,.14);tone(784,.34,'s
 case'wave':for(let i=0;i<3;i++){tone(620,.14,'square',.07,i*.3);tone(440,.14,'square',.07,i*.3+.15)}break;
 case'g':tone(180,.5,'sine',.10);noise(.5,600,180,.10);break;
 case'ding':tone(880,.25,'sine',.1);tone(1320,.3,'sine',.06,.05);break;
-case'wheels':tone(58,.14,'sine',.32);noise(.14,620,78,.40);tone(58,.14,'sine',.24,.18);noise(.14,620,78,.31,'lowpass',1,.18);break;
+case'wheels':tone(58,.16,'sine',.62);tone(132,.085,'sine',.29);noise(.16,680,80,.68);noise(.045,1300,380,.22,'lowpass',1.2);tone(58,.16,'sine',.39,.18);tone(132,.085,'sine',.18,.18);noise(.16,680,80,.43,'lowpass',1.1,.18);noise(.045,1300,380,.14,'lowpass',1.2,.18);break;
 case'brake':
 /* Low tyre/metal grind under a rough, intermittently pulsing squeal. */
 noise(.78,520,120,.19,'lowpass',.8);tone(720,.72,'triangle',.075,0,830);tone(1120,.66,'sawtooth',.026,.03,1320);
@@ -70,9 +70,9 @@ case'gear':
 /* Candidate: just the initial hydraulic gear-drive sound. */
 noise(.48,360,95,.36,'lowpass',1.2);tone(74,.46,'triangle',.11,0,112);break;
 case'flaps':flapClick();break;
-case'yoke':flapClick(0,3);break;
-case'click':noise(.05,2400,1400,.16,'bandpass',2.2);break;
-case'radio':noise(.13,1800,900,.10,'bandpass',1.6);break;
+case'yoke':flapClick(0,2.1);break;
+case'click':noise(.035,2200,1250,.24,'bandpass',2.2);break;
+case'radio':noise(.15,1800,1050,.15,'bandpass',.9);noise(.06,2800,1700,.06,'highpass',.7,.012);break;
 case'thunder':noise(2.2,180,42,.35,'lowpass',1);break}}
 document.querySelectorAll('[data-sound]').forEach(b=>b.onclick=()=>{play(b.dataset.sound);$('#status').textContent='Воспроизведение'});
 document.querySelectorAll('[data-loop]').forEach(b=>b.onclick=()=>{const n=b.dataset.loop;if(loops.has(n))stopLoop(n);else startLoop(n,b);$('#status').textContent=loops.has(n)?'Фон включён':'Фон выключен'});

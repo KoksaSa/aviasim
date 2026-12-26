@@ -10,13 +10,17 @@ export const hdgDir=h=>V3(Math.sin(h*D2R),0,-Math.cos(h*D2R));
 export const dirHdg=d=>(Math.atan2(d.x,-d.z)*R2D+360)%360;
 export const wrap180=a=>((a+540)%360)-180;
 
-export const DRY_MASS=17800,WING=62,CL0=[.1,.5,.95],FLAP_CD=[0,.02,.05],CLA=4.8;
+export const DRY_MASS=17800,WING=62,CL0=[.1,.5,.95],FLAP_CD=[0,.02,.05],CLA=4.8,FUEL_CAP=4200;
+export const CK_EYE_X=-.5,CK_EYE_Y=2.4,CK_EYE_Z=-11.5;
+export const AP_MODE_RU={OFF:'ОТКЛ',ARM:'ЗАХВАТ',LOC:'КУРС',APP:'ГЛИССАДА',FLARE:'ВЫРАВНИВАНИЕ',GA:'ВТОРОЙ КРУГ',HOLD:'ГОРИЗОНТ',ROLLOUT:'ПРОБЕГ'};
 
 export const MISSIONS={
 'carrier-long':{mode:'long',name:'МАРШАЛ • ДАЛЬНИЙ ПЕРЕХВАТ',minD:7000,maxD:9000,minLat:900,maxLat:1700,intercept:3200,speed:96},
 'carrier-short':{mode:'short',name:'БОКОВОЙ ВЫХОД • БЛИЖНИЙ ПЕРЕХВАТ',minD:4000,maxD:5200,minLat:450,maxLat:1000,intercept:2000,speed:68},
 'mountain-long':{mode:'mountain',name:'ДОЛИНА • ДАЛЬНИЙ ВЫХОД',minD:6800,maxD:8500,minLat:900,maxLat:1600,intercept:3000,speed:82},
-'mountain-short':{mode:'mountain',name:'У ПОЛОСЫ • БЛИЖНИЙ ПЕРЕХВАТ',minD:4000,maxD:5000,minLat:450,maxLat:900,intercept:1900,speed:65}};
+'mountain-short':{mode:'mountain',name:'У ПОЛОСЫ • БЛИЖНИЙ ПЕРЕХВАТ',minD:4000,maxD:5000,minLat:450,maxLat:900,intercept:1900,speed:65},
+'mountain-above':{mode:'mountain-above',name:'ИЗ-ЗА ОБЛАКОВ • ВЫСОКИЙ ЗАХОД',minD:12000,maxD:14000,minLat:0,maxLat:0,intercept:3200,speed:100},
+'carrier-above':{mode:'carrier-above',name:'ИЗ-ЗА ОБЛАКОВ • ВЫСОКИЙ ЗАХОД',minD:12000,maxD:14000,minLat:0,maxLat:0,intercept:3000,speed:100}};
 
 export const CHIPS=[
 {id:'pitch',codes:['KeyW','KeyS','ArrowUp','ArrowDown'],k:'W/S',label:'тангаж'},
@@ -27,6 +31,7 @@ export const CHIPS=[
 {id:'flap',codes:['KeyF'],k:'F',label:'закрылки'},
 {id:'hook',codes:['KeyH'],k:'H',label:'крюк'},
 {id:'at',codes:['KeyT'],k:'T',label:'A/T'},
+{id:'ap',codes:['KeyZ'],k:'Z',label:'АП'},
 {id:'brk',codes:['KeyB'],k:'B',label:'щиток'},
 {id:'wheel',codes:['Space'],k:'␣',label:'тормоз'},
 {id:'ptt',codes:['KeyV'],k:'V',label:'радио'},
@@ -38,7 +43,7 @@ export const CHIPS=[
 
 export const KEY_GROUPS=[
 ['ПОЛЁТ',[['W / ↑','нос вверх'],['S / ↓','нос вниз'],['A / ←','крен влево'],['D / →','крен вправо'],['Q / E','руль направления'],['A/D, Q/E на полосе','руление влево / вправо'],['Shift','тяга больше'],['Ctrl','тяга меньше'],['колесо мыши','тяга ±5%']]],
-['КОНФИГУРАЦИЯ',[['G','шасси'],['F','закрылки: УБР → ПОЛ. → ПОСАД.'],['H','посадочный крюк'],['T','A/T — автотяга по AoA'],['B','воздушный щиток'],['Space','тормоз на палубе']]],
+['КОНФИГУРАЦИЯ',[['G','шасси'],['F','закрылки: УБР → ПОЛ. → ПОСАД.'],['H','посадочный крюк'],['T','A/T — автотяга по AoA'],['Z','автопилот: захват APP, выравнивание, уход на второй круг'],['B','воздушный щиток'],['Space','тормоз на палубе']]],
 ['ПЕРЕГРУЗКИ',[['+3.2 g','серая пелена'],['+4.2 g','туннельное зрение'],['+5.2 g','затемнение'],['+5.8 g долго','G-LOC — потеря сознания'],['−1.6 g','красная пелена'],['ползунок','сила эффекта / отключение']]],
 ['ВИД И ИНТЕРФЕЙС',[['L','скрыть / показать панель'],['C','следующая камера'],['1–5','кабина / внешняя / крыло / палуба / пролёт'],['K','полоса подсказок'],['drag мышью','осмотр в кабине'],['Обзор вниз','наклон взгляда']]],
 ['МОРЕ И СИСТЕМА',[['Волнение','высота волн'],['Пена','барашки и складки'],['Блики','лучи и вспышка'],['F1','эта карта'],['P / R / M','пауза / заново / звук']]]];
@@ -58,6 +63,9 @@ wind:{wind:22,sea:1.65,visibility:14000,precip:0,turbulence:1.05,cloudCover:.5,h
 night:{wind:5,sea:.6,visibility:18000,precip:0,turbulence:.12,cloudCover:.18,haze:.7,temp:16,hour:22}};
 
 export const LB_KEY='azura217.board.v1';
+
+/* Небо рисует модуль cloudscape (Canvas2D-фон), море и объекты остаются на Three.js. */
+export const CLOUDSCAPE=true;
 
 export const REF=[
 {id:'r1',ts:Date.UTC(2026,10,4,17,12),name:'CDR ORLOV',src:'ref',score:97,wire:3,sink:3.05,speed:121,lat:.6,mode:'manual',wind:8,sea:.8},

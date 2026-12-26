@@ -35,7 +35,7 @@
   <div id="quickBar">
     <div class="qb"><label>Тяга</label><input type="range" id="qThr" min="0" max="100" value="30"></div>
     <div class="qb"><label>Закр</label><div class="qseg" id="qFlap"><button data-f="0">УБР</button><button data-f="1">ПОЛ</button><button data-f="2">ПОС</button></div></div>
-    <div class="qb"><button class="qbtn" id="qGear">ШАССИ</button><button class="qbtn" id="qHook">КРЮК</button><button class="qbtn" id="qAt">A/T</button></div>
+    <div class="qb"><button class="qbtn" id="qGear">ШАССИ</button><button class="qbtn" id="qHook">КРЮК</button><button class="qbtn" id="qAt">A/T</button><button class="qbtn" id="qAp">АП</button></div>
     <div class="qb"><label>Волны</label><input type="range" id="qSea" min="0" max="2" step="0.05" value="1"></div>
     <div class="qb"><label>Пена</label><input type="range" id="qFoam" min="0" max="1.6" step="0.05" value="1"></div>
     <div class="qb"><label>Блики</label><input type="range" id="qFlare" min="0" max="1.5" step="0.05" value="0.85"></div>
@@ -73,6 +73,13 @@
       <button class="tbtn" id="spdBrkBtn">ЩИТОК B</button>
     </div>
     <div class="tgl" style="margin-top:6px"><button class="tbtn" id="atBtn">A/T ТЯГА T</button></div>
+    <div class="tgl" style="margin-top:6px"><button class="tbtn" id="apBtn">АВТОПИЛОТ Z</button></div>
+    <div class="row" style="margin-top:7px"><label>Режим АП</label><span class="val" id="apModeVal">ОТКЛ</span></div>
+  </div>
+  <div class="sec"><h3>ТОПЛИВО</h3>
+    <div class="fuelReadout"><span class="fuelNum" id="fuelVal">4200 кг</span><span class="fuelFlow" id="fuelFlowVal">0.00 кг/с</span></div>
+    <div class="fuelbar"><i id="fuelBar"></i></div>
+    <div class="fuelUsed" id="fuelUsedVal">Израсходовано 0 кг</div>
   </div>
   <div class="sec"><h3>КОНФИГУРАЦИЯ</h3>
     <div class="row"><label>Закрылки F</label></div>
@@ -111,7 +118,7 @@
       <option value="low">Быстрая • без bloom</option>
     </select>
   </div>
-  <div class="sec"><h3>МОРЕ И АТМОСФЕРА</h3>
+  <div class="sec" style="display:none"><h3>МОРЕ И АТМОСФЕРА</h3>
     <div class="row"><label>Волнение</label><span class="val" id="seaVal">1.00</span></div>
     <input type="range" id="seaSlider" min="0" max="2" step="0.05" value="1">
     <div class="row" style="margin-top:6px"><label>Пена / барашки</label><span class="val" id="foamVal">1.00</span></div>
@@ -140,6 +147,8 @@
     <div id="metar"><b>METAR CVN-76</b><span id="metarText">—</span></div>
     <div class="row" style="margin-top:8px"><label>Видимость</label><span class="val" id="visVal">20,0 км</span></div>
     <input type="range" id="visSlider" min="500" max="20000" step="100" value="20000">
+    <div class="row" style="margin-top:6px"><label>Облачность</label><span class="val" id="cloudVal">25%</span></div>
+    <input type="range" id="cloudSlider" min="0" max="1" step="0.01" value="0.25">
     <div class="row" style="margin-top:6px"><label>Осадки</label><span class="val" id="precipVal">0%</span></div>
     <input type="range" id="precipSlider" min="0" max="1" step="0.05" value="0">
     <div class="row" style="margin-top:6px"><label>Турбулентность</label><span class="val" id="turbVal">СЛАБАЯ</span></div>
@@ -147,7 +156,7 @@
     <div class="weather-strip"><button class="tbtn on" id="wiperBtn">ДВОРНИКИ</button><button class="tbtn on" id="antiIceBtn">АНТИОБЛЕД.</button></div>
     <div class="row" style="margin-top:8px"><label>Время суток</label><span class="val" id="timeVal">18:12</span></div>
     <input type="range" id="timeSlider" min="5" max="22" step="0.1" value="18.2">
-    <div class="row" style="margin-top:6px"><label>Ветер</label><span class="val" id="windVal">6 м/с</span></div>
+    <div class="row" style="margin-top:6px"><label>Ветер</label><span class="val" id="windVal">12 уз</span></div>
     <input type="range" id="windSlider" min="0" max="25" step="0.5" value="6">
     <div class="row" style="margin-top:6px"><label>Направление</label><span class="val" id="windDirVal">250°</span></div>
     <input type="range" id="windDirSlider" min="0" max="359" step="1" value="250">
@@ -177,6 +186,7 @@
   <button class="tbtn" id="tGear">ШАССИ</button>
   <button class="tbtn" id="tFlap">ЗАКР.</button>
   <button class="tbtn" id="tHook">КРЮК</button>
+  <button class="tbtn" id="tAp">АП</button>
   <button class="tbtn" id="tCam">КАМ.</button>
 </div>
 
@@ -209,6 +219,7 @@
         <kbd>Shift/Ctrl</kbd><span>тяга (колесо мыши)</span>
         <kbd>G / F / H</kbd><span>шасси / закрылки / крюк</span>
         <kbd>T</kbd><span>A/T — автотяга</span>
+        <kbd>Z</kbd><span>автопилот — захват, выравнивание, уход</span>
         <kbd>V</kbd><span>вызов диспетчера</span>
         <kbd>L</kbd><span>скрыть панель слева</span>
         <kbd>C / 1–5</kbd><span>камеры</span>
@@ -218,9 +229,11 @@
     <div class="cta-row">
       <button class="cta" id="startLong">▶ ЗАХОД ВРУЧНУЮ • 8 КМ</button>
       <button class="cta alt" id="startShort">⌖ КОРОТКИЙ ФИНАЛ • 3 КМ</button>
+      <button class="cta alt" id="startCarrierAbove">☁ АВИАНОСЕЦ • ИЗ-ЗА ОБЛАКОВ</button>
       <button class="cta alt" id="startMountain">▲ ГОРНЫЙ АЭРОДРОМ • 5 КМ</button>
       <button class="cta alt" id="startMountainLong">▲ ГОРНЫЙ • ЗАХОД ВРУЧНУЮ • 8 КМ</button>
       <button class="cta alt" id="startMountainShort">▲ ГОРНЫЙ • КОРОТКИЙ ФИНАЛ • 3 КМ</button>
+      <button class="cta alt" id="startMountainAbove">☁ ГОРНЫЙ • ИЗ-ЗА ОБЛАКОВ</button>
     </div>
     <div class="missionLaunch">
       <div class="mtitle">МИССИИ • СЛУЧАЙНАЯ НАЧАЛЬНАЯ ТОЧКА</div>
@@ -229,8 +242,10 @@
           <option value="random">Случайная миссия • авианосец или горы</option>
           <option value="carrier-long">CVN-76 • Маршал: дальний перехват</option>
           <option value="carrier-short">CVN-76 • Боковой выход: ближний перехват</option>
+          <option value="carrier-above">CVN-76 • Из-за облаков: высокий заход</option>
           <option value="mountain-long">Горный аэродром • Долина: дальний выход</option>
           <option value="mountain-short">Горный аэродром • У полосы: ближний перехват</option>
+          <option value="mountain-above">Горный аэродром • Из-за облаков: высокий заход</option>
         </select>
         <button class="cta" id="startMission">▶ НАЧАТЬ МИССИЮ</button>
       </div>
@@ -271,8 +286,10 @@
           <option value="random">Случайная миссия • авианосец или горы</option>
           <option value="carrier-long">CVN-76 • Маршал: дальний перехват</option>
           <option value="carrier-short">CVN-76 • Боковой выход: ближний перехват</option>
+          <option value="carrier-above">CVN-76 • Из-за облаков: высокий заход</option>
           <option value="mountain-long">Горный аэродром • Долина: дальний выход</option>
           <option value="mountain-short">Горный аэродром • У полосы: ближний перехват</option>
+          <option value="mountain-above">Горный аэродром • Из-за облаков: высокий заход</option>
         </select>
         <button class="cta" id="resMission">▶ ВЫБРАТЬ И НАЧАТЬ</button>
       </div>
@@ -280,6 +297,7 @@
     <div id="resHints"><div class="ht">ПОДСКАЗКИ • БЫСТРЫЕ ДЕЙСТВИЯ</div><div class="hint-row" id="resHintRow"></div></div>
     <div class="cta-row">
       <button class="cta" id="resShort">↻ ПОВТОРИТЬ • НОВАЯ ТОЧКА</button>
+      <button class="cta" id="resSameWeather">↻ ПОВТОРИТЬ • ТА ЖЕ ПОГОДА</button>
       <button class="cta alt" id="resReport" style="flex:.5;min-width:130px">⤓ ОТЧЁТ</button>
     </div>
   </div>
@@ -304,7 +322,7 @@
       <div>
         <h3>ЗАХОД</h3>
         <p>1. Подойдите <b>с кормы</b> по осевой наклонной палубы.<br>
-        2. <b>Шасси (G)</b>, закрылки <b>ПОСАД. (F)</b>, <b>крюк (H)</b>, <b>A/T (T)</b>.<br>
+        2. <b>Шасси (G)</b>, закрылки <b>ПОСАД. (F)</b>, <b>крюк (H)</b>, <b>A/T (T)</b>. Автопилот <b>(Z)</b> сам захватывает курс и глиссаду, на горной полосе выравнивает, на палубе не выравнивает, а при опасном отклонении уходит на второй круг; ручное управление штурвалом отключает его.<br>
         3. Глиссада <b>3.5°</b>: «шарик» между зелёными — и на палубе слева горит настоящий IFLOLS.<br>
         4. Цель — <b>3-й трос</b>, ~120 уз, AoA ~8°.<br>
         5. <b>Не выравнивайте!</b> Касание 3–4 м/с — норма для палубы.</p>
@@ -313,7 +331,7 @@
         <b>−Gz</b> (от себя): <b>красная пелена</b>.<br>
         Пороги зависят от режима: реализм строже. Эффекты можно ослабить или отключить в панели.</p>
         <h3>ПРИБОРЫ</h3>
-        <p><b>IAS</b> — приборная воздушная скорость для пилотирования; <b>TAS</b> — истинная воздушная; <b>GS</b> — путевая относительно земли. Высотомер показывает футы по QNH 1013, <b>RA</b> — фактическую высоту над морем или палубой. VS — фт/мин. На EICAS голубая метка — заданный N1, дуга и число — фактический N1.</p>
+        <p><b>IAS</b> — приборная воздушная скорость для пилотирования; <b>TAS</b> — истинная воздушная; <b>GS</b> — путевая относительно земли. Высотомер показывает футы по QNH 1013, <b>RA</b> — фактическую высоту над морем или палубой. VS — фт/мин. На EICAS голубая метка — заданный N1, дуга и число — фактический N1. На PFD шкалы глиссады (справа, ромбик) и курсовой оси ВПП (снизу, треугольник) работают на всём заходе с 8 км — вверху справа горит <b>G/S</b>; на ND показаны посадочный курс <b>CRS</b>, ось ВПП и ветер <b>WIND</b>. Вверху PFD и на EICAS показан режим автопилота <b>AP</b>, а на EICAS и в панели — остаток топлива, израсходованное количество и расход.</p>
         <h3>IFLOLS</h3>
         <div class="legend"><span><i style="background:#ff9d2e"></i>оранжевый = положение</span><span><i style="background:#3ddc84"></i>зелёные = глиссада</span><span><i style="background:#ff2e44"></i>красный = низко</span></div>
       </div>

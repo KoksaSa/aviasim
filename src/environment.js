@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {$,D2R,clamp,lerp,V3,C_DAY,C_SET,C_NIGHT,WEATHER} from './config.js';
+import {$,D2R,clamp,lerp,V3,C_DAY,C_SET,C_NIGHT,WEATHER,CLOUDSCAPE} from './config.js';
 import {S,inFlight,MT_Y,MT_LEN,MT_WIDTH} from './state.js';
 import {scene,camera,renderer,hemi,sun,rim,amb,skyUni,oceanUni,sunGlow,sunCore,sunHalo,glowTex,sprite,canvasTex} from './render.js';
 import {carrier,C_A,axLoc,axPerp,deck,strip,winMat,edgeLights,floodCones,mastLight} from './carrier.js';
@@ -23,6 +23,7 @@ let coastSeg;
 let coastBands;
 let coastMesh;
 let MT_PEAKS;
+let MT_PEAK_MAPS;
 let mountainRock;
 let rwTex;
 let runwayCenter;
@@ -30,6 +31,8 @@ let runwayAngle;
 let runwayBase;
 let runwayTop;
 let mountainLights;
+let rwReflMat;
+let rwWashMats;
 let airportMat;
 let treeTrunkGeo;
 let treeTrunkMat;
@@ -68,14 +71,47 @@ const top=pos.length/3;pos.push(h*.035*Math.sin(seed),h,h*.03*Math.cos(seed));c.
 for(let i=0;i<seg;i++){const a=(rings-1)*(seg+1)+i;idx.push(a,top,a+1);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();return geo;}
 
-function mountainGround(loc){let h=MT_Y;for(const [s,lat,r,mh] of MT_PEAKS){const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat,d=Math.hypot(loc.x-x,loc.z-z);if(d<r)h=Math.max(h,MT_Y+(1-d/r)*(mh-3));}return h;}
+/* Collision height field sampled from the actual mountain meshes. makeMountain() adds an angular
+   ridge and a radius modulation (the visible base reaches ~1.4·r), so the old r-cone left the
+   outer slopes without collision; at the runway end a ~130 m mountain had zero height. Each peak
+   is rasterized once into a local height grid, and the collision follows the terrain that is drawn. */
+const PEAK_MAP_N=192;
+function buildMountainMap(geometry,r){
+const pos=geometry.attributes.position.array,idx=geometry.index.array;
+const R=r*1.45,N=PEAK_MAP_N,cell=2*R/N,data=new Float32Array(N*N).fill(-1e9);
+for(let t=0;t<idx.length;t+=3){
+const ia=idx[t]*3,ib=idx[t+1]*3,ic=idx[t+2]*3;
+const ax=pos[ia],ay=pos[ia+1],az=pos[ia+2],bx=pos[ib],by=pos[ib+1],bz=pos[ib+2],cx=pos[ic],cy=pos[ic+1],cz=pos[ic+2];
+const i0=Math.max(0,Math.floor((Math.min(ax,bx,cx)+R)/cell)),i1=Math.min(N-1,Math.floor((Math.max(ax,bx,cx)+R)/cell));
+const j0=Math.max(0,Math.floor((Math.min(az,bz,cz)+R)/cell)),j1=Math.min(N-1,Math.floor((Math.max(az,bz,cz)+R)/cell));
+const den=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(den)<1e-9)continue;
+for(let gj=j0;gj<=j1;gj++){const pz=-R+(gj+.5)*cell;for(let gi=i0;gi<=i1;gi++){
+const px=-R+(gi+.5)*cell;
+const w1=((bz-cz)*(px-cx)+(cx-bx)*(pz-cz))/den,w2=((cz-az)*(px-cx)+(ax-cx)*(pz-cz))/den,w3=1-w1-w2;
+if(w1>=-1e-3&&w2>=-1e-3&&w3>=-1e-3){const y=w1*ay+w2*by+w3*cy,k=gj*N+gi;if(y>data[k])data[k]=y;}}}}
+return {data,N,cell,R};}
+function mountainGround(loc){
+let h=MT_Y;
+if(!MT_PEAK_MAPS)return h;
+for(const mp of MT_PEAK_MAPS){
+const dx=loc.x-mp.x,dz=loc.z-mp.z;
+const mx=dx*mp.cos-dz*mp.sin,mz=dx*mp.sin+dz*mp.cos;
+const gi=Math.floor((mx+mp.R)/mp.cell),gj=Math.floor((mz+mp.R)/mp.cell);
+if(gi<0||gi>=mp.N||gj<0||gj>=mp.N)continue;
+const y=mp.data[gj*mp.N+gi];
+if(y>-1e8){const wy=MT_Y-3+y;if(wy>h)h=wy;}}
+return h;}
 
 function updateWeatherFX(dt){
-const active=S.precip>.02,quality=S.quality==='low'?.4:S.quality==='medium'?.7:1;
+/* Local precipitation: rain/snow falls from the cloud deck downwards. Above the deck the
+   camera-following rain volume must stay empty, otherwise it rains above the clouds. */
+const below=CLOUDSCAPE?clamp((S.cloudDeck-S.pos.y)/150,0,1):1;
+S.precipLocal=clamp(S.precip*below,0,1);
+const active=S.precipLocal>.02,quality=S.quality==='low'?.4:S.quality==='medium'?.7:1;
 rainLines.visible=active&&S.precipKind!=='snow';snowPoints.visible=active&&S.precipKind==='snow';
 rainLines.position.copy(camera.position);snowPoints.position.copy(camera.position);
-rainMat.opacity=S.precip*.42;snowMat.opacity=S.precip*.85;
-const rn=Math.floor(RAIN_MAX*S.precip*quality),sn=Math.floor(SNOW_MAX*S.precip*quality);
+rainMat.opacity=S.precipLocal*.42;snowMat.opacity=S.precipLocal*.85;
+const rn=Math.floor(RAIN_MAX*S.precipLocal*quality),sn=Math.floor(SNOW_MAX*S.precipLocal*quality);
 rainGeo.setDrawRange(0,rn*2);snowGeo.setDrawRange(0,sn);
 if(!S.paused){
 const vx=-S.vel.x*dt,vz=-S.vel.z*dt;
@@ -87,7 +123,7 @@ rainGeo.attributes.position.needsUpdate=true;
 for(let i=0;i<sn;i++){const j=i*3;snowSeeds[j]+=vx+Math.sin(S.time*1.7+i)*dt*.65;snowSeeds[j+1]-=(1.5+(i%7)*.12)*dt;snowSeeds[j+2]+=vz;
 if(snowSeeds[j+1]<-30)snowSeeds[j+1]=65;if(snowSeeds[j]<-75)snowSeeds[j]+=150;else if(snowSeeds[j]>75)snowSeeds[j]-=150;if(snowSeeds[j+2]<-75)snowSeeds[j+2]+=150;else if(snowSeeds[j+2]>75)snowSeeds[j+2]-=150;}
 snowGeo.attributes.position.needsUpdate=true;
-if(S.weather==='storm'&&inFlight()){S.nextLightning-=dt;if(S.nextLightning<=0){S.nextLightning=5+Math.random()*13;S.lightning=1;flash('#d9eaff',.48);applyEnvironment();
+if(!CLOUDSCAPE&&S.weather==='storm'&&inFlight()){S.nextLightning-=dt;if(S.nextLightning<=0){S.nextLightning=5+Math.random()*13;S.lightning=1;flash('#d9eaff',.48);applyEnvironment();
 setTimeout(()=>{noiseBurst(1.5,180,45,.5);blip(42,1.1,'sine',.35);},450+Math.random()*900);}}}
 if(S.lightning>0){S.lightning=Math.max(0,S.lightning-dt*2.6);flashEnvTimer-=dt;if(flashEnvTimer<=0){flashEnvTimer=.07;applyEnvironment();}}
 }
@@ -139,10 +175,12 @@ coastMesh = new THREE.Mesh(coastGeo,new THREE.MeshStandardMaterial({vertexColors
 coastMesh.receiveShadow=true;
 mountainGroup.add(coastMesh);
 MT_PEAKS = [[-1800,-1100,760,720],[-900,950,650,570],[300,-1050,720,850],[1050,980,800,980],[2100,-800,700,760],[2600,500,900,1100],[-2600,1200,850,900]];
+MT_PEAK_MAPS = [];
 mountainRock = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02});
 MT_PEAKS.forEach(([s,lat,r,h],i)=>{const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat,seed=i*1.73+.4;
 const peak=new THREE.Group();peak.position.set(x,MT_Y-3,z);peak.rotation.y=i*.37;mountainGroup.add(peak);
 const m=new THREE.Mesh(makeMountain(r,h,seed),mountainRock);m.castShadow=true;m.receiveShadow=true;peak.add(m);
+MT_PEAK_MAPS.push(Object.assign(buildMountainMap(m.geometry,r),{x,z,cos:Math.cos(i*.37),sin:Math.sin(i*.37)}));
 /* Subtle exposed-rock seams trace the larger gullies down the slopes. */
 for(let seam=0;seam<5;seam++){const a=seam/5*Math.PI*2+seed*.4,pts=[];
 for(let j=0;j<=12;j++){const t=.18+j/12*.68,ang=a+.11*Math.sin(t*7+seed),ridge=1+.17*Math.sin(ang*3+seed)+.105*Math.sin(ang*7-seed)+.055*Math.sin(ang*13+seed*2)+.028*Math.sin(ang*23-seed);
@@ -173,9 +211,92 @@ runwayTop.position.copy(runwayCenter);
 runwayTop.position.y+=.08;
 runwayTop.receiveShadow=true;
 mountainGroup.add(runwayTop);
+/* Night runway lighting: crisp lamp cores with a tight halo, denser edge lights,
+   centreline/threshold/end rows, PAPI, approach lights and soft surface reflections. */
+const rwGlowTex = canvasTex(128,128,(g,w,h)=>{
+const gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+gr.addColorStop(0,'rgba(255,255,255,1)');
+gr.addColorStop(.055,'rgba(255,255,255,1)');
+gr.addColorStop(.11,'rgba(255,255,255,.72)');
+gr.addColorStop(.2,'rgba(255,255,255,.28)');
+gr.addColorStop(.36,'rgba(255,255,255,.085)');
+gr.addColorStop(.62,'rgba(255,255,255,.022)');
+gr.addColorStop(1,'rgba(255,255,255,0)');
+g.fillStyle=gr;g.fillRect(0,0,w,h);
+});
+const rwLight=(color,size,opacity)=>{
+const l=new THREE.Sprite(new THREE.SpriteMaterial({map:rwGlowTex,color,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+l.userData.light={col:new THREE.Color(color),size,opacity};
+l.scale.setScalar(size);
+return l;
+};
+const addRwLight=(s,lat,y,color,size,opacity)=>{
+const l=rwLight(color,size,opacity);
+l.position.set(C_A.x+axLoc.x*s+axPerp.x*lat,y,C_A.z+axLoc.z*s+axPerp.z*lat);
+mountainGroup.add(l);mountainLights.push(l);
+};
 mountainLights = [];
-for(let s=0;s<=MT_LEN;s+=90)for(const side of [-1,1]){const p=V3(C_A.x+axLoc.x*s+axPerp.x*side*(MT_WIDTH/2+2),MT_Y+.5,C_A.z+axLoc.z*s+axPerp.z*side*(MT_WIDTH/2+2));const l=sprite(0xe8f6d0,3.4,0);l.position.copy(p);l.userData.dayColor=0xe8f6d0;mountainGroup.add(l);mountainLights.push(l);}
-for(let i=0;i<4;i++){const color=i<2?0xffffff:0xff4438,p=V3(C_A.x+axLoc.x*105+axPerp.x*(-36+i*3),MT_Y+.45,C_A.z+axLoc.z*105+axPerp.z*(-36+i*3));const l=sprite(color,3.8,0);l.position.copy(p);l.userData.dayColor=color;mountainGroup.add(l);mountainLights.push(l);}
+for(let s=0;s<=MT_LEN;s+=60)for(const side of [-1,1])addRwLight(s,side*(MT_WIDTH/2+2),MT_Y+.55,0xffe3ad,5.0,.95);
+for(let s=30;s<MT_LEN;s+=60)addRwLight(s,0,MT_Y+.45,0xfff4dc,3.4,.86);
+for(let i=0;i<9;i++)addRwLight(2,-20+i*5,MT_Y+.52,0x39ff8a,4.8,.95);
+for(let i=0;i<9;i++)addRwLight(MT_LEN-2,-20+i*5,MT_Y+.52,0xff382e,4.8,.95);
+for(let i=0;i<4;i++)addRwLight(105,-36+i*3,MT_Y+.45,i<2?0xfff7e6:0xff3a2e,6.4,.98);
+for(let s=-30;s>=-270;s-=30)addRwLight(s,0,MT_Y+.55,0xffd89e,4.4,.82);
+for(const lat of [-10,-5,0,5,10])addRwLight(-300,lat,MT_Y+.55,0xffd89e,4.0,.78);
+/* Soft warm reflection of the edge/centre rows on the runway surface and grass shoulder. */
+const rwReflW=MT_WIDTH+16;
+const rwReflTex=canvasTex(512,64,(g,w,h)=>{
+g.fillStyle='#000';g.fillRect(0,0,w,h);
+const glowLine=(cx,half,rgb,peak,broad)=>{
+const gr=g.createLinearGradient(cx-half,0,cx+half,0);
+gr.addColorStop(0,`rgba(${rgb},0)`);
+gr.addColorStop(.28,`rgba(${rgb},${broad})`);
+gr.addColorStop(.43,`rgba(${rgb},${peak*.45})`);
+gr.addColorStop(.5,`rgba(${rgb},${peak})`);
+gr.addColorStop(.57,`rgba(${rgb},${peak*.45})`);
+gr.addColorStop(.72,`rgba(${rgb},${broad})`);
+gr.addColorStop(1,`rgba(${rgb},0)`);
+g.fillStyle=gr;g.fillRect(cx-half,0,half*2,h);
+};
+const toTexX=lat=>(lat+rwReflW/2)/rwReflW*w;
+glowLine(toTexX(-(MT_WIDTH/2+2)),118,'255,206,142',.62,.065);
+glowLine(toTexX(MT_WIDTH/2+2),118,'255,206,142',.62,.065);
+glowLine(w/2,42,'255,234,196',.38,.035);
+});
+rwReflMat=new THREE.MeshBasicMaterial({map:rwReflTex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});
+const rwRefl=new THREE.Mesh(new THREE.PlaneGeometry(rwReflW,MT_LEN),rwReflMat);
+rwRefl.rotation.x=-Math.PI/2;rwRefl.rotation.z=runwayAngle;
+rwRefl.position.set(runwayCenter.x,MT_Y+.13,runwayCenter.z);
+rwRefl.renderOrder=2;mountainGroup.add(rwRefl);
+const rwWashTex=rgb=>canvasTex(128,128,(g,w,h)=>{
+const gr=g.createLinearGradient(0,0,0,h);
+gr.addColorStop(0,`rgba(${rgb},0)`);
+gr.addColorStop(.36,`rgba(${rgb},.16)`);
+gr.addColorStop(.5,`rgba(${rgb},.85)`);
+gr.addColorStop(.64,`rgba(${rgb},.16)`);
+gr.addColorStop(1,`rgba(${rgb},0)`);
+g.fillStyle=gr;g.fillRect(0,0,w,h);
+g.globalCompositeOperation='destination-in';
+const hm=g.createLinearGradient(0,0,w,0);
+hm.addColorStop(0,'rgba(0,0,0,0)');
+hm.addColorStop(.1,'rgba(0,0,0,.78)');
+hm.addColorStop(.22,'rgba(0,0,0,1)');
+hm.addColorStop(.78,'rgba(0,0,0,1)');
+hm.addColorStop(.9,'rgba(0,0,0,.78)');
+hm.addColorStop(1,'rgba(0,0,0,0)');
+g.fillStyle=hm;g.fillRect(0,0,w,h);
+});
+rwWashMats=[];
+const addRwWash=(s,tex,opacity)=>{
+const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});
+mat.userData.washOpacity=opacity;
+const mesh=new THREE.Mesh(new THREE.PlaneGeometry(MT_WIDTH+6,22),mat);
+mesh.rotation.x=-Math.PI/2;mesh.rotation.z=runwayAngle;
+mesh.position.set(C_A.x+axLoc.x*s,MT_Y+.135,C_A.z+axLoc.z*s);
+mesh.renderOrder=2;mountainGroup.add(mesh);rwWashMats.push(mat);
+};
+addRwWash(3,rwWashTex('46,255,132'),.38);
+addRwWash(MT_LEN-4,rwWashTex('255,52,40'),.36);
 airportMat = new THREE.MeshStandardMaterial({color:0xb8c0bd,roughness:.8});
 [[720,105,70,16,42],[790,115,34,24,30],[850,92,48,12,34]].forEach(([s,lat,w,h,d])=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),airportMat);b.position.set(C_A.x+axLoc.x*s+axPerp.x*lat,MT_Y+h/2,C_A.z+axLoc.z*s+axPerp.z*lat);b.rotation.y=runwayAngle;b.castShadow=true;mountainGroup.add(b);});
 treeTrunkGeo = new THREE.CylinderGeometry(.55,.9,5,6);
@@ -294,12 +415,15 @@ winMat.emissiveIntensity=.3+night*1.7;
 edgeLights.forEach(s=>s.material.opacity=.16+night*.84);
 floodCones.forEach(c=>c.material.opacity=night*.075);
 mastLight.material.opacity=.3+night*.7;
-mountainLights.forEach(l=>{l.material.opacity=.22+night*.78;l.material.color.set(l.userData.dayColor??0xe8f6d0).lerp(new THREE.Color(0xffd48a),night*.28);const size=5+night*15;l.scale.set(size,size,1);});
+const runwayOn=clamp(night*1.15,0,1);
+mountainLights.forEach(l=>{const u=l.userData.light;l.visible=runwayOn>.002;if(!l.visible)return;l.material.opacity=u.opacity*(.04+runwayOn*.96);l.material.color.copy(u.col);const size=u.size*(.5+runwayOn*.5);l.scale.set(size,size,1);});
+if(rwReflMat)rwReflMat.opacity=runwayOn*.62;
+if(rwWashMats)rwWashMats.forEach(m=>{m.opacity=runwayOn*m.userData.washOpacity;});
 sunGlow.position.copy(sd).multiplyScalar(16000);sunGlow.material.opacity=(1-night)*.5*(1-S.cloudCover*.8);sunGlow.material.color.set(env.sun);
 sunCore.position.copy(sd).multiplyScalar(15800);sunCore.material.opacity=(1-night)*.85*(1-S.cloudCover*.9);
 sunHalo.position.copy(sd).multiplyScalar(16200);sunHalo.material.opacity=(1-night)*.16*(1-S.cloudCover*.8);sunHalo.material.color.set(env.low);
-clouds.forEach((c,i)=>{c.visible=i<Math.round(S.cloudCover*clouds.length);c.material.opacity=lerp(.35+S.cloudCover*.55,.14+S.cloudCover*.3,night);c.material.color.set(S.cloudCover>.75?0x8b96a2:setF>.3?0xffd8c0:0xffffff);});
-mist.forEach(m=>{m.material.opacity=lerp(.09,.04,night)*S.haze*(1+(20000/S.visibility-1)*.25);m.material.color.set(env.hor);});
+clouds.forEach((c,i)=>{c.visible=!CLOUDSCAPE&&i<Math.round(S.cloudCover*clouds.length);c.material.opacity=lerp(.35+S.cloudCover*.55,.14+S.cloudCover*.3,night);c.material.color.set(S.cloudCover>.75?0x8b96a2:setF>.3?0xffd8c0:0xffffff);});
+mist.forEach(m=>{m.visible=!CLOUDSCAPE;m.material.opacity=lerp(.09,.04,night)*S.haze*(1+(20000/S.visibility-1)*.25);m.material.color.set(env.hor);});
 deck.material.roughness=lerp(.88,.24,S.wet);deck.material.metalness=lerp(.08,.38,S.wet);strip.material.roughness=lerp(.9,.2,S.wet);strip.material.metalness=S.wet*.3;
 renderer.shadowMap.needsUpdate=true;syncPanel();}
 

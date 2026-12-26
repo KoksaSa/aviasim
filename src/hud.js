@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import {$,D2R,R2D,V3,clamp,dirHdg,lerp} from './config.js';
-import {GFX,MT_LEN,MT_WIDTH,MT_Y,S,isMountain,pressureAltFt} from './state.js';
-import {camera,gradePass,ocean,oceanUni,reflRT,renderer,scene,seaHeight,skyUni} from './render.js';
-import {C_A,C_B,DECK_Y,aimW,axLoc,axPerp,axRight,axWorld,bowL,bowR,cToWorld,carrier,course,escort,flag,freighter,gulls,hStrobe,helo,ifBall,ifDatumL,ifDatumR,ifWaveL,ifWaveR,rotor,tRotor,wToCarrier,wake} from './carrier.js';
+import {$,D2R,R2D,V3,clamp,dirHdg,lerp,CLOUDSCAPE} from './config.js';
+import {GFX,MT_LEN,MT_WIDTH,MT_Y,REPLAY,S,isMountain,panelShake,pressureAltFt} from './state.js';
+import {bloom,camera,gradePass,ocean,oceanUni,reflRT,renderer,scene,seaHeight,sky,skyUni} from './render.js';
+import {C_A,C_B,DECK_Y,aimW,axLoc,axPerp,axRight,axWorld,bowL,bowR,cToWorld,carrier,escort,flag,freighter,gulls,hStrobe,helo,ifBall,ifDatumL,ifDatumR,ifWaveL,ifWaveR,rotor,tRotor,wToCarrier,wake} from './carrier.js';
 import {MT_PEAKS,mist,mountainGround,rainLines,snowPoints} from './environment.js';
 import {waveT} from './comms.js';
 import {_tmp,missionInfo} from './flight.js';
@@ -46,6 +46,9 @@ oceanUni.uReflTex.value=reflRT.texture;oceanUni.uRefl.value=1;
 const ov=ocean.visible,bv=blob.visible,wv=wake.visible,pv=rainLines.visible,sv=snowPoints.visible;
 ocean.visible=false;blob.visible=false;wake.visible=false;rainLines.visible=false;snowPoints.visible=false;
 const mv=mist.map(m=>m.visible);mist.forEach(m=>m.visible=false);
+/* в отражении неба в воде используем старую сферу неба вместо фона cloudscape */
+const bgPrev=scene.background,skyPrev=sky.visible;
+scene.background=null;sky.visible=true;
 renderer.clippingPlanes=[clipPlane];
 const prevRT=renderer.getRenderTarget(),prevShadow=renderer.shadowMap.autoUpdate;
 renderer.shadowMap.autoUpdate=false;
@@ -53,78 +56,50 @@ try{renderer.setRenderTarget(reflRT);renderer.clear();renderer.render(scene,refl
 catch(e){reflOK=false;oceanUni.uRefl.value=0;}
 renderer.setRenderTarget(prevRT);
 renderer.shadowMap.autoUpdate=prevShadow;renderer.clippingPlanes=[];
+scene.background=bgPrev;sky.visible=skyPrev;
 ocean.visible=ov;blob.visible=bv;wake.visible=wv;rainLines.visible=pv;snowPoints.visible=sv;
 mist.forEach((m,i)=>m.visible=mv[i]);}
 
 let HW=0,HH=0,DPR=1;
 function resizeHUD(){DPR=Math.min(devicePixelRatio,2);HW=innerWidth;HH=innerHeight;
 hudC.width=HW*DPR;hudC.height=HH*DPR;hudC.style.width=HW+'px';hudC.style.height=HH+'px';hg.setTransform(DPR,0,0,DPR,0,0);}
-const _pv=V3(),_pf=V3(),_hd=V3(),_hq=new THREE.Quaternion(),_hqi=new THREE.Quaternion(),_he=new THREE.Euler();
-const HUD_FOV=70;
-function proj(p){_pv.copy(p).project(camera);return{x:(_pv.x*.5+.5)*HW,y:(-_pv.y*.5+.5)*HH,ok:_pv.z<1};}
-function camAhead(p){camera.getWorldDirection(_pf);return _tmp.copy(p).sub(camera.position).dot(_pf)>0;}
-/* In the cockpit the HUD is fixed to the airframe boresight (nose tilted down by «Обзор вниз»),
-   not to the free-look camera: dragging the mouse turns the view but does not slide the reticle across the glass. */
-function hudProject(p){
- if(S.cam!=='cockpit')return camAhead(p)?proj(p):null;
- _he.set(-S.lookDown*D2R,0,0,'YXZ');_hq.setFromEuler(_he).premultiply(S.quat);_hqi.copy(_hq).invert();
- _hd.set(-.5,.95-S.gSm*.012,-11.5).applyQuaternion(S.quat).add(S.pos);
- _pv.copy(p).sub(_hd).applyQuaternion(_hqi);
- const depth=-_pv.z;if(depth<=1)return null;
- const t=Math.tan(HUD_FOV*.5*D2R),asp=HW/Math.max(1,HH);
- return{x:((_pv.x/(depth*t*asp))*.5+.5)*HW,y:((-_pv.y/(depth*t))*.5+.5)*HH};
-}
+const _pf=V3();
 function drawHUD(){
 hg.clearRect(0,0,HW,HH);
 if(!S.started||!S.hudOn)return;
+const shk=panelShake();
+if(shk){const ps=clamp(Math.min(HW,HH)/900,.65,1.5);hg.save();hg.translate(HW*.5+shk.x*ps,HH*.5+shk.y*ps);hg.rotate(shk.r);hg.scale(1.01,1.01);hg.translate(-HW*.5,-HH*.5);}
 const green='#3ddc84',amber='#ffb347',red='#ff4757';
 const sc=clamp(Math.min(HW,HH)/800,.6,1.1),cx=HW/2,cy=HH/2,gTop=cy-58*sc;
+if(S.cam!=='cockpit')hg.globalAlpha=0;
 hg.lineWidth=1.5*sc;hg.font=(13*sc)+'px "Share Tech Mono",monospace';hg.textBaseline='middle';
-/* Fixed boresight cross in the middle of the combiner glass: the green flight-path marker sits on it at AoA 8° without drift. */
-if(S.cam==='cockpit'&&!S.resultShown){
-hg.save();hg.strokeStyle='rgba(61,220,132,.55)';hg.lineWidth=1.4*sc;hg.beginPath();
-hg.moveTo(cx-13*sc,cy);hg.lineTo(cx-6*sc,cy);hg.moveTo(cx+6*sc,cy);hg.lineTo(cx+13*sc,cy);
-hg.moveTo(cx,cy-13*sc);hg.lineTo(cx,cy-6*sc);hg.moveTo(cx,cy+6*sc);hg.lineTo(cx,cy+13*sc);hg.stroke();hg.restore();}
-if(S.vel.length()>5&&!S.onDeck&&!S.trapped){
-const fpw=S.pos.clone().addScaledVector(S.vel.clone().normalize(),2000);
-const fp=hudProject(fpw);
-if(fp){hg.strokeStyle=green;hg.shadowColor=green;hg.shadowBlur=7;
-hg.beginPath();hg.arc(fp.x,fp.y,8*sc,0,7);
-hg.moveTo(fp.x-20*sc,fp.y);hg.lineTo(fp.x-8*sc,fp.y);hg.moveTo(fp.x+8*sc,fp.y);hg.lineTo(fp.x+20*sc,fp.y);
-hg.moveTo(fp.x,fp.y-8*sc);hg.lineTo(fp.x,fp.y-15*sc);hg.stroke();hg.shadowBlur=0;}}
-const rwY=(isMountain()?MT_Y:DECK_Y)+.3,corners=isMountain()?[
-cToWorld(V3(C_A.x-axPerp.x*MT_WIDTH/2,rwY,C_A.z-axPerp.z*MT_WIDTH/2)),cToWorld(V3(C_A.x+axPerp.x*MT_WIDTH/2,rwY,C_A.z+axPerp.z*MT_WIDTH/2)),
-cToWorld(V3(C_A.x+axLoc.x*MT_LEN+axPerp.x*MT_WIDTH/2,rwY,C_A.z+axLoc.z*MT_LEN+axPerp.z*MT_WIDTH/2)),cToWorld(V3(C_A.x+axLoc.x*MT_LEN-axPerp.x*MT_WIDTH/2,rwY,C_A.z+axLoc.z*MT_LEN-axPerp.z*MT_WIDTH/2))]:[
-cToWorld(V3(C_A.x,rwY,C_A.z)),cToWorld(V3(C_A.x+axPerp.x*26,rwY,C_A.z+axPerp.z*26)),cToWorld(V3(C_B.x+axPerp.x*26,rwY,C_B.z+axPerp.z*26)),cToWorld(V3(C_B.x,rwY,C_B.z))];
-const ps=corners.map(hudProject);
-if(ps.every(p=>p)){
-hg.strokeStyle='rgba(61,220,132,.5)';hg.shadowColor=green;hg.shadowBlur=5;
-hg.beginPath();hg.moveTo(ps[0].x,ps[0].y);ps.slice(1).forEach(p=>hg.lineTo(p.x,p.y));hg.closePath();hg.stroke();hg.shadowBlur=0;
-const ap=hudProject(aimW);if(ap){hg.strokeStyle=amber;hg.beginPath();hg.arc(ap.x,ap.y,10*sc,0,7);hg.stroke();
-hg.fillStyle=amber;hg.font=(11*sc)+'px "Share Tech Mono",monospace';hg.textAlign='left';hg.fillText(isMountain()?'ПОЛОСА 26':'ТРОС 3',ap.x+14*sc,ap.y);}}
+/* Civil cockpit: no central reticle, boresight cross, flight-path circle or synthetic runway outline on the glass. */
 hg.shadowColor=green;hg.shadowBlur=5;hg.fillStyle=S.stall||S.overspeed?red:green;
-hg.textAlign='right';hg.font='bold '+(22*sc)+'px "Share Tech Mono",monospace';hg.fillText(Math.round(S.ias),cx-96*sc,cy-12*sc);
-hg.font=(10*sc)+'px "Share Tech Mono",monospace';hg.fillText('IAS • УЗ',cx-96*sc,cy+9*sc);
-hg.fillText('TAS '+Math.round(S.tas)+'  GS '+Math.round(S.gs),cx-96*sc,cy+28*sc);
-hg.textAlign='left';hg.fillStyle=green;hg.font='bold '+(22*sc)+'px "Share Tech Mono",monospace';hg.fillText(Math.round(pressureAltFt()),cx+96*sc,cy-12*sc);
-hg.font=(10*sc)+'px "Share Tech Mono",monospace';hg.fillText('ВЫСОТА • ФУТ',cx+96*sc,cy+9*sc);
-hg.fillText((S.vsSm*196.85>=0?'+':'')+Math.round(S.vsSm*196.85)+' ФТ/МИН',cx+96*sc,cy+28*sc);
-if(S.radAlt*3.28084<2500){hg.fillStyle=amber;hg.fillText('RA '+Math.round(S.radAlt*3.28084),cx+96*sc,cy+48*sc);}
-hg.shadowBlur=0;hg.textAlign='center';hg.font='bold '+(16*sc)+'px "Share Tech Mono",monospace';
-const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld);
-if(S.mission&&!S.missionCaptured){const mi=missionInfo();hg.fillStyle=amber;
-hg.fillText('ПЕРЕХВАТ • КУРС '+String(Math.round(mi.hdg)).padStart(3,'0')+'°  •  ТОЧКА '+(mi.hd/1000).toFixed(1)+' КМ  •  ВЫСОТА '+Math.round(mi.target.y*3.28084)+' ФТ',cx,gTop-74*sc);}
-else if(along<0&&along>-6000){
-const hd=Math.hypot(toAim.x,toAim.z);
-const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
-hg.fillStyle=Math.abs(gsErr)<.4?green:amber;
-hg.fillText('ГЛИССАДА '+(gsErr>0?'+':'')+gsErr.toFixed(1)+'°  •  '+(-along/1000).toFixed(1)+' км  •  КУРС '+Math.round(course)+'°',cx,gTop-74*sc);}
-hg.fillStyle='#9fe4ff';hg.font=(10*sc)+'px "Share Tech Mono",monospace';
-hg.fillText('ВЕТЕР '+String(S.windDir).padStart(3,'0')+'°/'+Math.round(S.wind*1.94384)+' УЗ  •  ВИДИМОСТЬ '+(S.visibility/1000).toFixed(1)+' КМ'+(S.precip>.04?'  •  '+(S.precipKind==='snow'?'СНЕГ':'ДОЖДЬ'):''),cx,gTop-54*sc);
+hg.textAlign='right';hg.font='bold '+(22*sc)+'px "Share Tech Mono",monospace';hg.fillText(Math.round(S.ias),cx-190*sc,cy-12*sc);
+hg.font=(10*sc)+'px "Share Tech Mono",monospace';hg.fillText('IAS • УЗ',cx-190*sc,cy+9*sc);
+hg.fillText('TAS '+Math.round(S.tas)+'  GS '+Math.round(S.gs),cx-190*sc,cy+28*sc);
+hg.textAlign='left';hg.fillStyle=green;hg.font='bold '+(22*sc)+'px "Share Tech Mono",monospace';hg.fillText(Math.round(pressureAltFt()),cx+190*sc,cy-12*sc);
+hg.font=(10*sc)+'px "Share Tech Mono",monospace';hg.fillText('ВЫСОТА • ФУТ',cx+190*sc,cy+9*sc);
+hg.fillText((S.vsSm*196.85>=0?'+':'')+Math.round(S.vsSm*196.85)+' ФТ/МИН',cx+190*sc,cy+28*sc);
+if(S.radAlt*3.28084<2500){hg.fillStyle=amber;hg.fillText('RA '+Math.round(S.radAlt*3.28084),cx+190*sc,cy+48*sc);}
+hg.shadowBlur=0;hg.textAlign='center';hg.globalAlpha=1;
+/* flight path vector, relative to the moving deck: put it on the touchdown zone and keep it there */
+if(S.cam==='cockpit'&&S.gear&&!S.onDeck&&!S.trapped&&!S.crashed){
+const d=S.vel.clone();if(!isMountain())d.sub(carrier.vel);
+if(d.length()>20){d.normalize();camera.getWorldDirection(_pf);
+if(d.dot(_pf)>.3){const p=d.multiplyScalar(1000).add(camera.position).project(camera);
+const fx=(p.x*.5+.5)*HW,fy=(.5-p.y*.5)*HH,r=9*sc;
+if(fy>0&&fy<HH*.64){hg.save();hg.strokeStyle=green;hg.lineWidth=2*sc;hg.shadowColor='#000';hg.shadowBlur=4;
+hg.beginPath();hg.arc(fx,fy,r,0,Math.PI*2);hg.moveTo(fx-r,fy);hg.lineTo(fx-r*2.6,fy);hg.moveTo(fx+r,fy);hg.lineTo(fx+r*2.6,fy);hg.moveTo(fx,fy-r);hg.lineTo(fx,fy-r*2);hg.stroke();hg.restore();}}}}
+/* Glideslope and course are shown by the PFD scales (from 8.5 km) and ND; wind is on the ND. Only mission intercept guidance stays on the HUD, below the combiner glass. */
+if(S.mission&&!S.missionCaptured){const mi=missionInfo();hg.fillStyle=amber;hg.font='bold '+(16*sc)+'px "Share Tech Mono",monospace';
+hg.fillText('ПЕРЕХВАТ • КУРС '+String(Math.round(mi.hdg)).padStart(3,'0')+'°  •  ТОЧКА '+(mi.hd/1000).toFixed(1)+' КМ  •  ВЫСОТА '+Math.round(mi.target.y*3.28084)+' ФТ',cx,cy+72*sc);}
 if(S.stall&&Math.sin(S.time*10)>0){hg.fillStyle=red;hg.font='bold '+(22*sc)+'px "Share Tech Mono",monospace';hg.fillText('СВАЛИВАНИЕ — ОПУСТИТЕ НОС',cx,gTop-30*sc);}
 if(S.overspeed&&Math.sin(S.time*10)>0){hg.fillStyle=red;hg.font='bold '+(20*sc)+'px "Share Tech Mono",monospace';hg.fillText('ПРЕВЫШЕНИЕ СКОРОСТИ',cx,gTop-30*sc);}
+if(S.callouts.wo&&!S.goAround&&!S.onDeck&&!S.trapped&&!S.crashed&&S.pos.clone().sub(aimW).dot(axWorld)<0&&Math.sin(S.time*10)>-.3){hg.fillStyle=red;hg.font='bold '+(26*sc)+'px "Share Tech Mono",monospace';hg.fillText('УХОД НА ВТОРОЙ КРУГ!',cx,cy-122*sc);hg.font='bold '+(17*sc)+'px "Share Tech Mono",monospace';hg.fillText(S.callouts.wo,cx,cy-96*sc);}
 if(S.trapped){hg.fillStyle=green;hg.font='bold '+(18*sc)+'px "Share Tech Mono",monospace';hg.fillText('ЗАЦЕПЛЕНИЕ • '+(S.trapWire+1)+'-Й ТРОС',cx,gTop-30*sc);}
 hg.shadowBlur=0;
+if(shk)hg.restore();
 $('vignette').classList.toggle('stall',S.stall);}
 
 /* ---------- map / iflols / phase ---------- */
@@ -182,17 +157,22 @@ else if(S.resultShown)ph='ПОСАДКА ✓';
 else if(S.trapped)ph='ЗАЦЕПЛЕНИЕ';
 else if(S.onDeck)ph=isMountain()?'ВЫКАТ • RWY 26':'ПАЛУБА';
 else if(S.goAround)ph='ВТОРОЙ КРУГ';
+else if(S.callouts.wo&&S.pos.clone().sub(aimW).dot(axWorld)<0)ph='УХОДИТЕ!';
 else if(S.mission&&!S.missionCaptured)ph='ПЕРЕХВАТ ГЛИССАДЫ';
 else{const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld),dist=Math.hypot(toAim.x,toAim.z);
 ph=along<0&&dist<1500&&S.gear?'ФИНАЛ • 3.5°':dist<4000?'ЗАХОД':'ПОДЛЁТ';}
-$('phase').textContent=ph;}
+$('phase').textContent=ph;
+const d=S.pos.clone().sub(aimW).dot(axWorld);
+document.body.classList.toggle('final',S.started&&!S.paused&&!S.crashed&&!S.onDeck&&!S.goAround&&d<0&&d>-3200);}
 
 /* ---------- visuals ---------- */
 let instTimer=0,sprayTimer=0,steamTimer=4,heloAng=0;
 function updateVisuals(dt){
+/* During replay the gear/flap/hook positions come from recorded frames (updateReplay); do not overwrite them with live state. */
+if(!REPLAY.active){
 S.gearPos=lerp(S.gearPos,S.gear?1:0,1-Math.exp(-1.8*dt));
 S.flapPos=lerp(S.flapPos,S.flaps,1-Math.exp(-2*dt));
-S.hookPos=lerp(S.hookPos,S.hook?1:0,1-Math.exp(-2.5*dt));
+S.hookPos=lerp(S.hookPos,S.hook?1:0,1-Math.exp(-2.5*dt));}
 jet.g.position.copy(S.pos);jet.g.quaternion.copy(S.quat);
 const gp=S.gearPos;
 jet.gearN.rotation.x=(1-gp)*-1.5;jet.gearN.visible=gp>.02;
@@ -200,9 +180,10 @@ jet.gearL.rotation.z=(1-gp)*1.5;jet.gearL.visible=gp>.02;
 jet.gearR.rotation.z=(1-gp)*-1.5;jet.gearR.visible=gp>.02;
 const fd=S.flapPos/2*.55;
 jet.flaps.forEach((f,i)=>{f.rotation.x=-fd;f.position.z=2.6+(i%2)*.5+fd*1.1;});
-const rollIn=clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x,-1,1);
+const grounded=S.onDeck||S.trapped;
+const rollIn=grounded?0:clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x,-1,1);
 jet.ailerons[0].rotation.x=rollIn*.35;jet.ailerons[1].rotation.x=-rollIn*.35;
-const pitchIn=clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y,-1,1);
+const pitchIn=grounded?0:clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y,-1,1);
 jet.elevators.forEach(e=>e.rotation.x=-pitchIn*.3);
 jet.spoilers.forEach(sp=>sp.rotation.x=S.spdBrk?-.9:0);
 jet.hook.rotation.x=lerp(-Math.PI/2,-.91,S.hookPos);
@@ -272,8 +253,13 @@ const u=gradePass.uniforms;
 u.uSun.value.set(_sunP.x*.5+.5,_sunP.y*.5+.5);
 u.uSunVis.value=ahead&&_sunP.z<1?1:0;
 u.uAspect.value=innerWidth/Math.max(1,innerHeight);
-u.uFlare.value=S.flare*(1-skyUni.uNight.value);
+/* небо и солнце рисует cloudscape — линзовый блик и лучи пост-обработки отключаем,
+   иначе они висят на старом месте солнца и дают кольцо/полосу */
+u.uFlare.value=CLOUDSCAPE?0:S.flare*(1-skyUni.uNight.value);
+if(CLOUDSCAPE) u.uShaft.value=0;
 u.uTime.value=S.time;
+/* daylight: less bloom, otherwise the bright sea and sky wash out the ship */
+const nt=skyUni.uNight.value;bloom.threshold=lerp(.92,.72,nt);bloom.strength=(S.quality==='high'?.52:.34)*lerp(.4,1,nt);
 u.uGrey.value=GFX.grey;u.uBlack.value=GFX.black;u.uRed.value=GFX.red;u.uBlur.value=GFX.blur;}
 
 export function tickMap(dt){mapTimer-=dt;if(mapTimer<=0){drawMap();mapTimer=.15;}}

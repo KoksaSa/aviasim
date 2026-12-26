@@ -11,38 +11,36 @@ const accent=new THREE.MeshStandardMaterial({color:0xffb347,roughness:.3,metalne
 const dark=new THREE.MeshStandardMaterial({color:0x2a3138,roughness:.5,metalness:.6});
 const metal=new THREE.MeshStandardMaterial({color:0x9aa6b0,roughness:.28,metalness:.85});
 const panelLine=new THREE.MeshStandardMaterial({color:0x7d8b94,roughness:.55,metalness:.35});
-const fuseTex=canvasTex(1024,512,(g,w,h)=>{
+const fuseTex=canvasTex(1024,2048,(g,w,h)=>{
+const Y=z=>h*(1-(z+15)/29.75),band=(u0,u1,c)=>{g.fillStyle=c;g.fillRect(w*u0,0,w*(u1-u0),h);};
 g.fillStyle='#f4f6f8';g.fillRect(0,0,w,h);
-const grad=g.createLinearGradient(0,h*.34,0,h*.68);grad.addColorStop(0,'#20e0c4');grad.addColorStop(.48,'#087f91');grad.addColorStop(1,'#062b50');
-g.fillStyle=grad;g.fillRect(0,h*.39,w,h*.29);
-g.fillStyle='#ffb347';g.fillRect(0,h*.375,w,h*.025);
-g.fillStyle='rgba(255,255,255,.92)';g.fillRect(0,h*.405,w,h*.012);
-/* Framed passenger windows, door outlines and maintenance markings. */
-for(let y=h*.16;y<h*.82;y+=h*.028){for(const x of [w*.225,w*.765]){
-const win=g.createLinearGradient(0,y,0,y+13);win.addColorStop(0,'#27495c');win.addColorStop(.55,'#0e2638');win.addColorStop(1,'#071522');
-g.fillStyle=win;g.beginPath();g.roundRect(x-1,y-1,9,13,4);g.fill();g.strokeStyle='rgba(226,240,246,.48)';g.lineWidth=1;g.stroke();
-g.fillStyle='rgba(150,220,238,.28)';g.fillRect(x+1,y+1,2,7);}}
-g.strokeStyle='rgba(28,52,66,.66)';g.lineWidth=2;
-for(const x of [w*.135,w*.835]){g.beginPath();g.roundRect(x,h*.36,w*.055,h*.22,7);g.stroke();
-g.fillStyle='rgba(26,54,70,.9)';g.beginPath();g.roundRect(x+w*.012,h*.385,w*.026,h*.045,4);g.fill();
-g.strokeStyle='rgba(229,241,245,.56)';g.lineWidth=1.5;g.beginPath();g.roundRect(x+w*.015,h*.385,w*.023,h*.043,4);g.stroke();
-g.fillStyle='rgba(35,52,64,.55)';g.fillRect(x+4,h*.385,4,7);g.fillRect(x+4,h*.535,4,7);
-g.strokeStyle='rgba(28,52,66,.66)';g.lineWidth=2;
-g.beginPath();g.moveTo(x+w*.055,h*.47);g.lineTo(x+w*.055+5,h*.47);g.stroke();
-g.beginPath();g.roundRect(x+w*.09,h*.66,w*.035,h*.085,5);g.stroke();
-g.beginPath();g.moveTo(x+w*.09+4,h*.70);g.lineTo(x+w*.125-4,h*.70);g.stroke();}
-g.fillStyle='#f4f6f8';g.font='bold 22px Arial';
-g.save();g.translate(w*.16,h*.72);g.rotate(Math.PI/2);g.textAlign='center';g.fillText('AZ-217',0,0);g.restore();
-g.save();g.translate(w*.84,h*.72);g.rotate(-Math.PI/2);g.textAlign='center';g.fillText('AZ-217',0,0);g.restore();
-g.fillStyle='rgba(21,40,58,.65)';g.font='bold 18px Arial';g.textAlign='left';
-for(let x=w*.31;x<w*.70;x+=w*.035){g.fillRect(x,h*.145,8,2);g.fillRect(x,h*.83,8,2);}
-g.beginPath();g.roundRect(w*.14,h*.055,w*.1,h*.03,4);g.fill();g.beginPath();g.roundRect(w*.76,h*.055,w*.1,h*.03,4);g.fill();
-g.fillStyle='#f4f6f8';g.font='bold 58px Arial';
-g.save();g.translate(w*.20,h*.30);g.rotate(Math.PI/2);g.textAlign='center';g.fillText('AZURA',0,0);g.restore();
-g.save();g.translate(w*.80,h*.30);g.rotate(-Math.PI/2);g.textAlign='center';g.fillText('AZURA',0,0);g.restore();});
-const fuseMat=new THREE.MeshStandardMaterial({map:fuseTex,roughness:.3,metalness:.32,side:THREE.DoubleSide});
-const pts=[[.05,15],[.6,14],[1.1,12.6],[1.45,10.5],[1.5,7],[1.5,-6],[1.3,-10],[.8,-12.6],[.25,-14.6]].map(p=>new THREE.Vector2(p[0],p[1]));
-const fus=new THREE.Mesh(new THREE.LatheGeometry(pts,26),fuseMat);fus.rotation.x=-Math.PI/2;g.add(fus);
+band(.40,.60,'#aab4bd');
+for(const [a,b] of [[.285,.355],[.645,.715]])band(a,b,'#0b8f8c');
+for(const [a,b] of [[.355,.385],[.615,.645]])band(a,b,'#0a3d62');
+for(const [a,b] of [[.272,.282],[.718,.728]])band(a,b,'#ffb347');
+g.fillStyle='#12293b';
+for(let z=-8.4;z<=8.4;z+=.75)for(const u of [.232,.768]){g.beginPath();g.roundRect(w*u-17,Y(z)-8,34,17,8);g.fill();}
+g.strokeStyle='#7d8b94';g.lineWidth=3;
+for(const z of [-10,9.6])for(const u of [.245,.755]){g.beginPath();g.roundRect(w*u-70,Y(z)-28,140,56,10);g.stroke();}
+/* flight-deck glazing wraps over the nose */
+g.fillStyle='#0d2233';
+for(const [a,b] of [[0,.055],[.063,.12],[.128,.17]])for(const [u0,u1] of [[a,b],[1-b,1-a]]){
+g.beginPath();g.moveTo(w*u0+2,Y(-12.9));g.lineTo(w*u1-2,Y(-12.9));g.lineTo(w*u1-2,Y(-11.7));g.lineTo(w*u0+2,Y(-11.7));g.closePath();g.fill();}
+g.fillStyle='#0a3d62';g.font='bold 92px Arial';g.textAlign='center';g.textBaseline='middle';
+g.save();g.transform(0,1,1,0,w*.19,Y(-4.6));g.fillText('AZURA',0,0);g.restore();
+g.save();g.transform(0,-1,-1,0,w*.81,Y(-4.6));g.fillText('AZURA',0,0);g.restore();
+g.font='bold 48px Arial';
+g.save();g.transform(0,1,1,0,w*.19,Y(7.2));g.fillText('AZ-217',0,0);g.restore();
+g.save();g.transform(0,-1,-1,0,w*.81,Y(7.2));g.fillText('AZ-217',0,0);g.restore();});
+const fuseMat=new THREE.MeshStandardMaterial({map:fuseTex,roughness:.3,metalness:.22,side:THREE.DoubleSide});
+/* rounded nose, parallel cabin, upswept tail cone */
+const pts=[[0,15],[.38,14.86],[.72,14.5],[1.02,13.9],[1.3,13],[1.45,12],[1.5,10.8],[1.5,7],[1.5,2],[1.5,-3],[1.5,-6],[1.38,-8.5],[1.12,-10.5],[.78,-12.4],[.42,-13.9],[.16,-14.65],[0,-14.75]].map(p=>new THREE.Vector2(p[0],p[1]));
+const fusGeo=new THREE.LatheGeometry(pts,40);
+{const p=fusGeo.attributes.position,uv=fusGeo.attributes.uv;
+for(let i=0;i<p.count;i++){const y=p.getY(i);uv.setY(i,(15-y)/29.75); /* texture by length, not by ring number */
+if(y<-6)p.setZ(i,p.getZ(i)+.75*Math.pow((-6-y)/8.75,1.4));}
+fusGeo.computeVertexNormals();}
+const fus=new THREE.Mesh(fusGeo,fuseMat);fus.rotation.x=-Math.PI/2;g.add(fus);
 const tailTex=canvasTex(256,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#19c8b4');gr.addColorStop(1,'#0a3d62');g.fillStyle=gr;g.fillRect(0,0,w,h);
 g.strokeStyle='#f4f6f8';g.lineWidth=14;g.beginPath();g.moveTo(20,170);g.quadraticCurveTo(90,110,150,150);g.quadraticCurveTo(200,180,240,130);g.stroke();
 g.fillStyle='#ffb347';g.beginPath();g.arc(190,70,26,0,7);g.fill();});
@@ -54,13 +52,6 @@ fin.rotation.y=Math.PI/2;fin.position.x=-.15;g.add(fin);
 /* Separate rudder panel and hinge line on the swept fin trailing edge. */
 const rudder=new THREE.Mesh(new THREE.BoxGeometry(.08,4.35,.18),teal);rudder.position.set(0,3.25,14.18);rudder.rotation.x=-.11;g.add(rudder);
 const rudderLine=new THREE.Mesh(new THREE.BoxGeometry(.10,4.45,.035),panelLine);rudderLine.position.set(0,3.25,14.03);g.add(rudderLine);
-/* Small livery details catch the light and make the silhouette read clearly. */
-const noseBand=new THREE.Mesh(new THREE.TorusGeometry(1.48,.075,8,40),accent);noseBand.position.set(0,0,-10.7);g.add(noseBand);
-const cockpitMat=new THREE.MeshStandardMaterial({color:0x15344a,metalness:.55,roughness:.18,emissive:0x06121b});
-for(let s of [-1,1]){for(let i=0;i<4;i++){const win=new THREE.Mesh(new THREE.BoxGeometry(.46,.065,.30),cockpitMat);win.position.set(s*.48,1.10,-10.15+i*.42);win.rotation.y=s*.16;g.add(win);}}
-/* Small air-data probe, dorsal aerials and belly antenna complete the fuselage. */
-const pitot=new THREE.Mesh(new THREE.CylinderGeometry(.035,.055,1.35,8),metal);pitot.rotation.x=-Math.PI/2;pitot.position.set(0,.02,-15.55);g.add(pitot);
-const pitotTip=new THREE.Mesh(new THREE.ConeGeometry(.055,.20,8),metal);pitotTip.rotation.x=-Math.PI/2;pitotTip.position.set(0,.02,-16.30);g.add(pitotTip);
 for(const [z,y,h] of [[-.2,1.47,.38],[4.2,.83,.28]]){const aerial=new THREE.Mesh(new THREE.BoxGeometry(.10,h,.42),dark);aerial.position.set(0,y,z);aerial.rotation.x=-.12;g.add(aerial);}
 const bellyAerial=new THREE.Mesh(new THREE.BoxGeometry(.11,.42,.55),dark);bellyAerial.position.set(0,-1.34,5.6);bellyAerial.rotation.x=.16;g.add(bellyAerial);
 const wingShape=new THREE.Shape();
@@ -72,16 +63,20 @@ const wingL=new THREE.Mesh(wingGeo,white);wingL.position.set(-1.4,-.3,-.8);wingL
 const tip=new THREE.Mesh(new THREE.BoxGeometry(1.15,.16,2.1),teal);tip.position.set(s*13.15,-.28,3.8);g.add(tip);
 for(let k=0;k<2;k++){const seam=new THREE.Mesh(new THREE.BoxGeometry(.035,.018,2.35),panelLine);seam.position.set(s*(5.2+k*3.1),-.292,.9+k*1.05);g.add(seam);}});
 [-1,1].forEach(s=>{const w2=new THREE.Mesh(new THREE.BoxGeometry(.2,2,1.2),teal);w2.position.set(s*14.4,.7,4.2);w2.rotation.z=s*-.25;g.add(w2);});
-[-1,1].forEach(s=>{const st=new THREE.Mesh(new THREE.BoxGeometry(5,.16,2),white);st.position.set(s*2.7,.5,12.4);st.rotation.y=-s*.35;g.add(st);});
+const stShape=new THREE.Shape();stShape.moveTo(0,10.6);stShape.lineTo(0,13.3);stShape.lineTo(5,13.8);stShape.lineTo(5,12.7);stShape.closePath();
+const stGeo=new THREE.ExtrudeGeometry(stShape,{depth:.16,bevelEnabled:true,bevelThickness:.04,bevelSize:.05,bevelSegments:2});stGeo.rotateX(Math.PI/2);
+[-1,1].forEach(s=>{const st=new THREE.Mesh(stGeo,white);st.position.set(s*.4,.55,0);st.scale.x=s;g.add(st);});
 const engines=[];
 [-1,1].forEach(s=>{
 const eng=new THREE.Group();eng.position.set(s*4.8,-1.4,-1.8);
-const nac=new THREE.Mesh(new THREE.CylinderGeometry(.95,.85,3,20),white);nac.rotation.x=Math.PI/2;eng.add(nac);
-const inlet=new THREE.Mesh(new THREE.TorusGeometry(.92,.13,10,24),metal);inlet.position.z=-1.5;eng.add(inlet);
+const nac=new THREE.Mesh(new THREE.CylinderGeometry(.82,1,3,28,1,true),white);nac.material.side=THREE.DoubleSide;nac.rotation.x=Math.PI/2;eng.add(nac);
+const ring=new THREE.Mesh(new THREE.CylinderGeometry(.985,1.012,.45,28,1,true),teal);ring.rotation.x=Math.PI/2;ring.position.z=-.75;eng.add(ring);
+const spin=new THREE.Mesh(new THREE.ConeGeometry(.2,.45,16),metal);spin.rotation.x=-Math.PI/2;spin.position.z=-1.4;eng.add(spin);
+const inlet=new THREE.Mesh(new THREE.TorusGeometry(1,.12,12,32),metal);inlet.position.z=-1.5;eng.add(inlet);
 const fanTex=canvasTex(128,128,(g)=>{g.fillStyle='#0a0e12';g.fillRect(0,0,128,128);g.strokeStyle='#8a96a2';g.lineWidth=4;
 for(let i=0;i<18;i++){const a=i/18*Math.PI*2;g.beginPath();g.moveTo(64+Math.cos(a)*10,64+Math.sin(a)*10);g.lineTo(64+Math.cos(a+.3)*58,64+Math.sin(a+.3)*58);g.stroke();}
 g.fillStyle='#d8d8d8';g.beginPath();g.arc(64,64,9,0,7);g.fill();});
-const fan=new THREE.Mesh(new THREE.CircleGeometry(.84,24),new THREE.MeshBasicMaterial({map:fanTex}));fan.position.z=-1.49;fan.rotation.y=Math.PI;eng.add(fan);
+const fan=new THREE.Mesh(new THREE.CircleGeometry(.96,28),new THREE.MeshBasicMaterial({map:fanTex}));fan.position.z=-1.2;fan.rotation.y=Math.PI;eng.add(fan);
 const exh=new THREE.Mesh(new THREE.ConeGeometry(.48,1.2,16),dark);exh.rotation.x=Math.PI/2;exh.position.z=2.0;eng.add(exh);
 const nozzle=new THREE.Mesh(new THREE.TorusGeometry(.48,.07,8,18),metal);nozzle.position.z=2.52;eng.add(nozzle);
 const pyl=new THREE.Mesh(new THREE.BoxGeometry(.34,1,2),white);pyl.position.set(0,.9,.2);eng.add(pyl);
