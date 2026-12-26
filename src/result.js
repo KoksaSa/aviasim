@@ -1,5 +1,5 @@
 import {$,LB_KEY,REF,clamp} from './config.js';
-import {S,isMountain,missionDef} from './state.js';
+import {S,MT_LEN,isMountain,missionDef} from './state.js';
 import {syncPanel} from './controls.js';
 import {RADIO,stopSpeech,say} from './comms.js';
 
@@ -109,10 +109,18 @@ else{adv.classList.add('good');$('resAdviceTitle').textContent='РАЗБОР •
 $('resAdviceText').innerHTML=mountain?'Держите <b>глиссаду 3.5°</b> и около <b>120 уз</b>, касайтесь в зоне разметки. После касания уберите тягу <b>Ctrl</b> и тормозите <b>Пробелом</b> до полной остановки.':'Шасси <b>G</b> и крюк <b>H</b> на 4 км, закрылки ПОСАД. <b>F</b>, <b>120 уз</b>, «шарик» между зелёных. <b>Не выравнивайте</b> — 3.5° до касания (3–4 м/с).';}
 const st=$('resStats');st.innerHTML='';const items=[];
 if(ok&&S.touch){
-items.push([mountain?'ПОЛОСА':'ТРОС',mountain?'26 • 1800 м':'№'+gi.wire+' из 4'],['ВЕРТ. СКОРОСТЬ',S.touch.sink.toFixed(2)+'<small> м/с</small>'],
-['СКОРОСТЬ КАСАНИЯ',S.touch.speed.toFixed(0)+'<small> уз</small>'],['ОТ ОСЕВОЙ',Math.abs(S.touch.lat).toFixed(1)+'<small> м</small>'],
-['ГЛИССАДА RMS',(gi.gsRMS||0).toFixed(2)+'<small> °</small>'],['ПРОБЕГ',S.runout.toFixed(0)+'<small> м</small>'],
-['МАКС. +G',S.maxG.toFixed(1)+'<small> g</small>'],['МИН. −G',(S.minG<9?S.minG:0).toFixed(1)+'<small> g</small>']);
+const sink=S.touch.sink,speed=S.touch.speed,lat=Math.abs(S.touch.lat),rms=gi.gsRMS;
+const level=(good,acceptable)=>good?'good':acceptable?'mid':'bad';
+items.push(
+[mountain?'ПОЛОСА':'ТРОС',mountain?'26 • '+MT_LEN+' м':'№'+gi.wire+' из 4',mountain?'Полоса 26':'Трос №3',mountain||gi.wire===3?'': 'Цельтесь в третий трос.',mountain?'':level(gi.wire===3,Math.abs(gi.wire-3)===1)],
+['ВЕРТ. СКОРОСТЬ',sink.toFixed(2)+'<small> м/с</small>',mountain?'1–1,8 м/с':'3–4 м/с',
+ sink>(mountain?1.8:4)?(mountain?'Плавнее выровняйте перед касанием.':'Уменьшите снижение до касания.') : !mountain&&sink<3?'Сохраняйте снижение до палубы.':'',level(mountain?sink<=1.8:sink>=3&&sink<=4,mountain?sink<=3.2:sink>=2.5&&sink<=4.6)],
+['СКОРОСТЬ КАСАНИЯ',speed.toFixed(0)+'<small> уз</small>','118–125 уз',speed>125?'Плавно уменьшите тягу.':speed<118?'Добавьте тягу до касания.':'',level(speed>=118&&speed<=125,speed>=110&&speed<=132)],
+['ОТ ОСЕВОЙ',lat.toFixed(1)+'<small> м</small>','0 м',lat>1?'Удерживайте ромб курса по центру.':'',level(lat<=1,lat<=3)],
+['ГЛИССАДА RMS',S.gsSamples?rms.toFixed(2)+'<small> °</small>':'Нет данных','0°',S.gsSamples&&rms>.25?'Держите указатель глиссады по центру.':'',S.gsSamples?level(rms<=.25,rms<=.6):''],
+['ПРОБЕГ',S.runout.toFixed(0)+'<small> м</small>',mountain?'В пределах полосы':'Менее 112 м',mountain?'Тормозите после касания.':S.runout>95?'Проверьте скорость касания.':'',level(mountain?S.touch.s+S.runout<=MT_LEN:S.runout<=95,mountain?S.touch.s+S.runout<=MT_LEN:S.runout<112)],
+['МАКС. G',S.maxG.toFixed(1)+'<small> g</small>','Плавно, около 1 g',S.maxG>2?'Смягчите движения штурвала.':'',level(S.maxG<=2,S.maxG<=3)],
+['МИН. G',(S.minG<9?S.minG:0).toFixed(1)+'<small> g</small>','Около 1 g',S.minG<.5?'Избегайте резкого отклонения штурвала от себя.':'',level(S.minG>=.5,S.minG>=0)]);
 const prevBest=bestOf('all');
 const rec={id:'u'+Date.now(),ts:Date.now(),name:'ВЫ • AZ-217',src:'you',score:gi.score,grade:gi.grade,
 wire:gi.wire,sink:S.touch.sink,speed:S.touch.speed,lat:S.touch.lat,mode:'manual',wind:S.wind,sea:S.sea};
@@ -124,7 +132,7 @@ lbSort='score';$('lbSort').value='score';
 items.push(['ПРИЧИНА','<small style="font-size:12px">'+S.crashReason+'</small>'],
 ['МАКС. +G',S.maxG.toFixed(1)+'<small> g</small>'],['МИН. −G',(S.minG<9?S.minG:0).toFixed(1)+'<small> g</small>'],
 ['МАКС. КРЕН',S.maxBank.toFixed(0)+'<small> °</small>']);}
-items.forEach(([k,v])=>{const d=document.createElement('div');d.className='stat';d.innerHTML='<div class="k">'+k+'</div><div class="v">'+v+'</div>';st.appendChild(d);});
+items.forEach(([k,v,target,hint,tone])=>{const d=document.createElement('div');d.className='stat '+(tone||'');d.innerHTML='<div class="k">'+k+'</div>'+(target?'<div class="stat-label">Факт</div>':'')+'<div class="v">'+v+'</div>'+(target?'<div class="stat-target">Цель '+target+'</div>':'')+(hint?'<div class="stat-hint">'+hint+'</div>':'');st.appendChild(d);});
 $('lbUndo').classList.remove('show');
 renderBoard();updateBriefRecord();
 $('result').classList.add('show');syncPanel();

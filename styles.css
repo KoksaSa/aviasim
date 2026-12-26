@@ -244,6 +244,12 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
 .stat .k{font-size:9.5px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin-bottom:4px}
 .stat .v{font-family:'Share Tech Mono';font-size:19px;color:var(--sky)}
 .stat .v small{font-size:11px;color:var(--dim)}
+.stat-label{font-size:10px;color:var(--dim);margin-top:5px}
+.stat-target{font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--steel);margin-top:5px}
+.stat-hint{font-size:12px;line-height:1.35;color:var(--steel);margin-top:6px}
+.stat.good .v{color:var(--green)}
+.stat.mid .v{color:var(--gold)}
+.stat.bad .v{color:var(--red)}
 #resAdvice{display:none;background:linear-gradient(90deg,rgba(60,16,22,.75),rgba(20,26,40,.75));border:1px solid rgba(255,71,87,.4);border-left:4px solid var(--red);padding:12px 16px;margin-bottom:14px}
 #resAdvice.show{display:block}
 #resAdvice.good{background:linear-gradient(90deg,rgba(12,52,32,.75),rgba(20,26,40,.75));border-color:rgba(61,220,132,.4);border-left-color:var(--green)}
