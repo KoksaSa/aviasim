@@ -54,22 +54,32 @@ let snowMat;
 let snowPoints;
 let flashEnvTimer;
 
-function makeMountain(r,h,seed){
+function makeMountain(r,h,seed,baseDepth=12){
 const seg=72,rings=20,pos=[],colors=[],idx=[],c=new THREE.Color();
 for(let j=0;j<rings;j++){const t=j/rings;
 for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2;
 const ridge=1+.17*Math.sin(a*3+seed)+.105*Math.sin(a*7-seed)+.055*Math.sin(a*13+seed*2)+.028*Math.sin(a*23-seed);
-const rr=r*Math.pow(1-t,.70)*ridge*(1+.035*Math.sin(j*1.7+i*.7+seed)+.018*Math.sin(i*2.9-j*.8));
+const rr=r*Math.pow(1-t,.70)*ridge*(1+.035*Math.sin(j*1.7+a*8+seed)+.018*Math.sin(a*33-j*.8));
 const crag=Math.sin(a*11+seed+t*13)*Math.sin(a*19-seed*1.7+t*21);
-pos.push(Math.cos(a)*rr+h*.035*t*t*Math.sin(seed),h*t+Math.sin(a*5+seed)*h*.032*(1-t)+crag*h*.009*(1-t),Math.sin(a)*rr+h*.03*t*t*Math.cos(seed));
+const rawY=h*t+Math.sin(a*5+seed)*h*.032*(1-t)+crag*h*.009*(1-t);
+const foot=Math.min(1,t/.10),blend=foot*foot*(3-2*foot);
+pos.push(Math.cos(a)*rr+h*.035*t*t*Math.sin(seed),-12+(rawY+12)*blend,Math.sin(a)*rr+h*.03*t*t*Math.cos(seed));
 const snow=.68+.075*Math.sin(a*4+seed)+.045*Math.sin(a*9-seed)+.025*Math.sin(a*17+seed*2);
 const altitude=t+crag*.025;
 const base=altitude>snow&&h>650?0xdfe9ec:altitude>.58?0x6e7470:altitude>.32?0x596854:altitude>.16?0x465f43:0x344f38;
-c.set(base);c.offsetHSL(.008*Math.sin(a*5+seed),.025*crag,.045*Math.sin(a*9+j*.63+seed)+.025*Math.sin(i*.42-j*.8));colors.push(c.r,c.g,c.b);}}
+c.set(base);c.offsetHSL(.008*Math.sin(a*5+seed),.025*crag,.035*Math.sin(a*9+j*.63+seed)+.018*Math.sin(a*5-j*.8));colors.push(c.r,c.g,c.b);}}
 for(let j=0;j<rings-1;j++)for(let i=0;i<seg;i++){const a=j*(seg+1)+i,b=a+seg+1;idx.push(a,b,a+1,b,b+1,a+1);}
 const top=pos.length/3;pos.push(h*.035*Math.sin(seed),h,h*.03*Math.cos(seed));c.set(h>650?0xe7eeee:0x737b77);colors.push(c.r,c.g,c.b);
 for(let i=0;i<seg;i++){const a=(rings-1)*(seg+1)+i;idx.push(a,top,a+1);}
-const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();return geo;}
+/* Continue the foot below the surrounding land and water so the open edge is never visible. */
+const skirt=pos.length/3;
+for(let i=0;i<=seg;i++){const k=i*3;pos.push(pos[k]*1.12,-baseDepth,pos[k+2]*1.12);c.set(0x46523e);colors.push(c.r,c.g,c.b);}
+for(let i=0;i<seg;i++){idx.push(skirt+i,i,skirt+i+1,i,i+1,skirt+i+1);}
+const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
+/* The duplicated angular seam must share its lighting normal. */
+const normals=geo.attributes.normal,n=new THREE.Vector3(),v=new THREE.Vector3();
+for(let j=0;j<=rings;j++){const first=j===rings?skirt:j*(seg+1),last=first+seg;n.fromBufferAttribute(normals,first).add(v.fromBufferAttribute(normals,last)).normalize();normals.setXYZ(first,n.x,n.y,n.z);normals.setXYZ(last,n.x,n.y,n.z);}
+return geo;}
 
 /* Collision height field sampled from the actual mountain meshes. makeMountain() adds an angular
    ridge and a radius modulation (the visible base reaches ~1.4·r), so the old r-cone left the
@@ -78,7 +88,7 @@ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float
 const PEAK_MAP_N=192;
 function buildMountainMap(geometry,r){
 const pos=geometry.attributes.position.array,idx=geometry.index.array;
-const R=r*1.45,N=PEAK_MAP_N,cell=2*R/N,data=new Float32Array(N*N).fill(-1e9);
+const R=r*1.65,N=PEAK_MAP_N,cell=2*R/N,data=new Float32Array(N*N).fill(-1e9);
 for(let t=0;t<idx.length;t+=3){
 const ia=idx[t]*3,ib=idx[t+1]*3,ic=idx[t+2]*3;
 const ax=pos[ia],ay=pos[ia+1],az=pos[ia+2],bx=pos[ib],by=pos[ib+1],bz=pos[ib+2],cx=pos[ic],cy=pos[ic+1],cz=pos[ic+2];
@@ -179,14 +189,8 @@ MT_PEAK_MAPS = [];
 mountainRock = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02});
 MT_PEAKS.forEach(([s,lat,r,h],i)=>{const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat,seed=i*1.73+.4;
 const peak=new THREE.Group();peak.position.set(x,MT_Y-3,z);peak.rotation.y=i*.37;mountainGroup.add(peak);
-const m=new THREE.Mesh(makeMountain(r,h,seed),mountainRock);m.castShadow=true;m.receiveShadow=true;peak.add(m);
+const m=new THREE.Mesh(makeMountain(r,h,seed,MT_Y+12),mountainRock);m.castShadow=true;m.receiveShadow=true;peak.add(m);
 MT_PEAK_MAPS.push(Object.assign(buildMountainMap(m.geometry,r),{x,z,cos:Math.cos(i*.37),sin:Math.sin(i*.37)}));
-/* Subtle exposed-rock seams trace the larger gullies down the slopes. */
-for(let seam=0;seam<5;seam++){const a=seam/5*Math.PI*2+seed*.4,pts=[];
-for(let j=0;j<=12;j++){const t=.18+j/12*.68,ang=a+.11*Math.sin(t*7+seed),ridge=1+.17*Math.sin(ang*3+seed)+.105*Math.sin(ang*7-seed)+.055*Math.sin(ang*13+seed*2)+.028*Math.sin(ang*23-seed);
-const rr=r*Math.pow(1-t,.70)*ridge*(1+.035*Math.sin((t*20)*1.7+seam*.7+seed));
-pts.push(V3(Math.cos(ang)*rr,h*t+.12+Math.sin(ang*5+seed)*h*.032*(1-t),Math.sin(ang)*rr));}
-const seamGeo=new THREE.BufferGeometry().setFromPoints(pts),line=new THREE.Line(seamGeo,new THREE.LineBasicMaterial({color:seam%2?0xb5b7a5:0x303b36,transparent:true,opacity:seam%2?.20:.28,depthWrite:false}));peak.add(line);}
 });
 rwTex = canvasTex(512,4096,(g,w,h)=>{
 g.fillStyle='#41484b';g.fillRect(0,0,w,h);
