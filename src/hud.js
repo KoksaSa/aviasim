@@ -73,7 +73,6 @@ const green='#3ddc84',amber='#ffb347',red='#ff4757';
 const sc=clamp(Math.min(HW,HH)/800,.6,1.1),cx=HW/2,cy=HH/2,gTop=cy-58*sc;
 if(S.cam!=='cockpit')hg.globalAlpha=0;
 hg.lineWidth=1.5*sc;hg.font=(13*sc)+'px "Share Tech Mono",monospace';hg.textBaseline='middle';
-/* Civil cockpit: no central reticle, boresight cross, flight-path circle or synthetic runway outline on the glass. */
 hg.shadowColor=green;hg.shadowBlur=5;hg.fillStyle=S.stall||S.overspeed?red:green;
 hg.textAlign='right';hg.font='bold '+(22*sc)+'px "Share Tech Mono",monospace';hg.fillText(Math.round(S.ias),cx-190*sc,cy-12*sc);
 hg.font=(10*sc)+'px "Share Tech Mono",monospace';hg.fillText('IAS • УЗ',cx-190*sc,cy+9*sc);
@@ -83,14 +82,11 @@ hg.font=(10*sc)+'px "Share Tech Mono",monospace';hg.fillText('ВЫСОТА • �
 hg.fillText((S.vsSm*196.85>=0?'+':'')+Math.round(S.vsSm*196.85)+' ФТ/МИН',cx+190*sc,cy+28*sc);
 if(S.radAlt*3.28084<2500){hg.fillStyle=amber;hg.fillText('RA '+Math.round(S.radAlt*3.28084),cx+190*sc,cy+48*sc);}
 hg.shadowBlur=0;hg.textAlign='center';hg.globalAlpha=1;
-/* flight path vector, relative to the moving deck: put it on the touchdown zone and keep it there */
-if(S.cam==='cockpit'&&S.gear&&!S.onDeck&&!S.trapped&&!S.crashed){
-const d=S.vel.clone();if(!isMountain())d.sub(carrier.vel);
-if(d.length()>20){d.normalize();camera.getWorldDirection(_pf);
-if(d.dot(_pf)>.3){const p=d.multiplyScalar(1000).add(camera.position).project(camera);
-const fx=(p.x*.5+.5)*HW,fy=(.5-p.y*.5)*HH,r=9*sc;
-if(fy>0&&fy<HH*.64){hg.save();hg.strokeStyle=green;hg.lineWidth=2*sc;hg.shadowColor='#000';hg.shadowBlur=4;
-hg.beginPath();hg.arc(fx,fy,r,0,Math.PI*2);hg.moveTo(fx-r,fy);hg.lineTo(fx-r*2.6,fy);hg.moveTo(fx+r,fy);hg.lineTo(fx+r*2.6,fy);hg.moveTo(fx,fy-r);hg.lineTo(fx,fy-r*2);hg.stroke();hg.restore();}}}}
+/* Fixed reference mark on the cockpit glass, shared by every mission. */
+if(S.cam==='cockpit'){
+const r=8*sc;hg.save();hg.strokeStyle=green;hg.lineWidth=2*sc;hg.shadowColor=green;hg.shadowBlur=5;
+hg.beginPath();hg.arc(cx,cy,r,0,Math.PI*2);hg.moveTo(cx-r,cy);hg.lineTo(cx-r*2.5,cy);
+hg.moveTo(cx+r,cy);hg.lineTo(cx+r*2.5,cy);hg.moveTo(cx,cy-r);hg.lineTo(cx,cy-r*1.9);hg.stroke();hg.restore();}
 /* Glideslope and course are shown by the PFD scales (from 8.5 km) and ND; wind is on the ND. Only mission intercept guidance stays on the HUD, below the combiner glass. */
 if(S.mission&&!S.missionCaptured){const mi=missionInfo();hg.fillStyle=amber;hg.font='bold '+(16*sc)+'px "Share Tech Mono",monospace';
 hg.fillText('ПЕРЕХВАТ • КУРС '+String(Math.round(mi.hdg)).padStart(3,'0')+'°  •  ТОЧКА '+(mi.hd/1000).toFixed(1)+' КМ  •  ВЫСОТА '+Math.round(mi.target.y*3.28084)+' ФТ',cx,cy+72*sc);}
