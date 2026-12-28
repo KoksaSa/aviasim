@@ -1,7 +1,7 @@
 /* AZURA 217 — телефонный пульт.
    Отдельная страница: MQTT-брокер, калибровка deviceorientation и отправка наклона в игру. */
 
-const BROKER = 'wss://broker.emqx.io:8084/mqtt';
+const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 const MQTT_ESM = 'https://unpkg.com/mqtt/dist/mqtt.esm.js';
 const ROOM_RE = /^[A-Z0-9]{6}$/;
 const CAL_MS = 1500;

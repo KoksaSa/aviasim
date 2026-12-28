@@ -5,7 +5,7 @@
 import {$,clamp} from './config.js';
 import {S} from './state.js';
 
-const BROKER='wss://broker.emqx.io:8084/mqtt';
+const BROKER='wss://broker.hivemq.com:8884/mqtt';
 const MQTT_ESM='https://unpkg.com/mqtt/dist/mqtt.esm.js';
 const QR_API='https://api.qrserver.com/v1/create-qr-code/?size=300x300&qzone=1&color=04101c&bgcolor=ffffff&data=';
 const ROOM_CHARS='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
