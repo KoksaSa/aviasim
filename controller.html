@@ -139,10 +139,10 @@ footer{margin-top:auto;padding:14px 4px 0;text-align:center;font-family:ui-monos
     <section class="screen" id="scrConnect">
       <div class="room-line">Комната <b id="roomCode">------</b></div>
       <h1>Телефон —<br><b>штурвал</b></h1>
-      <p class="lead">Управляйте самолётом наклоном телефона. На компьютере клавиатура продолжит работать параллельно.</p>
+      <p class="lead">Управляйте самолётом движением штурвала. На компьютере клавиатура продолжит работать параллельно.</p>
       <ul class="step-list">
-        <li><em>1</em><span>Держите телефон <b>вертикально</b>, экраном к себе.</span></li>
-        <li><em>2</em><span>После подключения не двигайтесь <b>1,5 секунды</b>, затем покажите наклон для <b>тангажа</b> и <b>крена</b> — настроим чувствительность.</span></li>
+        <li><em>1</em><span>Закрепите телефон на штурвале экраном к себе или держите его вертикально.</span></li>
+        <li><em>2</em><span>После подключения не двигайте штурвал <b>1,5 секунды</b>, затем по очереди доведите его до <b>крайних положений</b> тангажа и крена.</span></li>
         <li><em>3</em><span>Готово: переходите к компьютеру и запускайте полёт.</span></li>
       </ul>
       <button class="btn primary" id="btnConnect" type="button">Подключиться</button>
@@ -154,8 +154,8 @@ footer{margin-top:auto;padding:14px 4px 0;text-align:center;font-family:ui-monos
       <div class="dial" id="calDial">
         <div class="dial-inner"><b id="calCount">1.5</b><small>секунды</small></div>
       </div>
-      <h1>Держи телефон ровно,<br><b>как руль</b></h1>
-      <p class="lead" id="calLead">Запоминаем нулевое положение. Держите телефон так, как вам удобно им управлять, и не двигайтесь.</p>
+      <h1>Поставь штурвал<br><b>в нейтраль</b></h1>
+      <p class="lead" id="calLead">Телефон на штурвале не должен двигаться 1,5 секунды — запомним нулевое положение.</p>
       <div class="error" id="calError" role="alert" hidden></div>
       <button class="btn secondary" id="btnCalRepeat" type="button" hidden>Повторить</button>
       <button class="btn ghost" id="btnCalCancel" type="button">Отмена</button>
@@ -165,10 +165,10 @@ footer{margin-top:auto;padding:14px 4px 0;text-align:center;font-family:ui-monos
       <div class="dial" id="tuneDial">
         <div class="dial-inner"><b id="tuneCount">2.5</b><small>секунды</small></div>
       </div>
-      <div class="substep" id="tuneStep">ШАГ 1 ИЗ 2</div>
-      <h1 id="tuneTitle">Чувствительность:<br><b>тангаж</b></h1>
-      <p class="lead" id="tuneLead">Наклони телефон вперёд и назад до положения, которое должно быть максимальным тангажом.</p>
-      <p class="fine" id="tuneValue">Максимальный наклон: 0°</p>
+      <div class="substep" id="tuneStep">ШАГ 1 ИЗ 4</div>
+      <h1 id="tuneTitle">Тангаж:<br><b>от себя</b></h1>
+      <p class="lead" id="tuneLead">Доведи штурвал до упора от себя и удерживай 2,5 секунды. Запоминаем крайнее положение.</p>
+      <p class="fine" id="tuneValue">Отклонение от центра: 0°</p>
       <div class="error" id="tuneError" role="alert" hidden></div>
       <button class="btn secondary" id="btnTuneRepeat" type="button" hidden>Повторить</button>
       <button class="btn ghost" id="btnTuneSkip" type="button">Пропустить</button>
@@ -178,7 +178,7 @@ footer{margin-top:auto;padding:14px 4px 0;text-align:center;font-family:ui-monos
       <div class="badge" id="linkBadge"><i></i><span id="linkText">Связь есть</span></div>
       <h1>Готово</h1>
       <div class="ready-next" role="note">Теперь перейдите к компьютеру и запустите миссию</div>
-      <p class="lead">Наклоняйте телефон плавно. Экран оставьте открытым — клавиатура на компьютере тоже работает.</p>
+      <p class="lead">Двигай штурвал плавно. Экран оставьте открытым — клавиатура на компьютере тоже работает.</p>
       <div class="axes" aria-label="Текущие наклоны">
         <div class="axis">
           <div class="axis-head"><span>Тангаж</span><output id="pitchVal">0.00</output></div>
@@ -189,10 +189,10 @@ footer{margin-top:auto;padding:14px 4px 0;text-align:center;font-family:ui-monos
           <div class="track" id="rollTrack"><i id="rollFill"></i></div>
         </div>
       </div>
-      <p class="fine" id="sensInfo">Чувствительность: тангаж 30° • крен 45° (больше — плавнее)</p>
+      <p class="fine" id="sensInfo">Ход: тангаж −30°/+30° • крен −45°/+45°</p>
       <div class="actions">
         <button class="btn secondary" id="btnRecal" type="button">Калибровать</button>
-        <button class="btn secondary" id="btnSens" type="button" title="Настроить чувствительность" aria-label="Настроить чувствительность">Чувствительность</button>
+        <button class="btn secondary" id="btnSens" type="button" title="Крайние положения штурвала" aria-label="Крайние положения штурвала">Крайние положения</button>
         <button class="btn danger" id="btnStop" type="button">Стоп</button>
       </div>
       <p class="fine">Если положить телефон или убрать его в карман — управление не сломается: игра <b>плавно вернёт руль в ноль</b>.</p>

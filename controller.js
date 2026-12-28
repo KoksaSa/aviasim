@@ -9,15 +9,28 @@ const TUNE_MS = 2500;
 const SENSOR_WAIT_MS = 4000;
 const PHONE_SEND_GATE_MS = 32; // ~30 Hz; the game extrapolates the remaining latency
 const HEARTBEAT_MS = 1000;
-const DEAD = 2;
-/* Degrees from neutral for full deflection. Bigger = gentler. Roll is gentler by default. */
-const PITCH_RANGE_DEFAULT = 30;
-const ROLL_RANGE_DEFAULT = 45;
-const MIN_RANGE = 8;
-const MAX_RANGE = 70;
-const MIN_TUNE_ANGLE = 6;
-const RANGE_KEY_P = 'azura217.controller.pitchRange.v1';
-const RANGE_KEY_R = 'azura217.controller.rollRange.v1';
+const DEAD_MIN = 0.35;
+const DEAD_MAX = 2;
+const DEAD_FRACTION = 0.02;
+const MIN_ENDPOINT = 2;
+const MAX_ENDPOINT = 80;
+/* Axis limits are magnitudes from neutral. pitch.neg = shaft away, pitch.pos = shaft toward the pilot;
+   roll.neg = left, roll.pos = right. sign flips the raw phone axis if the mount is reversed. */
+const PITCH_DEFAULT = {sign: 1, neg: 30, pos: 30};
+const ROLL_DEFAULT = {sign: 1, neg: 45, pos: 45};
+const PITCH_AXIS_KEY = 'azura217.controller.pitchAxis.v2';
+const ROLL_AXIS_KEY = 'azura217.controller.rollAxis.v2';
+const PITCH_LEGACY_KEY = 'azura217.controller.pitchRange.v1';
+const ROLL_LEGACY_KEY = 'azura217.controller.rollRange.v1';
+
+/* Four extreme stick positions. Each stage is captured separately so the response can be asymmetric. */
+const ENDPOINT_STAGES = {
+  pitchPush: {axis: 'pitch', title: 'Тангаж:<br><b>от себя</b>', lead: 'Доведи штурвал до упора от себя и удерживай 2,5 секунды. Запоминаем крайнее положение.'},
+  pitchPull: {axis: 'pitch', title: 'Тангаж:<br><b>на себя</b>', lead: 'Доведи штурвал до упора на себя и удерживай 2,5 секунды. Запоминаем крайнее положение.'},
+  rollLeft: {axis: 'roll', title: 'Крен:<br><b>влево</b>', lead: 'Доведи штурвал до упора влево и удерживай 2,5 секунды. Запоминаем крайнее положение.'},
+  rollRight: {axis: 'roll', title: 'Крен:<br><b>вправо</b>', lead: 'Доведи штурвал до упора вправо и удерживай 2,5 секунды. Запоминаем крайнее положение.'},
+};
+const ENDPOINT_ORDER = ['pitchPush', 'pitchPull', 'rollLeft', 'rollRight'];
 
 const PATTERNS = {
   hit: [80],
@@ -66,9 +79,10 @@ let calStage = 'zero';
 let calStart = 0;
 let calSamples = 0;
 let calSumSinB = 0, calSumCosB = 0, calSumSinG = 0, calSumCosG = 0;
-let tuneStart = 0, tuneSamples = 0, tuneMax = 0;
+let tuneStart = 0, tuneSamples = 0, tuneExtreme = 0;
+let endpointTemp = {pitchPush: null, pitchPull: null, rollLeft: null, rollRight: null};
 let beta0 = 0, gamma0 = 0;
-let pitchRange = PITCH_RANGE_DEFAULT, rollRange = ROLL_RANGE_DEFAULT;
+let pitchAxis = {...PITCH_DEFAULT}, rollAxis = {...ROLL_DEFAULT};
 let autoTunePending = true;
 let smoothPitch = 0, smoothRoll = 0;
 let heartbeatTimer = 0;
@@ -120,32 +134,48 @@ function hideTuneError() {
   el.btnTuneRepeat.hidden = true;
 }
 
-function loadStoredRange(key, fallback) {
+function validAxisSetting(axis) {
+  return !!axis
+    && (axis.sign === 1 || axis.sign === -1)
+    && Number.isFinite(axis.neg) && Number.isFinite(axis.pos)
+    && axis.neg >= MIN_ENDPOINT && axis.pos >= MIN_ENDPOINT
+    && axis.neg <= MAX_ENDPOINT && axis.pos <= MAX_ENDPOINT;
+}
+
+function loadAxisSetting(key, fallback, legacyKey) {
   try {
     const raw = localStorage.getItem(key);
-    if (raw === null) return {value: fallback, stored: false};
-    const value = Number(raw);
-    if (Number.isFinite(value) && value >= MIN_RANGE && value <= MAX_RANGE) return {value, stored: true};
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      if (validAxisSetting(parsed)) return {value: {sign: parsed.sign, neg: parsed.neg, pos: parsed.pos}, stored: true};
+    }
   } catch (err) { /* storage may be unavailable */ }
-  return {value: fallback, stored: false};
-}
-
-const storedPitch = loadStoredRange(RANGE_KEY_P, PITCH_RANGE_DEFAULT);
-const storedRoll = loadStoredRange(RANGE_KEY_R, ROLL_RANGE_DEFAULT);
-pitchRange = storedPitch.value;
-rollRange = storedRoll.value;
-autoTunePending = !(storedPitch.stored && storedRoll.stored);
-
-function saveRangeSettings() {
   try {
-    localStorage.setItem(RANGE_KEY_P, String(Math.round(pitchRange * 10) / 10));
-    localStorage.setItem(RANGE_KEY_R, String(Math.round(rollRange * 10) / 10));
+    const legacy = Number(localStorage.getItem(legacyKey));
+    if (Number.isFinite(legacy) && legacy >= MIN_ENDPOINT && legacy <= MAX_ENDPOINT) {
+      return {value: {sign: 1, neg: legacy, pos: legacy}, stored: false};
+    }
+  } catch (err) { /* old format is optional */ }
+  return {value: {...fallback}, stored: false};
+}
+
+const storedPitchAxis = loadAxisSetting(PITCH_AXIS_KEY, PITCH_DEFAULT, PITCH_LEGACY_KEY);
+const storedRollAxis = loadAxisSetting(ROLL_AXIS_KEY, ROLL_DEFAULT, ROLL_LEGACY_KEY);
+pitchAxis = storedPitchAxis.value;
+rollAxis = storedRollAxis.value;
+autoTunePending = !(storedPitchAxis.stored && storedRollAxis.stored);
+
+function saveAxisSettings() {
+  try {
+    localStorage.setItem(PITCH_AXIS_KEY, JSON.stringify(pitchAxis));
+    localStorage.setItem(ROLL_AXIS_KEY, JSON.stringify(rollAxis));
   } catch (err) { /* storage may be unavailable */ }
 }
 
-function updateSensitivityInfo() {
+function updateAxisInfo() {
   if (!el.sensInfo) return;
-  el.sensInfo.textContent = 'Чувствительность: тангаж ' + Math.round(pitchRange) + '° • крен ' + Math.round(rollRange) + '° (больше — плавнее)';
+  el.sensInfo.textContent = 'Ход: тангаж −' + Math.round(pitchAxis.neg) + '°/+' + Math.round(pitchAxis.pos)
+    + '° • крен −' + Math.round(rollAxis.neg) + '°/+' + Math.round(rollAxis.pos) + '°';
 }
 
 function sensorProblem() {
@@ -261,10 +291,16 @@ function angleDelta(value, zero) {
   return ((value - zero + 540) % 360) - 180;
 }
 
-function normalize(value, range) {
-  if (Math.abs(value) < DEAD) return 0;
-  const n = (Math.abs(value) - DEAD) / Math.max(1, range - DEAD);
-  return Math.sign(value) * Math.min(1, n);
+function axisDead(axis) {
+  return Math.max(DEAD_MIN, Math.min(DEAD_MAX, (axis.neg + axis.pos) * DEAD_FRACTION));
+}
+
+/* The dead zone scales with travel: a ±10° pitch shaft must not lose 20% of its range. */
+function normalizeAxis(delta, axis) {
+  const dead = axisDead(axis);
+  if (Math.abs(delta) < dead) return 0;
+  if (delta > 0) return Math.min(1, (delta - dead) / Math.max(0.1, axis.pos - dead));
+  return -Math.min(1, (-delta - dead) / Math.max(0.1, axis.neg - dead));
 }
 
 function updateAxes(pitch, roll) {
@@ -289,7 +325,7 @@ function onOrientation(event) {
         calSamples = 0;
         calSumSinB = calSumCosB = calSumSinG = calSumCosG = 0;
         hideCalError();
-        el.calLead.textContent = 'Запоминаем нулевое положение. Держите телефон так, как вам удобно им управлять, и не двигайтесь.';
+        el.calLead.textContent = 'Телефон на штурвале не должен двигаться 1,5 секунды — запомним нулевое положение.';
         clearTimeout(sensorTimer);
         sensorTimer = 0;
       }
@@ -302,19 +338,23 @@ function onOrientation(event) {
     if (!tuneStart) {
       tuneStart = now;
       tuneSamples = 0;
-      tuneMax = 0;
+      tuneExtreme = 0;
       hideTuneError();
       clearTimeout(sensorTimer);
       sensorTimer = 0;
     }
-    const value = calStage === 'pitch' ? angleDelta(beta, beta0) : angleDelta(gamma, gamma0);
-    tuneMax = Math.max(tuneMax, Math.abs(value));
+    const stage = ENDPOINT_STAGES[calStage];
+    if (!stage) return;
+    const value = stage.axis === 'pitch' ? angleDelta(beta, beta0) : angleDelta(gamma, gamma0);
+    if (Math.abs(value) > Math.abs(tuneExtreme)) tuneExtreme = value;
     tuneSamples++;
     return;
   }
   if (state !== 'ready') return;
-  smoothPitch += (normalize(angleDelta(beta, beta0), pitchRange) - smoothPitch) * 0.5;
-  smoothRoll += (normalize(angleDelta(gamma, gamma0), rollRange) - smoothRoll) * 0.5;
+  const pitchDelta = pitchAxis.sign * angleDelta(beta, beta0);
+  const rollDelta = rollAxis.sign * angleDelta(gamma, gamma0);
+  smoothPitch += (normalizeAxis(pitchDelta, pitchAxis) - smoothPitch) * 0.5;
+  smoothRoll += (normalizeAxis(rollDelta, rollAxis) - smoothRoll) * 0.5;
   updateAxes(smoothPitch, smoothRoll);
 }
 
@@ -343,7 +383,7 @@ function updateStageUi() {
   const progress = Math.min(1, elapsed / TUNE_MS);
   el.tuneDial.style.setProperty('--p', (progress * 100).toFixed(1));
   el.tuneCount.textContent = Math.max(0, (TUNE_MS - elapsed) / 1000).toFixed(1);
-  el.tuneValue.textContent = 'Максимальный наклон: ' + Math.round(tuneMax) + '°';
+  el.tuneValue.textContent = 'Отклонение от центра: ' + Math.abs(Math.round(tuneExtreme)) + '°';
   if (progress >= 1) finishTuneStage();
 }
 
@@ -356,7 +396,7 @@ function finishZeroCalibration() {
   smoothRoll = 0;
   updateAxes(0, 0);
   if (autoTunePending) {
-    enterStage('pitch');
+    startEndpointCalibration();
     return;
   }
   finishReady();
@@ -365,17 +405,40 @@ function finishZeroCalibration() {
 function finishTuneStage() {
   if (state !== 'calibrating' || calStage === 'zero') return;
   stopStageTimers();
-  const axis = calStage;
-  if (tuneSamples && tuneMax >= MIN_TUNE_ANGLE) {
-    const measured = Math.min(MAX_RANGE, Math.max(MIN_RANGE, tuneMax));
-    if (axis === 'pitch') pitchRange = measured;
-    else rollRange = measured;
-  }
-  if (axis === 'pitch') {
-    enterStage('roll');
+  const stage = ENDPOINT_STAGES[calStage];
+  if (!stage) return;
+  if (!tuneSamples || Math.abs(tuneExtreme) < MIN_ENDPOINT) {
+    showTuneError('Ход не зафиксирован. Доведи штурвал до упора и удерживай 2,5 секунды, затем нажми «Повторить».');
     return;
   }
-  saveRangeSettings();
+  if (Math.abs(tuneExtreme) > MAX_ENDPOINT) {
+    showTuneError('Слишком большой наклон для крайнего положения. Проверь закрепление телефона и повтори замер.');
+    return;
+  }
+  const opposite = value => Number.isFinite(value) && value * tuneExtreme < 0;
+  if (calStage === 'pitchPull' && !opposite(endpointTemp.pitchPush)) {
+    showTuneError('Направления тангажа не различаются. Проверь закрепление телефона и повтори замер «на себя».');
+    return;
+  }
+  if (calStage === 'rollRight' && !opposite(endpointTemp.rollLeft)) {
+    showTuneError('Направления крена не различаются. Проверь закрепление телефона и повтори замер «вправо».');
+    return;
+  }
+  endpointTemp[calStage] = tuneExtreme;
+  const index = ENDPOINT_ORDER.indexOf(calStage);
+  if (index < ENDPOINT_ORDER.length - 1) {
+    enterStage(ENDPOINT_ORDER[index + 1]);
+    return;
+  }
+  const pitchPull = endpointTemp.pitchPull, pitchPush = endpointTemp.pitchPush;
+  const rollLeft = endpointTemp.rollLeft, rollRight = endpointTemp.rollRight;
+  if (!(pitchPull && pitchPush && rollLeft && rollRight)) {
+    showTuneError('Не удалось собрать все четыре крайние точки. Пройди калибровку ещё раз.');
+    return;
+  }
+  pitchAxis = {sign: Math.sign(pitchPull), neg: Math.abs(pitchPush), pos: Math.abs(pitchPull)};
+  rollAxis = {sign: Math.sign(rollRight), neg: Math.abs(rollLeft), pos: Math.abs(rollRight)};
+  saveAxisSettings();
   finishReady();
 }
 
@@ -391,7 +454,7 @@ function finishReady() {
   showScreen('ready');
   refreshNetworkUi();
   setBadge(sourceConnected);
-  updateSensitivityInfo();
+  updateAxisInfo();
   publish({type: 'ready'});
   startSending();
 }
@@ -424,7 +487,7 @@ function enterStage(stage) {
   calSamples = 0;
   tuneStart = 0;
   tuneSamples = 0;
-  tuneMax = 0;
+  tuneExtreme = 0;
   smoothPitch = 0;
   smoothRoll = 0;
   updateAxes(0, 0);
@@ -435,18 +498,14 @@ function enterStage(stage) {
     el.calLead.textContent = 'Ищем датчик наклона…';
     showScreen('calibrate');
   } else {
+    const endpoint = ENDPOINT_STAGES[stage];
+    if (!endpoint) return;
     el.tuneDial.style.setProperty('--p', 0);
     el.tuneCount.textContent = '…';
-    el.tuneValue.textContent = 'Максимальный наклон: 0°';
-    if (stage === 'pitch') {
-      el.tuneStep.textContent = 'ШАГ 1 ИЗ 2';
-      el.tuneTitle.innerHTML = 'Чувствительность:<br><b>тангаж</b>';
-      el.tuneLead.textContent = 'Наклони телефон вперёд и назад до положения, которое должно быть максимальным тангажом. Держи 2,5 секунды.';
-    } else {
-      el.tuneStep.textContent = 'ШАГ 2 ИЗ 2';
-      el.tuneTitle.innerHTML = 'Чувствительность:<br><b>крен</b>';
-      el.tuneLead.textContent = 'Теперь наклони телефон влево и вправо до положения, которое должно быть максимальным креном. Больше размах — плавнее отклик.';
-    }
+    el.tuneValue.textContent = 'Отклонение от центра: 0°';
+    el.tuneStep.textContent = 'ШАГ ' + (ENDPOINT_ORDER.indexOf(stage) + 1) + ' ИЗ ' + ENDPOINT_ORDER.length;
+    el.tuneTitle.innerHTML = endpoint.title;
+    el.tuneLead.textContent = endpoint.lead;
     showScreen('tune');
   }
   attachOrientation();
@@ -461,17 +520,16 @@ function beginCalibration(auto = false) {
   enterStage('zero');
 }
 
-function startSensitivity() {
+function startEndpointCalibration() {
   if (state !== 'ready' && state !== 'calibrating') return;
-  autoTunePending = false;
-  enterStage('pitch');
+  endpointTemp = {pitchPush: null, pitchPull: null, rollLeft: null, rollRight: null};
+  enterStage(ENDPOINT_ORDER[0]);
 }
 
-function skipSensitivity() {
+function skipEndpointCalibration() {
   if (state !== 'calibrating' || calStage === 'zero') return;
-  autoTunePending = false;
   stopStageTimers();
-  saveRangeSettings();
+  saveAxisSettings();
   finishReady();
 }
 
@@ -686,7 +744,7 @@ el.btnRecal.addEventListener('click', () => {
 
 el.btnSens.addEventListener('click', () => {
   if (state !== 'ready') return;
-  startSensitivity();
+  startEndpointCalibration();
 });
 
 el.btnStop.addEventListener('click', () => {
@@ -708,7 +766,7 @@ el.btnTuneRepeat.addEventListener('click', () => {
 });
 
 el.btnTuneSkip.addEventListener('click', () => {
-  skipSensitivity();
+  skipEndpointCalibration();
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -727,4 +785,4 @@ if (!roomOk) {
   setNet('', 'НЕТ СВЯЗИ');
   refreshNetworkUi();
 }
-updateSensitivityInfo();
+updateAxisInfo();
