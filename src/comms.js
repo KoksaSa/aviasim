@@ -374,8 +374,13 @@ f.style.clipPath=bolt&&S.cam==='cockpit'?'inset(0 0 34% 0)':'none';
 f.style.background=color;f.style.transition='none';f.style.opacity=bolt?op*.45:op;
 requestAnimationFrame(()=>{f.style.transition=bolt?'opacity .35s':'opacity .8s';f.style.opacity=0;});}
 let waveT=0;
-function flashWave(){waveT=3;
-radio('ПОСАДКА','Двести семнадцатый, отбой посадки, отбой!','217, wave off!','warn');}
+/* reasons for a wave-off: the tower names the cause in the radio call */
+const WO_EN={'ШАССИ НЕ ВЫПУЩЕНО':'gear not down','ЗАКРЫЛКИ НЕ В ПОСАДОЧНОМ':'flaps not in landing setting','КРЮК НЕ ВЫПУЩЕН':'hook not down','СЛИШКОМ НИЗКО':'too low','СЛИШКОМ ВЫСОКО':'too high','ПРАВЕЕ ОСИ':'right of centreline','ЛЕВЕЕ ОСИ':'left of centreline','СКОРОСТЬ ВЕЛИКА':'too fast','СКОРОСТЬ МАЛА':'too slow','СЛИШКОМ БЫСТРОЕ СНИЖЕНИЕ':'sink rate'};
+/* reason comes from the automatic wave-off; a bolter or the pilot's own go-around already made its call */
+function flashWave(reason){waveT=3;
+if(!reason)return;
+const tower=isMountain()?'ВЫШКА':'ПОСАДКА',en=WO_EN[reason]||'';
+radio(tower,'Двести семнадцатый, отбой посадки: '+reason.toLowerCase()+'. Уходите на второй круг.',en?'217, wave off, '+en+'.':'217, wave off!','warn');}
 
 /* ---------- callouts ---------- */
 function showCallout(txt,warn=false){
@@ -399,7 +404,7 @@ const why=!S.gear?'ШАССИ НЕ ВЫПУЩЕНО':S.flaps!==2?'ЗАКРЫЛК
 if(!why)S.callouts.woT=undefined;
 else{if(S.callouts.woT===undefined)S.callouts.woT=S.time;
 if(S.time-S.callouts.woT>=(along>-300?.5:1)){S.callouts.wo=why;
-RADIO.queue.length=0;stopSpeech();flashWave(); /* the wave-off jumps the radio queue */
+RADIO.queue.length=0;stopSpeech();flashWave(why); /* the wave-off jumps the radio queue */
 showCallout('УХОД: '+why,true);if(!RADIO.on)speakRu('Уходите на второй круг');}}}
 const list=[[500,'ПЯТЬСОТ','Пятьсот'],[200,'МИНИМУМЫ','Минимумы'],[100,'СТО','Сто'],[50,'ПЯТЬДЕСЯТ','Пятьдесят'],[40,'СОРОК','Сорок'],[30,'ТРИДЦАТЬ','Тридцать'],[20,'ДВАДЦАТЬ','Двадцать'],[10,'ДЕСЯТЬ','Десять']];
 for(const [ft,txt,sp] of list){
