@@ -2,7 +2,7 @@
    Отдельная страница: MQTT-брокер, калибровка deviceorientation и отправка наклона в игру. */
 
 const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
-const MQTT_ESM = 'https://unpkg.com/mqtt/dist/mqtt.esm.js';
+const MQTT_ESM = 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.esm.js';
 const ROOM_RE = /^[A-Z0-9]{6}$/;
 const CAL_MS = 1500;
 const SENSOR_WAIT_MS = 4000;
@@ -115,7 +115,12 @@ function refreshNetworkUi() {
 
 function loadMqtt() {
   if (!libPromise) {
-    libPromise = import(MQTT_ESM).catch(err => {
+    libPromise = import(MQTT_ESM).then(mod => {
+      /* mqtt@5.10.1 exposes only a default object; newer builds export connect as a named binding. */
+      const lib = mod && mod.connect ? mod : mod && mod.default;
+      if (!lib || typeof lib.connect !== 'function') throw new Error('MQTT.js: connect() недоступен');
+      return lib;
+    }).catch(err => {
       libPromise = null;
       throw err;
     });

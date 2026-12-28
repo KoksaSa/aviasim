@@ -6,6 +6,7 @@ import {GEAR_H,sternW,axWorld,axRight,course} from './carrier.js';
 import {readControls,syncPanel} from './controls.js';
 import {say,radio} from './comms.js';
 import {scene} from './render.js';
+import {courseResult} from './course.js';
 import {crashAir,resetFlight,thrustN} from './flight.js';
 
 const KT=1.94384;
@@ -107,6 +108,7 @@ show('<b>НАБОР ВЫСОТЫ</b><br>V2 '+t.v2+' • сейчас '+Math.roun
 if(h>=3000){t.phase='done';
 if(!t.gearUp)t.notes.push('Шасси так и не убраны.');
 if(!t.flapsUp)t.notes.push('Закрылки не убраны.');
+courseResult(Math.max(0,100-t.notes.length*15));
 finish('ВЗЛЁТ ВЫПОЛНЕН • '+Math.max(0,100-t.notes.length*15)+'/100',t.notes.length?t.notes:['Все действия по порядку.']);}}
 
 function finish(title,lines){

@@ -1,6 +1,9 @@
 import {$,LB_KEY,REF,clamp} from './config.js';
 import {S,MT_LEN,isMountain,missionDef} from './state.js';
 import {syncPanel} from './controls.js';
+import {pilotName} from './pilot.js';
+import {courseResult} from './course.js';
+import {checklistPenalty,checklistText} from './checklist.js';
 import {gatePenalty,debriefText,renderDebrief} from './debrief.js';
 import {RADIO,stopSpeech,say} from './comms.js';
 import {vibratePhone} from './phone-link.js';
@@ -34,15 +37,18 @@ tr.className=(r.src==='you'?'you ':'')+(r.id===lbNewId?'new':'');
 const d=new Date(r.ts);
 const ds=String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
 tr.innerHTML='<td class="rk">'+(i+1)+'</td>'+
-'<td>'+r.name+'<span class="badge '+(r.src==='you'?'you':'ref')+'">'+(r.src==='you'?'ВЫ':'ЭТАЛОН')+'</span><span class="badge '+(r.mode==='auto'?'auto':'man')+'">'+(r.mode==='auto'?'АП':'ВРУЧН.')+'</span></td>'+
+'<td>'+r.name+'<span class="badge '+(r.src==='you'?'you':'ref')+'">'+(r.src==='you'?(r.name.startsWith(pilotName()+' •')?'ВЫ':'ИГРОК'):'ЭТАЛОН')+'</span><span class="badge '+(r.mode==='auto'?'auto':'man')+'">'+(r.mode==='auto'?'АП':'ВРУЧН.')+'</span></td>'+
 '<td class="sc '+gradeCls(r.score)+'">'+r.score+'</td>'+
 '<td>'+(r.wire===0?'ГОРЫ':'№'+r.wire)+'</td><td>'+r.sink.toFixed(2)+'</td>'+
 '<td class="hideSm">'+Math.round(r.speed)+'</td><td class="hideSm">'+Math.abs(r.lat).toFixed(1)+' м</td>'+
 '<td class="hideSm">'+Math.round(r.wind*1.94384)+' уз</td><td class="hideSm">'+ds+'</td>';
 body.appendChild(tr);});}
 
+document.addEventListener('pilotchange',()=>{updateBriefRecord();renderBoard();});
+document.addEventListener('pilotrename',()=>{const r=BOARD.find(x=>x.id===lbNewId);
+if(r&&$('result').classList.contains('show')){r.name=pilotName()+' • AZ-217';saveBoard();}renderBoard();updateBriefRecord();});
 function updateBriefRecord(){
-const b=bestOf('all'),m=bestOf('mine');
+const b=bestOf('all'),m=BOARD.filter(r=>r.src==='you'&&r.name.startsWith(pilotName()+' •')).sort((x,y)=>y.score-x.score)[0];
 $('briefRecord').textContent=b?('🏆 Рекорд эскадрильи: '+b.score+'/100 • '+b.name+(m?('   |   Ваш лучший: '+m.score+'/100'):'   |   Ваших записей пока нет')):'';}
 
 export function initLeaderboard(){
@@ -73,7 +79,7 @@ if(!S.touch)return{score:0,grade:'НЕТ ОЦЕНКИ',cls:'bad',lso:'«Захо
 const mountain=isMountain(),wire=mountain?0:S.trapWire+1;
 const gsRMS=S.gsSamples?Math.sqrt(S.gsSum/S.gsSamples):0;
 let score=100-(mountain?0:Math.abs(wire-3)*9)-Math.max(0,S.touch.sink-(mountain?1.8:3.2))*7-Math.abs(S.touch.lat)*1.2-Math.abs(S.touch.speed-121)*.35-gsRMS*18-(S.touch.sink>(mountain?3.2:4.6)?8:0)-S.bounces*8;
-score=Math.round(clamp(score-gatePenalty(),0,100));
+score=Math.round(clamp(score-gatePenalty()-checklistPenalty(),0,100));
 let grade,cls,lso;
 if(score>=90){grade='ОТЛИЧНО';cls='good';lso=mountain?'«Точно в зоне касания, по осевой. Отличная посадка на горном аэродроме».':'«В глиссаде, по центру, у цели. Образцовый заход, двести семнадцатый».';}
 else if(score>=75){grade='ХОРОШО';cls='good';lso='«Хороший заход. Небольшие отклонения — засчитано».';}
@@ -125,12 +131,13 @@ items.push(
 ['МАКС. G',S.maxG.toFixed(1)+'<small> g</small>','Плавно, около 1 g',S.maxG>2?'Смягчите движения штурвала.':'',level(S.maxG<=2,S.maxG<=3)],
 ['МИН. G',(S.minG<9?S.minG:0).toFixed(1)+'<small> g</small>','Около 1 g',S.minG<.5?'Избегайте резкого отклонения штурвала от себя.':'',level(S.minG>=.5,S.minG>=0)]);
 const prevBest=bestOf('all');
-const rec={id:'u'+Date.now(),ts:Date.now(),name:'ВЫ • AZ-217',src:'you',score:gi.score,grade:gi.grade,
-wire:gi.wire,sink:S.touch.sink,speed:S.touch.speed,lat:S.touch.lat,mode:'manual',wind:S.wind,sea:S.sea};
+const rec={id:'u'+Date.now(),ts:Date.now(),name:pilotName()+' • AZ-217',src:'you',score:gi.score,grade:gi.grade,
+wire:gi.wire,sink:S.touch.sink,speed:S.touch.speed,lat:S.touch.lat,mode:S.ap?'auto':'manual',wind:S.wind,sea:S.sea};
 addRecord(rec);lbNewId=rec.id;
 if(!prevBest||gi.score>prevBest.score)$('resRecordNote').classList.add('show');
 lbFilter='all';$('lbFilter').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.f==='all'));
 lbSort='score';$('lbSort').value='score';
+courseResult(gi.score,!!S.ap);
 }else{
 items.push(['ПРИЧИНА','<small style="font-size:12px">'+S.crashReason+'</small>'],
 ['МАКС. +G',S.maxG.toFixed(1)+'<small> g</small>'],['МИН. −G',(S.minG<9?S.minG:0).toFixed(1)+'<small> g</small>'],
@@ -150,7 +157,7 @@ ok?'РЕЗУЛЬТАТ: '+(mountain?'ПОСАДКА И ОСТАНОВКА':'ЗА
 ok?(mountain?'Полоса: 26 • длина 1800 м':'Трос: №'+gi.wire):'',ok?'Вертикальная скорость: '+S.touch.sink.toFixed(2)+' м/с':'',
 ok?'Скорость касания: '+S.touch.speed.toFixed(0)+' уз':'',ok?'Отклонение от осевой: '+Math.abs(S.touch.lat).toFixed(1)+' м':'',
 ok?'Глиссада RMS: '+(gi.gsRMS||0).toFixed(2)+'°':'',ok?'Пробег: '+S.runout.toFixed(0)+' м':'',
-'Макс. +G: '+S.maxG.toFixed(2),'Мин. −G: '+(S.minG<9?S.minG:0).toFixed(2),'Подскоков: '+S.bounces,...debriefText(),'','СТЕНОГРАММА РАДИООБМЕНА:'];
+'Макс. +G: '+S.maxG.toFixed(2),'Мин. −G: '+(S.minG<9?S.minG:0).toFixed(2),'Подскоков: '+S.bounces,...debriefText(),...checklistText(),'','СТЕНОГРАММА РАДИООБМЕНА:'];
 [...$('radioLog').children].forEach(el=>{
 const t=el.querySelector('.rt')?.textContent||'';const s=el.querySelector('.rs')?.textContent||'';
 const e=el.querySelector('.re')?.textContent||'';lines.push('['+t+'] '+s+': '+e);});

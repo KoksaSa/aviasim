@@ -6,7 +6,7 @@ import {$,clamp} from './config.js';
 import {S} from './state.js';
 
 const BROKER='wss://broker.hivemq.com:8884/mqtt';
-const MQTT_ESM='https://unpkg.com/mqtt/dist/mqtt.esm.js';
+const MQTT_ESM='https://unpkg.com/mqtt@5.10.1/dist/mqtt.esm.js';
 const QR_API='https://api.qrserver.com/v1/create-qr-code/?size=300x300&qzone=1&color=04101c&bgcolor=ffffff&data=';
 const ROOM_CHARS='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const PHONE_TIMEOUT_MS=3000;
@@ -60,7 +60,12 @@ function controllerLink(){
 
 function loadMqtt(){
   if(!libPromise){
-    libPromise=import(MQTT_ESM).catch(err=>{libPromise=null;throw err;});
+    libPromise=import(MQTT_ESM).then(mod=>{
+      /* mqtt@5.10.1 exposes only a default object; newer builds export connect as a named binding. */
+      const lib=mod&&mod.connect?mod:mod&&mod.default;
+      if(!lib||typeof lib.connect!=='function')throw new Error('MQTT.js: connect() недоступен');
+      return lib;
+    }).catch(err=>{libPromise=null;throw err;});
   }
   return libPromise;
 }
