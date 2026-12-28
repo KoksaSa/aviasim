@@ -5,7 +5,7 @@ const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 const MQTT_ESM = 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.esm.js';
 const ROOM_RE = /^[A-Z0-9]{6}$/;
 const CAL_MS = 1500;
-const TUNE_MS = 2500;
+const TUNE_MS = 8000;
 const SENSOR_WAIT_MS = 4000;
 const PHONE_SEND_GATE_MS = 32; // ~30 Hz; the game extrapolates the remaining latency
 const HEARTBEAT_MS = 1000;
@@ -25,10 +25,10 @@ const ROLL_LEGACY_KEY = 'azura217.controller.rollRange.v1';
 
 /* Four extreme stick positions. Each stage is captured separately so the response can be asymmetric. */
 const ENDPOINT_STAGES = {
-  pitchPush: {axis: 'pitch', title: 'Тангаж:<br><b>от себя</b>', lead: 'Доведи штурвал до упора от себя и удерживай 2,5 секунды. Запоминаем крайнее положение.'},
-  pitchPull: {axis: 'pitch', title: 'Тангаж:<br><b>на себя</b>', lead: 'Доведи штурвал до упора на себя и удерживай 2,5 секунды. Запоминаем крайнее положение.'},
-  rollLeft: {axis: 'roll', title: 'Крен:<br><b>влево</b>', lead: 'Доведи штурвал до упора влево и удерживай 2,5 секунды. Запоминаем крайнее положение.'},
-  rollRight: {axis: 'roll', title: 'Крен:<br><b>вправо</b>', lead: 'Доведи штурвал до упора вправо и удерживай 2,5 секунды. Запоминаем крайнее положение.'},
+  pitchPush: {axis: 'pitch', title: 'Тангаж:<br><b>от себя</b>', lead: 'Доведи штурвал до упора от себя и удерживай до конца отсчёта. На шаг 8 секунд.'},
+  pitchPull: {axis: 'pitch', title: 'Тангаж:<br><b>на себя</b>', lead: 'Доведи штурвал до упора на себя и удерживай до конца отсчёта. На шаг 8 секунд.'},
+  rollLeft: {axis: 'roll', title: 'Крен:<br><b>влево</b>', lead: 'Доведи штурвал до упора влево и удерживай до конца отсчёта. На шаг 8 секунд.'},
+  rollRight: {axis: 'roll', title: 'Крен:<br><b>вправо</b>', lead: 'Доведи штурвал до упора вправо и удерживай до конца отсчёта. На шаг 8 секунд.'},
 };
 const ENDPOINT_ORDER = ['pitchPush', 'pitchPull', 'rollLeft', 'rollRight'];
 
@@ -408,7 +408,7 @@ function finishTuneStage() {
   const stage = ENDPOINT_STAGES[calStage];
   if (!stage) return;
   if (!tuneSamples || Math.abs(tuneExtreme) < MIN_ENDPOINT) {
-    showTuneError('Ход не зафиксирован. Доведи штурвал до упора и удерживай 2,5 секунды, затем нажми «Повторить».');
+    showTuneError('Ход не зафиксирован. Доведи штурвал до упора и удерживай до конца отсчёта, затем нажми «Повторить».');
     return;
   }
   if (Math.abs(tuneExtreme) > MAX_ENDPOINT) {
