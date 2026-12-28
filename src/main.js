@@ -15,6 +15,7 @@ import {initFxPool,updateParticles} from './fx.js';
 import {initAircraft} from './aircraft.js';
 import {initContrail,updateContrail} from './contrail.js';
 import {initKeyboard,initResultHints,initUIEvents,initWindowEvents} from './events.js';
+import {initPhoneLink,updatePhoneLink} from './phone-link.js';
 import {initCloudscape,tickCloudscape} from './cloudscape-adapter.js';
 
 export function start(){
@@ -39,6 +40,7 @@ initKeyboard();
 initInput();
 /* ---------- ui ---------- */
 initUIEvents();
+initPhoneLink();
 
 initAudioListeners();
 initEnvironment();
@@ -63,12 +65,13 @@ let uiTimer=0,pulseTimer=0,shadowTimer=0;
 function loop(now){
 requestAnimationFrame(loop);
 let dt=Math.min((now-last)/1000,.1);last=now;
+updatePhoneLink(now);
 if(S.started&&!S.paused&&!S.resultShown&&!REPLAY.active){
 acc+=dt;let n=0;
 while(acc>=FIXED&&n<10){stepPhysics(FIXED);acc-=FIXED;n++;}
 calloutLogic();radioLogic(dt);
 tickWave(dt);
-if(S.goAround&&S.pos.y>(isMountain()?MT_Y+600:650)){S.goAround=false;S.callouts={};S.radioFlags={};say('Набрали 600 м. Развернитесь для повторного захода.');}
+if(S.goAround&&(!S.takeoff||S.takeoff.phase==='done')&&S.pos.y>(isMountain()?MT_Y+600:650)){S.goAround=false;S.callouts={};S.radioFlags={};say('Набрали 600 м. Развернитесь для повторного захода.');}
 }else{acc=0;updateCarrierFrame();if(!S.started||S.resultShown){S.gSm=lerp(S.gSm,1,1-Math.exp(-3*dt));S.gx=lerp(S.gx,0,1-Math.exp(-3*dt));}}
 updateReplay(dt);
 updateG(dt);

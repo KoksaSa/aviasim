@@ -120,7 +120,7 @@ const focus=V3((S.pos.x+carrier.pos.x)/2,0,(S.pos.z+carrier.pos.z)/2);
 const mx=x=>cx+(x-focus.x)*scale,mz=z=>cy+(z-focus.z)*scale;
 mg.save();mg.translate(mx(carrier.pos.x),mz(carrier.pos.z));mg.rotate(-carrier.heading*D2R);
 if(mountain){
-mg.fillStyle='#87938c';MT_PEAKS.forEach(([s,lat,r,h])=>{const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat;mg.beginPath();mg.moveTo(x*scale,z*scale-8);mg.lineTo(x*scale-7,z*scale+6);mg.lineTo(x*scale+7,z*scale+6);mg.closePath();mg.fill();});
+mg.fillStyle='#87938c';(S.field?[]:MT_PEAKS).forEach(([s,lat,r,h])=>{const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat;mg.beginPath();mg.moveTo(x*scale,z*scale-8);mg.lineTo(x*scale-7,z*scale+6);mg.lineTo(x*scale+7,z*scale+6);mg.closePath();mg.fill();});
 mg.strokeStyle='#edf1eb';mg.lineWidth=Math.max(2,MT_WIDTH*scale);mg.beginPath();mg.moveTo(C_A.x*scale,C_A.z*scale);mg.lineTo((C_A.x+axLoc.x*MT_LEN)*scale,(C_A.z+axLoc.z*MT_LEN)*scale);mg.stroke();
 }else{
 mg.fillStyle='#2b648c';mg.fillRect(-38*scale,-165*scale,76*scale,330*scale);
@@ -136,7 +136,7 @@ mg.fillStyle='#9fe4ff';mg.font='10px Play';mg.fillText('ПЕРЕХВАТ',x+12,y
 if(S.details&&!mountain){mg.fillStyle='#9fe4ff';mg.beginPath();mg.arc(mx(helo.position.x),mz(helo.position.z),3,0,7);mg.fill();}
 mg.save();mg.translate(mx(S.pos.x),mz(S.pos.z));mg.rotate(dirHdg(S.vel)*D2R);
 mg.fillStyle=S.crashed?'#ff4757':'#3ddc84';mg.beginPath();mg.moveTo(0,-9);mg.lineTo(6,7);mg.lineTo(0,3);mg.lineTo(-6,7);mg.closePath();mg.fill();mg.restore();
-mg.fillStyle='#d5e0dc';mg.font='10px Play';mg.fillText(mountain?'ГОРНЫЙ • RWY 26':'CVN-76',mx(carrier.pos.x)+12,mz(carrier.pos.z));
+mg.fillStyle='#d5e0dc';mg.font='10px Play';mg.fillText(mountain?(S.field?'KMWH • RWY 32R':'ГОРНЫЙ • RWY 26'):'CVN-76',mx(carrier.pos.x)+12,mz(carrier.pos.z));
 mg.fillText('N↑',W-26,16);
 mg.strokeStyle='#6f97ad';mg.beginPath();mg.moveTo(W-70,H-14);mg.lineTo(W-14,H-14);mg.stroke();mg.fillText('2 км',W-64,H-20);}
 export let mbLive=false,mbErr=0;
@@ -168,6 +168,7 @@ else if(S.callouts.wo&&S.pos.clone().sub(aimW).dot(axWorld)<0)ph='УХОДИТЕ
 else if(S.mission&&!S.missionCaptured)ph='ПЕРЕХВАТ ГЛИССАДЫ';
 else{const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld),dist=Math.hypot(toAim.x,toAim.z);
 ph=along<0&&dist<1500&&S.gear?'ФИНАЛ • 3.5°':dist<4000?'ЗАХОД':'ПОДЛЁТ';}
+if(S.takeoff&&S.takeoff.phase!=='done')ph='ВЗЛЁТ';
 $('phase').textContent=ph;
 const d=S.pos.clone().sub(aimW).dot(axWorld);
 document.body.classList.toggle('final',S.started&&!S.paused&&!S.crashed&&!S.onDeck&&!S.goAround&&d<0&&d>-3200);}
@@ -186,15 +187,15 @@ jet.gearN.rotation.x=(1-gp)*-1.5;jet.gearN.visible=gp>.02;
 jet.gearL.rotation.z=(1-gp)*1.5;jet.gearL.visible=gp>.02;
 jet.gearR.rotation.z=(1-gp)*-1.5;jet.gearR.visible=gp>.02;
 const fd=S.flapPos/2*.55;
-jet.flaps.forEach((f,i)=>{f.rotation.x=-fd;f.position.z=2.6+(i%2)*.5+fd*1.1;});
+jet.flaps.forEach((f,i)=>{f.rotation.x=fd;f.position.z=2.55+(i%2)*.74+fd*.3;});
 const grounded=S.onDeck||S.trapped;
-const rollIn=grounded?0:clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x,-1,1);
+const rollIn=grounded?0:clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x+S.phone.roll,-1,1);
 jet.ailerons[0].rotation.x=rollIn*.35;jet.ailerons[1].rotation.x=-rollIn*.35;
-const pitchIn=grounded?0:clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y,-1,1);
+const pitchIn=grounded?0:clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y+S.phone.pitch,-1,1);
 jet.elevators.forEach(e=>e.rotation.x=-pitchIn*.3);
 jet.spoilers.forEach(sp=>sp.rotation.x=S.spdBrk?-.9:0);
 jet.hook.rotation.x=lerp(-Math.PI/2,-.91,S.hookPos);
-jet.engines.forEach(f=>f.rotation.z+=dt*(8+S.throttle*60));
+jet.engines.forEach((f,i)=>{f.rotation.z+=dt*(S.engOut&(i+1)?2.5:8+S.throttle*60);});
 const night=skyUni.uNight.value;
 jet.strobeL.material.opacity=(S.time%1.4<.05)?1:0;
 jet.strobeR.material.opacity=(S.time%1.4<.05)?1:0;
@@ -242,10 +243,10 @@ const loc=wToCarrier(S.pos);
 let surfY=isMountain()?mountainGround(loc)+.1:seaHeight(S.pos.x,S.pos.z,S.time,S.sea)+.35;
 if(!isMountain()&&Math.abs(loc.x)<40&&Math.abs(loc.z)<168)surfY=DECK_Y+.1;
 const h=S.pos.y-surfY;
-blob.visible=h<200&&h>0;
+blob.visible=h<60&&h>0;
 blob.position.set(S.pos.x,surfY+.05,S.pos.z);
-blob.material.opacity=clamp(1-h/190,0,1)*.22;
-blob.scale.setScalar(1+h*.003);}
+blob.material.opacity=clamp(1-h/60,0,1)*.2;
+blob.scale.setScalar(.7);}
 instTimer-=dt;
 if(instTimer<=0){instTimer=1/30;if(S.cam==='cockpit'){drawPFD();drawND();drawEICAS();drawMCP();drawStandby();}}}
 

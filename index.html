@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>AZURA 217 • SEA-LINER — посадка на авианосец • перегрузки • табло рекордов</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -26,8 +27,10 @@
   <button class="tb-btn on" id="sndBtn" title="Звук (M)"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg><span>ЗВУК ВКЛ</span></button>
   <button class="tb-btn" id="missionMenuBtn" title="Выбрать миссию"><svg viewBox="0 0 24 24"><path d="M3 5h18v2H3zm0 6h12v2H3zm0 6h18v2H3zm14-7 5 2-5 2z"/></svg><span>МИССИИ</span></button>
   <button class="tb-btn" id="helpBtn" title="Справка"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2v2zm1.8-6.8l-.9.9c-.7.7-.9 1.2-.9 2.4h-2v-.5c0-1.1.4-1.9 1.1-2.6l1.2-1.3c.4-.4.6-.9.6-1.4a2 2 0 1 0-4 0H7a4 4 0 1 1 8 0c0 .8-.3 1.6-.9 2.2z"/></svg><span>СПРАВКА</span></button>
+  <button class="tb-btn" id="phoneTopBtn" title="Подключить телефон" aria-label="Подключить телефон"><svg viewBox="0 0 24 24"><path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg></button>
 </header>
 
+<button class="phone-chip" id="phoneChip" type="button" hidden><i></i><span id="phoneChipText">Телефон не подключён</span></button>
 <div id="keyrail"></div>
 <button class="tb-btn on" id="panelToggle" title="Скрыть / показать панель (L)">◀</button>
 
@@ -87,6 +90,10 @@
     <div class="tgl" style="margin-top:8px">
       <button class="tbtn" id="gearBtn">ШАССИ G</button>
       <button class="tbtn" id="hookBtn">КРЮК H</button>
+    </div>
+    <div class="tgl" style="margin-top:8px">
+      <button class="tbtn" id="engLBtn" title="Остановить левый двигатель (N)">ДВГ ЛЕВ N</button>
+      <button class="tbtn" id="engRBtn" title="Остановить правый двигатель (X)">ДВГ ПРАВ X</button>
     </div>
   </div>
   <div class="sec"><h3>ПЕРЕГРУЗКИ</h3>
@@ -191,68 +198,98 @@
 </div>
 
 <div class="modal show" id="briefing">
-  <div class="card">
-    <h1>AZURA <b>217</b> • SEA-LINER</h1>
-    <div class="sub">Вид из кабины • авианосец CVN-76 • живая погода • точные приборы</div>
-    <p><b>Вы — командир экипажа.</b> Круг передаёт вас Маршалу, затем офицер посадки ведёт по глиссаде <b>3.5°</b>. На палубу <b>не выравнивают</b> — прижимают с вертикальной скоростью 3–4 м/с. Следите за <b>IAS</b>, а не путевой скоростью: ветер и турбулентность влияют на полёт. Лучшие посадки попадают в <b>табло рекордов</b>.</p>
-    <div class="hint-row" id="weatherBrief">
-      <button class="hbtn" data-weather="clear">☀ ЯСНО</button><button class="hbtn" data-weather="rain">ДОЖДЬ</button><button class="hbtn" data-weather="storm">ГРОЗА</button><button class="hbtn" data-weather="fog">ТУМАН</button><button class="hbtn" data-weather="snow">СНЕГ</button><button class="hbtn" data-weather="night">НОЧЬ</button>
-    </div>
-    <div class="brief-grid">
-      <svg id="briefMap" viewBox="0 0 400 300">
-        <defs><linearGradient id="seaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a3d62"/><stop offset="1" stop-color="#19c8b4"/></linearGradient>
-        <radialGradient id="sunG"><stop offset="0" stop-color="#fff2cc"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs>
-        <rect width="400" height="300" fill="url(#seaG)"/>
-        <circle cx="330" cy="70" r="46" fill="url(#sunG)"/><circle cx="330" cy="70" r="15" fill="#fff2cc"/>
-        <g transform="translate(170,160) rotate(-70)"><path d="M-9 26 L9 26 L12 12 L12 -26 L-12 -26 L-12 12 Z" fill="#2b648c" stroke="#5ec8ff" stroke-width="1"/><line x1="-5" y1="22" x2="5" y2="-16" stroke="#ffb347" stroke-width="2"/><rect x="6" y="-14" width="5" height="10" fill="#8fb8cf"/></g>
-        <text x="140" y="200" fill="#5ec8ff" font-size="10" font-family="Play">CVN-76</text>
-        <path d="M330 255 L205 182" stroke="#ffb347" stroke-width="1.6" stroke-dasharray="6 4" fill="none"/>
-        <text x="266" y="268" fill="#ffb347" font-size="9" font-family="Play">ГЛИССАДА 3.5°</text>
-        <g transform="translate(330,255) rotate(-55)"><path d="M0 -9 L5 5 L12 8 L5 9 L2 15 L0 10 L-2 15 L-5 9 L-12 8 L-5 5 Z" fill="#e6f4fb"/></g>
-        <g stroke="#16202a" stroke-width="2" fill="none" opacity=".65"><path d="M60 60 q6 -5 11 0 q5 -5 11 0"/><path d="M92 44 q5 -4 9 0 q4 -4 9 0"/></g>
-        <text x="18" y="286" fill="#8fb8cf" font-size="9" font-family="Play">КРУГ → МАРШАЛ → ПОСАДКА → ЗАЦЕП</text>
-      </svg>
-      <div class="keys">
-        <kbd>W/S ↑↓</kbd><span>тангаж</span>
-        <kbd>A/D ←→</kbd><span>крен</span>
-        <kbd>Q/E</kbd><span>руль направления</span>
-        <kbd>Shift/Ctrl</kbd><span>тяга (колесо мыши)</span>
-        <kbd>G / F / H</kbd><span>шасси / закрылки / крюк</span>
-        <kbd>T</kbd><span>A/T — автотяга</span>
-        <kbd>Z</kbd><span>автопилот — захват, выравнивание, уход</span>
-        <kbd>V</kbd><span>вызов диспетчера</span>
-        <kbd>L</kbd><span>скрыть панель слева</span>
-        <kbd>C / 1–5</kbd><span>камеры</span>
-        <kbd>K / F1</kbd><span>подсказки / карта</span>
+<div class="card">
+<h1>AZURA <b>217</b> • SEA-LINER</h1>
+<div class="sub">Лётный симулятор • палуба авианосца и горный аэродром • миссии и погода</div>
+<p class="lead">Вы командир экипажа. Выберите погоду, затем куда лететь. Первый раз? Начните с <b>короткого финала</b> на авианосец.</p>
+<div class="step">1 • Погода</div>
+<div class="hint-row" id="weatherBrief">
+<button class="hbtn" data-weather="clear">☀ Ясно</button><button class="hbtn" data-weather="rain">🌧 Дождь</button><button class="hbtn" data-weather="storm">⛈ Гроза</button><button class="hbtn" data-weather="fog">🌫 Туман</button><button class="hbtn" data-weather="snow">❄ Снег</button><button class="hbtn" data-weather="night">🌙 Ночь</button>
+</div>
+<div class="step">2 • Куда летим</div>
+<div class="step">Нештатная ситуация</div>
+<select id="failSel" aria-label="Нештатная ситуация"><option value="none">Без отказов</option><option value="engine">Отказ двигателя</option><option value="gear">Шасси не выходит (только в полёте)</option><option value="pitot">Отказ указателя скорости</option><option value="random">Случайный отказ</option></select>
+<div class="places">
+<section class="sea"><h2>⚓ Авианосец CVN-76</h2><small>Глиссада 3.5°, трос, без выравнивания</small>
+<button class="mcard" id="startShort"><b>Короткий финал</b><span>3 км до палубы</span><i class="l1">Легко</i></button>
+<button class="mcard" id="startLong"><b>Заход вручную</b><span>8 км, полный радиообмен</span><i class="l2">Средне</i></button>
+<button class="mcard" id="startFar"><b>Дальний заход</b><span>14 км вручную</span><i class="l2">Средне</i></button>
+<button class="mcard" id="startCarrierAbove"><b>Из-за облаков</b><span>Высокий заход со снижением</span><i class="l3">Сложно</i></button>
+</section>
+<section class="real"><h2>✈ Мозес-Лейк KMWH</h2><small>Настоящий учебный аэродром, полоса 32R, 4116 м • © участники OpenStreetMap</small>
+<button class="mcard" data-field="mwh" data-start="takeoff"><b>Взлёт</b><span>Рулёжка, разбег, набор</span><i class="l2">Средне</i></button>
+<button class="mcard" data-field="mwh" data-start="mountain-short"><b>Короткий финал</b><span>3 км до полосы</span><i class="l1">Легко</i></button>
+<button class="mcard" data-field="mwh" data-start="mountain-long"><b>Заход вручную</b><span>8 км, равнина</span><i class="l2">Средне</i></button>
+</section>
+<section class="mount"><h2>▲ Горный аэродром</h2><small>Полоса 26 в долине, перед касанием выровнять</small>
+<button class="mcard" id="startTakeoff"><b>Взлёт</b><span>Разбег, отрыв, набор 3000 футов</span><i class="l2">Средне</i></button>
+<button class="mcard" id="startMountainShort"><b>Короткий финал</b><span>3 км до полосы</span><i class="l1">Легко</i></button>
+<button class="mcard" id="startMountain"><b>Заход по долине</b><span>5 км между склонами</span><i class="l2">Средне</i></button>
+<button class="mcard" id="startMountainLong"><b>Дальний заход</b><span>8 км вручную</span><i class="l2">Средне</i></button>
+<button class="mcard" id="startMountainAbove"><b>Из-за облаков</b><span>Снижение в долину</span><i class="l3">Сложно</i></button>
+</section>
+</div>
+<div class="missionLaunch">
+<div class="mtitle">★ Миссии • каждый раз новая точка старта</div>
+<div class="mrow">
+<select id="missionSel" aria-label="Вариант миссии">
+<option value="random">Случайная миссия • авианосец или горы</option>
+<option value="carrier-long">Авианосец • дальний перехват</option>
+<option value="carrier-short">Авианосец • ближний боковой выход</option>
+<option value="carrier-above">Авианосец • из-за облаков</option>
+<option value="mountain-long">Горы • дальний выход по долине</option>
+<option value="mountain-short">Горы • ближний перехват</option>
+<option value="mountain-above">Горы • из-за облаков</option>
+</select>
+<button class="cta" id="startMission">▶ Начать миссию</button>
+</div>
+<div id="missionNote">Выйдите к отметке на карте, встаньте на осевую и глиссаду, затем посадите самолёт вручную.</div>
+</div>
+<div class="phoneLaunch">
+ <div><b>📱 Управление с телефона</b><small>Android • Chrome • наклон телефона вместо штурвала</small></div>
+ <button class="hbtn" id="phoneOpenBtn" type="button">Подключить телефон</button>
+</div>
+<details class="ctl"><summary>⌨ Управление</summary><div class="keys">
+<kbd>W/S</kbd><span>тангаж</span><kbd>A/D</kbd><span>крен</span><kbd>Q/E</kbd><span>руль направления</span><kbd>Shift/Ctrl</kbd><span>тяга</span><kbd>G / F / H</kbd><span>шасси / закрылки / крюк</span><kbd>T</kbd><span>автотяга</span><kbd>[ / ]</kbd><span>триммер (реализм)</span><kbd>, / .</kbd><span>давление на высотомере (реализм)</span><kbd>Z</kbd><span>автопилот</span><kbd>J</kbd><span>реверс на полосе</span><kbd>B</kbd><span>щиток / спойлеры</span><kbd>U</kbd><span>аварийный выпуск шасси (держать)</span><kbd>N / X</kbd><span>отказ левого / правого двигателя</span><kbd>I</kbd><span>крупный PFD</span><kbd>V</kbd><span>диспетчер</span><kbd>C</kbd><span>камеры</span><kbd>L</kbd><span>боковая панель</span><kbd>F1</kbd><span>все клавиши</span>
+</div></details>
+<div id="briefRecord"></div>
+<div class="note">M — выключить звук и радио</div>
+</div>
+</div>
+
+<div class="modal" id="phoneModal" role="dialog" aria-modal="true" aria-labelledby="phoneTitle">
+  <div class="card phone-card">
+    <button class="xbtn" id="phoneClose" type="button" aria-label="Закрыть">✕</button>
+    <div class="sub">Управление с телефона • Android Chrome</div>
+    <h1 id="phoneTitle">Подключить <b>телефон</b></h1>
+    <p class="phone-lead">Телефон работает как штурвал. Клавиатура на компьютере остаётся активной параллельно.</p>
+    <div class="phone-grid">
+      <div class="phone-qr-col">
+        <div class="phone-qr-wrap">
+          <img id="phoneQr" alt="QR-код для подключения телефона" width="300" height="300" decoding="async" referrerpolicy="no-referrer" hidden>
+          <div class="phone-qr-fallback" id="phoneQrFallback" hidden>Готовим QR-код…</div>
+        </div>
+        <div class="phone-code-caption">Код комнаты</div>
+        <div class="phone-code" id="phoneRoom">------</div>
+        <a class="phone-url" id="phoneLink" target="_blank" rel="noopener"></a>
+        <button class="phone-copy" id="phoneCopy" type="button">Скопировать ссылку</button>
+      </div>
+      <div class="phone-info-col">
+        <div class="phone-link-status" id="phoneStatusWrap" role="status" aria-live="polite"><i id="phoneStatusDot"></i><span id="phoneStatus">Открываем комнату…</span></div>
+        <ol class="phone-steps">
+          <li><b>Отсканируйте QR</b> телефоном (Android, Chrome).</li>
+          <li>Нажмите <b>«Подключиться»</b> и держите телефон ровно 1,5 секунды.</li>
+          <li>Наклоняйте телефон: вперёд-назад — тангаж, влево-вправо — крен.</li>
+          <li>Клавиатура на компьютере работает как обычно.</li>
+        </ol>
+        <div class="phone-link-note">Связь идёт через публичный MQTT-брокер. Комната действует, пока открыта эта вкладка.</div>
+        <button class="phone-retry" id="phoneRetry" type="button" hidden>Повторить подключение</button>
       </div>
     </div>
-    <div class="cta-row">
-      <button class="cta" id="startLong">▶ ЗАХОД ВРУЧНУЮ • 8 КМ</button>
-      <button class="cta alt" id="startShort">⌖ КОРОТКИЙ ФИНАЛ • 3 КМ</button>
-      <button class="cta alt" id="startCarrierAbove">☁ АВИАНОСЕЦ • ИЗ-ЗА ОБЛАКОВ</button>
-      <button class="cta alt" id="startMountain">▲ ГОРНЫЙ АЭРОДРОМ • 5 КМ</button>
-      <button class="cta alt" id="startMountainLong">▲ ГОРНЫЙ • ЗАХОД ВРУЧНУЮ • 8 КМ</button>
-      <button class="cta alt" id="startMountainShort">▲ ГОРНЫЙ • КОРОТКИЙ ФИНАЛ • 3 КМ</button>
-      <button class="cta alt" id="startMountainAbove">☁ ГОРНЫЙ • ИЗ-ЗА ОБЛАКОВ</button>
+    <div class="phone-foot">
+      <button class="cta" id="phoneKeyboard" type="button">Играть с клавиатуры</button>
+      <button class="phone-end" id="phoneEnd" type="button" hidden>Завершить сеанс</button>
     </div>
-    <div class="missionLaunch">
-      <div class="mtitle">МИССИИ • СЛУЧАЙНАЯ НАЧАЛЬНАЯ ТОЧКА</div>
-      <div class="mrow">
-        <select id="missionSel" aria-label="Вариант миссии">
-          <option value="random">Случайная миссия • авианосец или горы</option>
-          <option value="carrier-long">CVN-76 • Маршал: дальний перехват</option>
-          <option value="carrier-short">CVN-76 • Боковой выход: ближний перехват</option>
-          <option value="carrier-above">CVN-76 • Из-за облаков: высокий заход</option>
-          <option value="mountain-long">Горный аэродром • Долина: дальний выход</option>
-          <option value="mountain-short">Горный аэродром • У полосы: ближний перехват</option>
-          <option value="mountain-above">Горный аэродром • Из-за облаков: высокий заход</option>
-        </select>
-        <button class="cta" id="startMission">▶ НАЧАТЬ МИССИЮ</button>
-      </div>
-      <div id="missionNote">Каждый запуск меняет сторону, удаление, высоту и курс. Выйдите к отметке на карте, установитесь на осевую и глиссаду 3.5°, затем выполните посадку вручную.</div>
-    </div>
-    <div id="briefRecord"></div>
-    <div class="note">Звук и радио включены (M — выключить всё) • C — внешняя камера • «Кино» включает отражения авианосца и неба в воде</div>
   </div>
 </div>
 

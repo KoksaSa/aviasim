@@ -368,8 +368,8 @@ slot(at(.85));text('RET',at(.85)+13*u,y0+3*u,S.spdBrk?'#6f8794':'#3ddc84','left'
 knob(at(.85),S.spdBrk?0:1,20*u,'#8fa3ad');}
 const yx=W*.093,yy=H*.985;
 const grounded=S.onDeck||S.trapped;
-const rollIn=grounded?0:clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x,-1,1);
-const pitchIn=grounded?0:clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y,-1,1);
+const rollIn=grounded?0:clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x+S.phone.roll,-1,1);
+const pitchIn=grounded?0:clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y+S.phone.pitch,-1,1);
 const yokeFollow=1-Math.exp(-7*Math.min(frameDt,.1));
 if(grounded){yokeRoll=0;yokePitch=0;}else{yokeRoll+=(rollIn-yokeRoll)*yokeFollow;yokePitch+=(pitchIn-yokePitch)*yokeFollow;}
 /* airliner control wheel: the column stays upright, the ram's-horn wheel rolls about its hub */

@@ -1,5 +1,5 @@
 import {AP_MODE_RU,CL0,CLA,D2R,FUEL_CAP,G,R2D,RHO,WING,clamp,dirHdg,lerp,wrap180} from './config.js';
-import {MT_LEN,MT_WIDTH,S,inFlight,isMountain,massNow,pressureAltFt} from './state.js';
+import {MT_LEN,MT_WIDTH,S,inFlight,isMountain,massNow,pressureAltFt,baroSet} from './state.js';
 import {C_A,C_B,aimW,axLoc,axPerp,axRight,axWorld,carrier,course} from './carrier.js';
 import {MT_PEAKS} from './environment.js';
 import {RADIO} from './comms.js';
@@ -81,7 +81,8 @@ if(v%200===0)g.fillText(String(v),426,y);}
 g.restore();
 g.fillStyle='#080a0e';g.fillRect(410,cy-16,88,32);g.strokeStyle='#3ddc84';g.strokeRect(410,cy-16,88,32);
 g.fillStyle='#3ddc84';g.font='bold 20px "Share Tech Mono",monospace';g.textAlign='left';g.fillText(String(Math.round(altFt)),416,cy+2);
-g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('QNH '+S.qnh,416,98);
+g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('QNH '+baroSet(),416,98);
+if(S.diff==='real'&&S.trim!==null){g.fillStyle='#ffb347';g.fillText('TRIM '+Math.round(Math.sqrt(2*massNow()*G/(RHO*WING*Math.max(.3,CL0[S.flaps]+CLA*S.trim)))*1.94384),416,116);}
 g.fillText('VS '+(S.vsSm*196.85>0?'+':'')+Math.round(S.vsSm*196.85),410,412);
 const vsY=cy-clamp(S.vsSm*196.85/2000,-1,1)*125;
 g.strokeStyle='#8fb8cf';g.beginPath();g.moveTo(492,cy-125);g.lineTo(492,cy+125);g.stroke();
@@ -167,12 +168,20 @@ g.fillStyle='rgba(94,200,255,.06)';g.fillRect(0,0,512,2);
 g.strokeStyle='rgba(94,200,255,.09)';g.lineWidth=1;g.beginPath();g.moveTo(18,190);g.lineTo(494,190);g.stroke();
 const n1=S.n1,n1Cmd=20+S.throttle*80;
 [130,330].forEach((cx,i)=>{
+const out=!!(S.engOut&(i+1));
 g.strokeStyle='#3a4a58';g.lineWidth=6;g.beginPath();g.arc(cx,110,62,Math.PI*.75,Math.PI*2.25);g.stroke();
+if(out){
+/* Stopped engine: red OUT in place of the N1 reading, no arc, no EGT. */
+g.fillStyle='#ff4757';g.font='bold 30px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('OUT',cx,118);
+g.fillStyle='#ff6b7a';g.font='13px "Share Tech Mono",monospace';g.fillText('N1 0.0%',cx,150);
+g.font='14px "Share Tech Mono",monospace';g.fillText('EGT —',cx,176);
+}else{
 g.strokeStyle=n1>95?'#ffb347':'#3ddc84';g.beginPath();g.arc(cx,110,62,Math.PI*.75,Math.PI*.75+n1/100*Math.PI*1.5);g.stroke();
 const ca=Math.PI*.75+n1Cmd/100*Math.PI*1.5;g.strokeStyle='#5ec8ff';g.lineWidth=3;g.beginPath();g.moveTo(cx+Math.cos(ca)*55,110+Math.sin(ca)*55);g.lineTo(cx+Math.cos(ca)*70,110+Math.sin(ca)*70);g.stroke();
 g.fillStyle='#e6f4fb';g.font='bold 30px "Share Tech Mono",monospace';g.textAlign='center';g.fillText(n1.toFixed(1),cx,118);
-g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.fillText('N1 %',cx,150);g.fillText('ENG '+(i+1),cx,40);
-g.fillStyle=S.egt>750?'#ffb347':'#e6f4fb';g.font='14px "Share Tech Mono",monospace';g.fillText('EGT '+Math.round(S.egt)+'°C',cx,176);});
+g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.fillText('N1 %',cx,150);
+g.fillStyle=S.egt>750?'#ffb347':'#e6f4fb';g.font='14px "Share Tech Mono",monospace';g.fillText('EGT '+Math.round(S.egt)+'°C',cx,176);}
+g.fillStyle=out?'#ff4757':'#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.fillText('ENG '+(i+1),cx,40);});
 g.fillStyle='#ffb347';g.font='bold 14px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('РАСХОД '+S.fuelFlow.toFixed(2)+' КГ/С',256,196);
 g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.textAlign='left';
 /* This bar is the flap position. It used to read FLAPS / UP-HALF-FULL in English, which was easy to mistake for a fuel tank (half on the 8 km approach, full after landing flaps). */
@@ -217,7 +226,7 @@ g.fillStyle='#12283a';g.fillRect(300,310,176,9);
 g.fillStyle=fuelLow?'#ff4757':'#3ddc84';g.fillRect(300,310,176*fuelFrac,9);
 g.strokeStyle='#3a4a58';g.lineWidth=1;g.strokeRect(300,310,176,9);
 g.fillStyle='#e6f4fb';g.font='bold 13px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('ИЗРАСХОД. '+Math.round(S.fuelUsed)+' КГ',300,336);
-g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='right';g.fillText('QNH '+S.qnh,476,336);
+g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='right';g.fillText('QNH '+baroSet(),476,336);
 g.fillStyle=S.antiIce?'#5ec8ff':'#3a4a58';g.fillText('ANTI-ICE '+(S.antiIce?'ON':'OFF'),300,358);
 g.fillStyle=RADIO.on&&inFlight()?'#5ec8ff':'#3a4a58';g.fillText('COM '+(RADIO.on&&inFlight()?'RU':'IDLE'),406,358);
 const gl=g.createLinearGradient(0,0,512,384);gl.addColorStop(0,'rgba(255,255,255,.06)');gl.addColorStop(.4,'rgba(255,255,255,0)');

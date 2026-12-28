@@ -1,8 +1,9 @@
+import {isMountain} from './state.js';
 import {$,D2R} from './config.js';
 import {S} from './state.js';
 import {camera,composer,oceanUni,renderer,resizeRefl} from './render.js';
 import {applyEnvironment,applyWeatherPreset,randomWeather} from './environment.js';
-import {applyDetails,applyQuality,cycleCam,cycleFlaps,goAround,openKeys,pttCall,setCam,syncPanel,toggleAT,toggleAP,toggleGear,toggleHook,togglePanel,togglePause,toggleRadio,toggleSpdBrk} from './controls.js';
+import {applyDetails,applyQuality,cycleCam,cycleFlaps,goAround,openKeys,pttCall,setCam,syncPanel,toggleAT,toggleAP,toggleEngine,toggleGear,toggleHook,togglePanel,togglePause,toggleRadio,toggleSpdBrk} from './controls.js';
 import {RADIO,radio,say,sndFlaps,sndSwitch,stopSpeech,toggleMute} from './comms.js';
 import {exportReport} from './result.js';
 import {resetFlight,restartFlight,restartSameWeather,startMission} from './flight.js';
@@ -21,8 +22,9 @@ if(e.code==='KeyK'){S.railOn=!S.railOn;document.body.classList.toggle('railoff',
 if(e.code==='KeyL'){togglePanel();return;}
 if(!S.started)return;
 switch(e.code){
-case 'KeyG':toggleGear();break;case 'KeyF':cycleFlaps();break;case 'KeyH':toggleHook();break;case 'KeyT':toggleAT();break;case 'KeyZ':toggleAP();break;
+case 'KeyG':toggleGear();break;case 'KeyF':cycleFlaps();break;case 'KeyH':toggleHook();break;case 'KeyT':toggleAT();break;case 'KeyJ':if((S.takeoff&&S.takeoff.phase==='roll')||(S.onDeck&&isMountain())){S.reverse=!S.reverse;S.throttle=S.reverse?.7:0;S.apThrI=S.throttle;S.at=false;say(S.reverse?'Реверс включён':'Реверс выключен');}break;case 'Comma':S.baro=Math.max(960,S.baro-1);break;case 'Period':S.baro=Math.min(1050,S.baro+1);break;case 'KeyZ':toggleAP();break;
 case 'KeyB':toggleSpdBrk();break;
+case 'KeyN':toggleEngine(1);break;case 'KeyX':toggleEngine(2);break;
 case 'KeyV':pttCall();break;
 case 'KeyC':cycleCam();break;case 'KeyP':togglePause();break;case 'KeyR':restartFlight();break;case 'KeyM':toggleMute();break;
 case 'Digit1':setCam('cockpit');break;case 'Digit2':setCam('chase');break;case 'Digit3':setCam('wing');break;case 'Digit4':setCam('lso');break;case 'Digit5':setCam('flyby');break;}});
@@ -44,13 +46,13 @@ bindRange('hazeSlider',v=>{S.haze=v;applyEnvironment();});
 bindRange('lookSlider',v=>{S.lookDown=v;syncPanel();});
 bindRange('timeSlider',v=>{S.hour=v;applyEnvironment();});
 bindRange('windSlider',v=>{S.wind=v;S.weather='custom';syncPanel();});
-bindRange('windDirSlider',v=>{S.windDir=v;oceanUni.uWindDir.value=v*D2R;S.weather='custom';syncPanel();});
+bindRange('windDirSlider',v=>{S.windDir=v;S.windManual=true;oceanUni.uWindDir.value=v*D2R;S.weather='custom';syncPanel();});
 bindRange('visSlider',v=>{S.visibility=v;S.weather='custom';applyEnvironment();});
 bindRange('cloudSlider',v=>{S.cloudCover=v;S.weather='custom';applyEnvironment();});
 bindRange('precipSlider',v=>{S.precip=v;S.weather='custom';if(v>0&&S.precipKind==='none')S.precipKind='rain';applyEnvironment();});
 bindRange('turbSlider',v=>{S.turbulence=v;S.weather='custom';applyEnvironment();});
 $('weatherSel').addEventListener('change',e=>applyWeatherPreset(e.target.value));
-$('weatherBrief').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>applyWeatherPreset(b.dataset.weather)));
+$('weatherBrief').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{applyWeatherPreset(b.dataset.weather);$('weatherBrief').querySelectorAll('button').forEach(o=>o.classList.toggle('sel',o===b));}));
 $('wiperBtn').addEventListener('click',()=>{S.wipers=!S.wipers;syncPanel();});
 $('antiIceBtn').addEventListener('click',()=>{S.antiIce=!S.antiIce;syncPanel();say('Противообледенительная система '+(S.antiIce?'включена':'выключена'));});
 $('brkBtn').addEventListener('pointerdown',()=>{S.brakesTouch=true;syncPanel();});
@@ -60,6 +62,7 @@ $('atBtn').addEventListener('click',toggleAT);$('qAt').addEventListener('click',
 $('apBtn').addEventListener('click',toggleAP);$('qAp').addEventListener('click',toggleAP);
 $('gearBtn').addEventListener('click',toggleGear);$('qGear').addEventListener('click',toggleGear);
 $('hookBtn').addEventListener('click',toggleHook);$('qHook').addEventListener('click',toggleHook);
+$('engLBtn').addEventListener('click',()=>toggleEngine(1));$('engRBtn').addEventListener('click',()=>toggleEngine(2));
 $('flapSeg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{const next=+b.dataset.f;if(next===S.flaps)return;sndSwitch();if(next>S.flaps)sndFlaps();S.flaps=next;syncPanel();}));
 $('qFlap').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{const next=+b.dataset.f;if(next===S.flaps)return;sndSwitch();if(next>S.flaps)sndFlaps();S.flaps=next;syncPanel();}));
 $('camSel').addEventListener('change',e=>setCam(e.target.value));
@@ -80,7 +83,7 @@ $('invBtn').addEventListener('click',()=>{S.invert=!S.invert;say(S.invert?'Ин�
 $('rndBtn').addEventListener('click',()=>{randomWeather(false,true);
 radio('ВЫШКА','Двести семнадцатый, погода: ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов, видимость '+(S.visibility/1000).toFixed(1)+' километров.','217, weather update.','atc');});
 $('togaBtn').addEventListener('click',goAround);
-const mountainMode=()=>S.mode==='mountain'||S.mode==='mountain-short'||S.mode==='mountain-long'||S.mode==='mountain-above';
+const mountainMode=()=>S.mode==='takeoff'||S.mode==='mountain'||S.mode==='mountain-short'||S.mode==='mountain-long'||S.mode==='mountain-above';
 $('shortBtn').addEventListener('click',()=>resetFlight(mountainMode()?'mountain-short':'short'));
 $('restartBtn').addEventListener('click',()=>resetFlight(mountainMode()?'mountain-long':'long'));
 $('qRestart').addEventListener('click',restartFlight);
@@ -88,6 +91,8 @@ $('pauseBtn').addEventListener('click',togglePause);$('qPause').addEventListener
 $('resumeBtn').addEventListener('click',togglePause);
 $('startLong').addEventListener('click',()=>resetFlight('long'));
 $('startShort').addEventListener('click',()=>resetFlight('short'));
+$('startFar').addEventListener('click',()=>resetFlight('far'));
+$('startTakeoff').addEventListener('click',()=>resetFlight('takeoff'));
 $('startMountain').addEventListener('click',()=>resetFlight('mountain'));
 $('startMountainLong').addEventListener('click',()=>resetFlight('mountain-long'));
 $('startMountainShort').addEventListener('click',()=>resetFlight('mountain-short'));

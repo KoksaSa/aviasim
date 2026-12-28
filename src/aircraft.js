@@ -24,8 +24,8 @@ g.strokeStyle='#7d8b94';g.lineWidth=3;
 for(const z of [-10,9.6])for(const u of [.245,.755]){g.beginPath();g.roundRect(w*u-70,Y(z)-28,140,56,10);g.stroke();}
 /* flight-deck glazing wraps over the nose */
 g.fillStyle='#0d2233';
-for(const [a,b] of [[0,.055],[.063,.12],[.128,.17]])for(const [u0,u1] of [[a,b],[1-b,1-a]]){
-g.beginPath();g.moveTo(w*u0+2,Y(-12.9));g.lineTo(w*u1-2,Y(-12.9));g.lineTo(w*u1-2,Y(-11.7));g.lineTo(w*u0+2,Y(-11.7));g.closePath();g.fill();}
+for(const m of [0,1])for(const [u0,u1,f0,f1,b0,b1] of [[.004,.082,-12.75,-12.7,-12.05,-12],[.09,.158,-12.68,-12.45,-11.98,-11.85],[.166,.215,-12.4,-12,-11.82,-11.65]]){
+const X=u=>w*(m?1-u:u);g.beginPath();g.moveTo(X(u0),Y(f0));g.lineTo(X(u1),Y(f1));g.lineTo(X(u1),Y(b1));g.lineTo(X(u0),Y(b0));g.closePath();g.fill();}
 g.fillStyle='#0a3d62';g.font='bold 92px Arial';g.textAlign='center';g.textBaseline='middle';
 g.save();g.transform(0,1,1,0,w*.19,Y(-4.6));g.fillText('AZURA',0,0);g.restore();
 g.save();g.transform(0,-1,-1,0,w*.81,Y(-4.6));g.fillText('AZURA',0,0);g.restore();
@@ -47,6 +47,7 @@ g.fillStyle='#ffb347';g.beginPath();g.arc(190,70,26,0,7);g.fill();});
 const finShape=new THREE.Shape();
 finShape.moveTo(-10.2,.45);finShape.lineTo(-15.0,.45);finShape.lineTo(-14.15,1.05);finShape.lineTo(-13.55,5.95);finShape.lineTo(-12.75,6.55);finShape.lineTo(-12.25,6.5);finShape.closePath();
 const finGeo=new THREE.ExtrudeGeometry(finShape,{depth:.30,bevelEnabled:true,bevelThickness:.045,bevelSize:.06,bevelSegments:2});
+{const p=finGeo.attributes.position,uv=finGeo.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+15)/4.8,(p.getY(i)-.45)/6.1);}
 const fin=new THREE.Mesh(finGeo,new THREE.MeshStandardMaterial({map:tailTex,roughness:.38,metalness:.18}));
 fin.rotation.y=Math.PI/2;fin.position.x=-.15;g.add(fin);
 /* Separate rudder panel and hinge line on the swept fin trailing edge. */
@@ -82,15 +83,15 @@ const nozzle=new THREE.Mesh(new THREE.TorusGeometry(.48,.07,8,18),metal);nozzle.
 const pyl=new THREE.Mesh(new THREE.BoxGeometry(.34,1,2),white);pyl.position.set(0,.9,.2);eng.add(pyl);
 g.add(eng);engines.push(fan);});
 const flaps=[];
-[-1,1].forEach(s=>{for(let k=0;k<2;k++){const f=new THREE.Group();f.position.set(s*(3+k*4.4),-.32,2.6+k*.5);
+[-1,1].forEach(s=>{for(let k=0;k<2;k++){const f=new THREE.Group();f.position.set(s*(3+k*4.4),-.38,2.55+k*.74);f.rotation.order='YXZ';f.rotation.y=-s*.168;
 const p=new THREE.Mesh(new THREE.BoxGeometry(4,.1,1.1),white);p.position.z=.55;f.add(p);g.add(f);flaps.push(f);}});
 const ailerons=[];
-[-1,1].forEach(s=>{const a=new THREE.Group();a.position.set(s*12.4,-.28,4.6);const p=new THREE.Mesh(new THREE.BoxGeometry(2,.09,.7),dark);p.position.z=.35;a.add(p);g.add(a);ailerons.push(a);});
+[-1,1].forEach(s=>{const a=new THREE.Group();a.position.set(s*12.4,-.38,4.2);a.rotation.order='YXZ';a.rotation.y=-s*.168;const p=new THREE.Mesh(new THREE.BoxGeometry(2.4,.12,.7),white);p.position.z=.35;a.add(p);g.add(a);ailerons.push(a);});
 const spoilers=[];
 [-1,1].forEach(s=>{for(let k=0;k<2;k++){const sp=new THREE.Group();sp.position.set(s*(4+k*3.6),-.27,1.2+k*.4);
 const p=new THREE.Mesh(new THREE.BoxGeometry(3,.07,.9),dark);p.position.z=.45;sp.add(p);g.add(sp);spoilers.push(sp);}});
 const elevators=[];
-[-1,1].forEach(s=>{const el=new THREE.Group();el.position.set(s*2.7,.5,13.2);const p=new THREE.Mesh(new THREE.BoxGeometry(4.4,.09,.7),dark);p.position.z=.35;el.add(p);g.add(el);elevators.push(el);});
+[-1,1].forEach(s=>{const el=new THREE.Group();el.position.set(s*2.9,.47,13.42);el.rotation.order='YXZ';el.rotation.y=-s*.1;const p=new THREE.Mesh(new THREE.BoxGeometry(4.4,.1,.65),white);p.position.z=.35;el.add(p);g.add(el);elevators.push(el);});
 const gearN=new THREE.Group();gearN.position.set(0,-1.3,-10.5);
 const strutN=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,1.4,8),metal);strutN.position.y=-.7;gearN.add(strutN);
 [-.24,.24].forEach(x=>{const wh=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.2,16),dark);wh.rotation.z=Math.PI/2;wh.position.set(x,-1.4,0);gearN.add(wh);

@@ -1,0 +1,115 @@
+/* Take-off from the mountain runway: ground roll, V-speeds, rotation and clean-up in the climb. */
+import * as THREE from 'three';
+import {$,CL0,CLA,D2R,G,RHO,WING,V3,clamp} from './config.js';
+import {S,MT_LEN,MT_Y,airDensity,massNow,setAttitude,pressureAltFt} from './state.js';
+import {GEAR_H,sternW,axWorld,axRight,course} from './carrier.js';
+import {readControls,syncPanel} from './controls.js';
+import {say,radio} from './comms.js';
+import {scene} from './render.js';
+import {crashAir,resetFlight,thrustN} from './flight.js';
+
+const KT=1.94384;
+let box=null,apron=null;
+/* short taxiway from the right-hand apron to the runway threshold */
+function taxiway(on){
+if(!apron&&on){
+const m=new THREE.Mesh(new THREE.PlaneGeometry(16,42),new THREE.MeshStandardMaterial({color:0x4a5056,roughness:.95}));
+const line=new THREE.Mesh(new THREE.PlaneGeometry(.6,42),new THREE.MeshBasicMaterial({color:0xffd23a}));line.position.z=.04;m.add(line);
+m.rotation.x=-Math.PI/2;apron=new THREE.Group();apron.add(m);scene.add(apron);}
+if(!apron)return;apron.visible=on;
+if(on){apron.position.copy(sternW).addScaledVector(axWorld,40).addScaledVector(axRight,37);apron.position.y=MT_Y+.06;
+apron.rotation.y=Math.atan2(axRight.x,axRight.z);}}
+function ui(){
+if(box)return box;
+box=document.createElement('div');box.id='toBox';document.body.appendChild(box);
+box.addEventListener('pointerdown',e=>{const id=e.target.id;
+if(id==='toSkip')skipTaxi();else if(id==='toAgain')resetFlight('takeoff');else if(id==='toLand')resetFlight('mountain');});
+return box;}
+function show(html){if(ui().dataset.h!==html){ui().innerHTML=html;ui().dataset.h=html;}ui().style.display='block';}
+
+export function resetTakeoff(){S.takeoff=null;taxiway(false);if(box)box.style.display='none';}
+
+export function startTakeoff(){
+const vs=Math.sqrt(2*massNow()*G/(RHO*WING*(CL0[1]+CLA*.22)))*KT,vr=Math.round(vs*1.1);
+S.takeoff={phase:'taxi',s:40,lat:48,yaw:-Math.PI/2,wait:0,theta:0,v:0,v1:vr-8,vr,v2:vr+12,notes:[],rot:null,gearUp:false,flapsUp:false};
+S.gear=true;S.gearPos=1;S.flaps=1;S.hook=false;S.throttle=0;S.apThrI=0;S.at=false;S.n1=20;S.goAround=true;S.trim=.11;
+taxiway(true);place();
+radio('ВЫШКА','Двести семнадцатый, по рулёжной дорожке занимайте полосу два шесть.','217, line up and wait runway 26.','atc');
+say('Руление: немного тяги (Shift), не быстрее 20 узлов, перед осью поворот вправо (E), пробел — тормоз.','good');}
+
+function skipTaxi(){const t=S.takeoff;if(!t||t.phase!=='taxi')return;t.s=40;t.lat=0;t.yaw=0;t.v=0;S.throttle=0;clear(t);}
+function clear(t){t.phase='roll';t.yaw=Math.max(-.1,Math.min(.1,t.yaw));taxiway(false);
+radio('ВЫШКА','Двести семнадцатый, полоса два шесть, взлёт разрешаю.','217, runway 26, cleared for take-off.','atc');
+say('Взлёт разрешён: полная тяга, на VR на себя.','good');}
+
+function taxi(t,dt){
+const ctl=readControls(dt),T=thrustN((S.n1-20)/80);
+const a=T/massNow()-.25-(S.keys.Space||S.brakes?3:0);
+t.v=Math.max(0,t.v+a*dt);if(S.throttle<.05&&t.v<.6)t.v=0;
+t.yaw=clamp(t.yaw+clamp(ctl.yaw+ctl.roll,-1,1)*.4*clamp(t.v/5,0,1)*dt,-Math.PI,Math.PI/2);
+t.s+=t.v*Math.cos(t.yaw)*dt;t.lat+=t.v*Math.sin(t.yaw)*dt;
+place();S.gs=t.v*KT;S.vs=0;S.radAlt=0;S.gload=1;
+if(Math.abs(t.lat)>62||t.s<0){crashAir('Самолёт выкатился с рулёжной дорожки','ground');return;}
+if(t.v*KT>20&&!t.fast){t.fast=true;t.notes.push('Превышена скорость руления (20 узлов).');say('Слишком быстро для руления','warn');}
+const lined=Math.abs(t.lat)<4&&Math.abs(t.yaw)<.12&&t.v<2;
+t.wait=lined?t.wait+dt:0;
+show('<b>РУЛЕНИЕ</b><br><i>'+(lined?'Ждите разрешения':'Выйдите на осевую и остановитесь')+'</i><br><small>'+Math.round(t.v*KT)+' уз • до оси '+Math.round(Math.abs(t.lat))+' м</small><div><button id="toSkip">Сразу на полосу</button></div>');
+if(t.wait>2)clear(t);
+else if(S.throttle>.6){t.notes.push('Взлёт без разрешения.');say('Вы начали взлёт без разрешения','warn');t.phase='roll';taxiway(false);}}
+
+function place(){const t=S.takeoff;
+S.pos.copy(sternW).addScaledVector(axWorld,t.s).addScaledVector(axRight,t.lat);S.pos.y=MT_Y+GEAR_H;
+setAttitude(course+t.yaw/D2R,t.theta/D2R,0);
+S.vel.copy(axWorld).multiplyScalar(Math.cos(t.yaw)).addScaledVector(axRight,Math.sin(t.yaw)).setY(0).multiplyScalar(t.v);S.omega.set(0,0,0);}
+
+/* returns true while the aircraft is rolling on the runway, so normal flight physics is skipped */
+export function takeoffStep(dt){
+const t=S.takeoff;if(!t)return false;
+if(t.phase==='taxi'){taxi(t,dt);return true;}
+if(t.phase==='done'&&t.rto){S.vel.set(0,0,0);S.gs=0;S.throttle=0;return true;}
+if(t.phase!=='roll'){climb(t);return false;}
+const ctl=readControls(dt),rho=airDensity(),ias=S.ias;
+const n=(S.engOut&1)+(S.engOut>>1),T=thrustN((S.n1-20)/80)*(1-.5*n);
+/* the elevator only bites close to rotation speed */
+const bite=clamp((ias-t.vr+30)/30,0,1);
+t.theta=clamp(t.theta+(ctl.pitch*9*D2R*bite-(Math.abs(ctl.pitch)<.05?4*D2R:0))*dt,0,16*D2R);
+if(t.theta>14*D2R){crashAir('Удар хвостом о полосу: слишком большой угол на разбеге','ground');return true;}
+if(t.rot===null&&t.theta>3*D2R)t.rot=ias;
+const air=Math.max(0,t.v+(S.headwind||0)),q=.5*rho*air*air,CL=CL0[1]+CLA*t.theta,L=q*WING*CL,D=q*WING*(.044+(S.spdBrk?.07:0)+.05*CL*CL),m=massNow();
+const mu=S.keys.Space||S.brakes?.4*(1-.35*(S.wet||0))*(S.spdBrk?1.25:1):.025,a=((S.reverse?-.4:1)*T-D-mu*Math.max(0,m*G-L*(S.spdBrk?.3:1)))/m;
+t.v=Math.max(0,t.v+a*dt);if(S.throttle<.3&&t.v<3)t.v=0;
+/* steering and a slight pull from a dead engine */
+const pull=n===1?(S.engOut===1?-1:1)*.035*(T/90000):0;
+t.yaw=clamp(t.yaw+(clamp(ctl.yaw+ctl.roll,-1,1)*.09+pull)*dt*clamp(t.v/15,0,1),-.2,.2);
+t.s+=t.v*Math.cos(t.yaw)*dt;t.lat+=t.v*Math.sin(t.yaw)*dt;
+place();S.gs=t.v*KT;S.vs=0;S.vsSm=0;S.radAlt=0;S.gload=1;
+if(Math.abs(t.lat)>(S.field?30:22)){crashAir('Выкатывание за боковую кромку полосы','ground');return true;}
+if(t.s>MT_LEN){crashAir('Выкатывание за торец полосы','ground');return true;}
+if(t.max===undefined||ias>t.max)t.max=ias;
+const call=ias>=t.vr?'ROTATE — на себя':ias>=t.v1?'V1 — взлёт продолжаем':ias>80?'80 узлов, до V1 можно прервать':'Разбег';
+show('<b>ВЗЛЁТ • ПОЛОСА 26</b><br>V1 '+t.v1+' • VR '+t.vr+' • V2 '+t.v2+'<br><i>'+call+'</i><br><small>осталось '+Math.round(MT_LEN-t.s)+' м</small>');
+if(t.max>50&&t.v<1&&S.throttle<.3){t.phase='done';t.rto=true;S.reverse=false;
+finish('ПРЕРВАННЫЙ ВЗЛЁТ',[t.max<=t.v1?'Остановились на полосе, решение принято до V1.':'Прервали после V1: так делать нельзя, полосы может не хватить.']);}
+if(L>m*G&&t.v>20){t.phase='climb';
+place();S.pos.y+=.4;S.vel.y=1.5;S.apThrI=S.throttle;
+if(t.rot!==null&&t.rot<t.vr-8)t.notes.push('Ранний подъём носа ('+Math.round(t.rot)+' уз при VR '+t.vr+').');
+if(t.rot!==null&&t.rot>t.vr+12)t.notes.push('Поздний подъём носа ('+Math.round(t.rot)+' уз).');
+say('Отрыв. Положительная скороподъёмность — шасси убрать (G).','good');}
+return true;}
+
+function climb(t){
+if(t.phase!=='climb')return;
+const h=(S.pos.y-MT_Y-GEAR_H)*3.28084;
+if(!S.gear&&!t.gearUp){t.gearUp=true;if(h>600)t.notes.push('Шасси убраны поздно.');}
+if(S.flaps===0&&!t.flapsUp){t.flapsUp=true;if(h<600||S.ias<t.v2+15)t.notes.push('Закрылки убраны рано: ждите 600 футов и скорость '+(t.v2+15)+'.');}
+const call=!t.gearUp?'Шасси убрать — G':!t.flapsUp?(h<600||S.ias<t.v2+15?'Держите скорость не ниже V2':'Закрылки убрать — F'):'Набор до 3000 футов';
+show('<b>НАБОР ВЫСОТЫ</b><br>V2 '+t.v2+' • сейчас '+Math.round(S.ias)+' уз<br><i>'+call+'</i><br><small>'+'над полосой '+Math.round(h)+' из 3000 футов<br>высотомер (от уровня моря) '+Math.round(pressureAltFt())+'</small>');
+if(h>=3000){t.phase='done';
+if(!t.gearUp)t.notes.push('Шасси так и не убраны.');
+if(!t.flapsUp)t.notes.push('Закрылки не убраны.');
+finish('ВЗЛЁТ ВЫПОЛНЕН • '+Math.max(0,100-t.notes.length*15)+'/100',t.notes.length?t.notes:['Все действия по порядку.']);}}
+
+function finish(title,lines){
+S.goAround=false;S.reverse=false;
+show('<b>'+title+'</b><br>'+lines.join('<br>')+'<div><button id="toAgain">Повторить взлёт</button><button id="toLand">Зайти на посадку</button></div>');
+syncPanel();}

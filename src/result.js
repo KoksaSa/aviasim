@@ -1,7 +1,9 @@
 import {$,LB_KEY,REF,clamp} from './config.js';
 import {S,MT_LEN,isMountain,missionDef} from './state.js';
 import {syncPanel} from './controls.js';
+import {gatePenalty,debriefText,renderDebrief} from './debrief.js';
 import {RADIO,stopSpeech,say} from './comms.js';
+import {vibratePhone} from './phone-link.js';
 
 let BOARD=[],lbFilter='all',lbSort='score',lbNewId=null,lbBackup=null;
 function loadBoard(){
@@ -71,7 +73,7 @@ if(!S.touch)return{score:0,grade:'НЕТ ОЦЕНКИ',cls:'bad',lso:'«Захо
 const mountain=isMountain(),wire=mountain?0:S.trapWire+1;
 const gsRMS=S.gsSamples?Math.sqrt(S.gsSum/S.gsSamples):0;
 let score=100-(mountain?0:Math.abs(wire-3)*9)-Math.max(0,S.touch.sink-(mountain?1.8:3.2))*7-Math.abs(S.touch.lat)*1.2-Math.abs(S.touch.speed-121)*.35-gsRMS*18-(S.touch.sink>(mountain?3.2:4.6)?8:0)-S.bounces*8;
-score=Math.round(clamp(score,0,100));
+score=Math.round(clamp(score-gatePenalty(),0,100));
 let grade,cls,lso;
 if(score>=90){grade='ОТЛИЧНО';cls='good';lso=mountain?'«Точно в зоне касания, по осевой. Отличная посадка на горном аэродроме».':'«В глиссаде, по центру, у цели. Образцовый заход, двести семнадцатый».';}
 else if(score>=75){grade='ХОРОШО';cls='good';lso='«Хороший заход. Небольшие отклонения — засчитано».';}
@@ -96,6 +98,7 @@ return isMountain()?'Повторите заход на <b>полосу 26</b>: 
 function showResult(ok){
 if(S.resultShown)return;
 S.resultShown=true;
+vibratePhone(ok?'success':'end');
 RADIO.queue.length=0;stopSpeech();
 const gi=gradeInfo(),mountain=isMountain(),md=missionDef();
 $('resSub').textContent=ok?'РАЗБОР ЗАХОДА • '+(md?md.name+' • ':'')+(mountain?'ГОРНЫЙ АЭРОДРОМ • RWY 26':'CVN-76'):'ПРОИСШЕСТВИЕ • AZURA 217';
@@ -133,6 +136,7 @@ items.push(['ПРИЧИНА','<small style="font-size:12px">'+S.crashReason+'</s
 ['МАКС. +G',S.maxG.toFixed(1)+'<small> g</small>'],['МИН. −G',(S.minG<9?S.minG:0).toFixed(1)+'<small> g</small>'],
 ['МАКС. КРЕН',S.maxBank.toFixed(0)+'<small> °</small>']);}
 items.forEach(([k,v,target,hint,tone])=>{const d=document.createElement('div');d.className='stat '+(tone||'');d.innerHTML='<div class="k">'+k+'</div>'+(target?'<div class="stat-label">Факт</div>':'')+'<div class="v">'+v+'</div>'+(target?'<div class="stat-target">Цель '+target+'</div>':'')+(hint?'<div class="stat-hint">'+hint+'</div>':'');st.appendChild(d);});
+renderDebrief(st);
 $('lbUndo').classList.remove('show');
 renderBoard();updateBriefRecord();
 $('result').classList.add('show');syncPanel();
@@ -146,7 +150,7 @@ ok?'РЕЗУЛЬТАТ: '+(mountain?'ПОСАДКА И ОСТАНОВКА':'ЗА
 ok?(mountain?'Полоса: 26 • длина 1800 м':'Трос: №'+gi.wire):'',ok?'Вертикальная скорость: '+S.touch.sink.toFixed(2)+' м/с':'',
 ok?'Скорость касания: '+S.touch.speed.toFixed(0)+' уз':'',ok?'Отклонение от осевой: '+Math.abs(S.touch.lat).toFixed(1)+' м':'',
 ok?'Глиссада RMS: '+(gi.gsRMS||0).toFixed(2)+'°':'',ok?'Пробег: '+S.runout.toFixed(0)+' м':'',
-'Макс. +G: '+S.maxG.toFixed(2),'Мин. −G: '+(S.minG<9?S.minG:0).toFixed(2),'Подскоков: '+S.bounces,'','СТЕНОГРАММА РАДИООБМЕНА:'];
+'Макс. +G: '+S.maxG.toFixed(2),'Мин. −G: '+(S.minG<9?S.minG:0).toFixed(2),'Подскоков: '+S.bounces,...debriefText(),'','СТЕНОГРАММА РАДИООБМЕНА:'];
 [...$('radioLog').children].forEach(el=>{
 const t=el.querySelector('.rt')?.textContent||'';const s=el.querySelector('.rs')?.textContent||'';
 const e=el.querySelector('.re')?.textContent||'';lines.push('['+t+'] '+s+': '+e);});

@@ -2,7 +2,7 @@ import {$,clamp,lerp,R2D} from './config.js';
 import {S,inFlight,isMountain} from './state.js';
 import {carrier,aimW,axWorld,axRight} from './carrier.js';
 
-let AC=null,master,eng1,eng2,engGain,whine,whineGain,fanGain,fanFilt,windGain,windFilt,stallGain,seaGain,strainGain;
+let AC=null,master,eng1,eng2,eng1Gain,eng2Gain,engGain,whine,whineGain,fanGain,fanFilt,jetGain,jetFilt,rollFade=1,windGain,windFilt,stallGain,seaGain,strainGain;
 let rumbleFilt,rumbleGain,sqFilt,sqNoiseGain,sqOsc1,sqOsc2,sq1Gain,sq2Gain,brakeGate;
 let gndRolling=false,gndJoint=-1,sqOn=false,sqT=0,sqMul=1;
 let howlFilt,howlGain,buffFilt,buffGain,rainFilt,rainGain;
@@ -13,16 +13,22 @@ if(AC){if(AC.state==='suspended')AC.resume();return;}
 try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
 master=AC.createGain();master.gain.value=S.muted?0:.8;master.connect(AC.destination);
 const nb=noiseBuf();
-eng1=AC.createOscillator();eng1.type='sawtooth';eng1.frequency.value=52;
-eng2=AC.createOscillator();eng2.type='sawtooth';eng2.frequency.value=54.5;
-const ef=AC.createBiquadFilter();ef.type='lowpass';ef.frequency.value=320;
+/* Turbofan engine: fan blade-passage tones (two engines, slightly detuned), high-pressure turbine whine,
+   fan air rush and low exhaust roar. */
+eng1=AC.createOscillator();eng1.type='sine';eng1.frequency.value=900;
+eng2=AC.createOscillator();eng2.type='sine';eng2.frequency.value=906;
+/* Per-engine gains: eng1 = left, eng2 = right; S.engOut silences one of them. */
+eng1Gain=AC.createGain();eng1Gain.gain.value=1;eng2Gain=AC.createGain();eng2Gain.gain.value=1;
 engGain=AC.createGain();engGain.gain.value=0;
-eng1.connect(ef);eng2.connect(ef);ef.connect(engGain);engGain.connect(master);eng1.start();eng2.start();
-whine=AC.createOscillator();whine.type='sine';whine.frequency.value=500;
+eng1.connect(eng1Gain);eng2.connect(eng2Gain);eng1Gain.connect(engGain);eng2Gain.connect(engGain);engGain.connect(master);eng1.start();eng2.start();
+whine=AC.createOscillator();whine.type='sine';whine.frequency.value=2500;
 whineGain=AC.createGain();whineGain.gain.value=0;whine.connect(whineGain);whineGain.connect(master);whine.start();
 const fs=AC.createBufferSource();fs.buffer=nb;fs.loop=true;
-fanFilt=AC.createBiquadFilter();fanFilt.type='bandpass';fanFilt.frequency.value=900;fanFilt.Q.value=.6;
+fanFilt=AC.createBiquadFilter();fanFilt.type='bandpass';fanFilt.frequency.value=1400;fanFilt.Q.value=.55;
 fanGain=AC.createGain();fanGain.gain.value=0;fs.connect(fanFilt);fanFilt.connect(fanGain);fanGain.connect(master);fs.start();
+const js=AC.createBufferSource();js.buffer=nb;js.loop=true;
+jetFilt=AC.createBiquadFilter();jetFilt.type='lowpass';jetFilt.frequency.value=420;jetFilt.Q.value=.7;
+jetGain=AC.createGain();jetGain.gain.value=0;js.connect(jetFilt);jetFilt.connect(jetGain);jetGain.connect(master);js.start();
 const ws=AC.createBufferSource();ws.buffer=nb;ws.loop=true;
 windFilt=AC.createBiquadFilter();windFilt.type='lowpass';windFilt.frequency.value=400;
 windGain=AC.createGain();windGain.gain.value=0;ws.connect(windFilt);windFilt.connect(windGain);windGain.connect(master);ws.start();
@@ -81,11 +87,26 @@ $('sndBtn').classList.toggle('on',!S.muted);$('sndBtn').querySelector('span').te
 
 function updateAudio(dt,grey){
 if(!AC)return;const t=AC.currentTime,active=S.started&&!S.paused&&!S.crashed&&!S.resultShown;
-const n1=S.n1,V=S.tas/1.94384;
-eng1.frequency.setTargetAtTime(40+n1*1.1,t,.08);eng2.frequency.setTargetAtTime(42+n1*1.13,t,.08);
-engGain.gain.setTargetAtTime(active?.03+S.throttle*.07:0,t,.1);
-whine.frequency.setTargetAtTime(300+n1*16,t,.08);whineGain.gain.setTargetAtTime(active?.006+S.throttle*.02:0,t,.1);
-fanFilt.frequency.setTargetAtTime(600+n1*22,t,.08);fanGain.gain.setTargetAtTime(active?.02+S.throttle*.09:0,t,.1);
+const n1=S.n1,n=clamp((n1-20)/80,0,1),V=S.tas/1.94384;
+/* Mountain runway rollout: after touchdown the engines spool down and the turbofan sound fades away gradually.
+   Adding significant thrust again during the rollout brings the engine sound back. */
+if(active){
+ const rollout=S.onDeck&&isMountain();
+ const rollTarget=rollout?clamp((n-.45)/.25,0,1):1;
+ const tau=rollTarget>rollFade?.35:2.2;
+ rollFade+=(rollTarget-rollFade)*(1-Math.exp(-dt/tau));
+}
+const engOn=active?rollFade:0;
+/* One engine out: its fan tone goes silent and the shared air streams thin out to a single-engine level. */
+const engMix=S.engOut===3?.12:S.engOut?.62:1;
+eng1Gain.gain.setTargetAtTime(S.engOut&1?0:1,t,.18);
+eng2Gain.gain.setTargetAtTime(S.engOut&2?0:1,t,.18);
+const fanF=520+n1*13;
+eng1.frequency.setTargetAtTime(fanF,t,.08);eng2.frequency.setTargetAtTime(fanF*1.007,t,.08);
+engGain.gain.setTargetAtTime(engOn*(.006+n*.028),t,.1);
+whine.frequency.setTargetAtTime(1500+n1*34,t,.08);whineGain.gain.setTargetAtTime(engOn*(.002+n*.012)*engMix,t,.1);
+fanFilt.frequency.setTargetAtTime(700+n1*17,t,.08);fanGain.gain.setTargetAtTime(engOn*(.012+n*.10)*engMix,t,.1);
+jetFilt.frequency.setTargetAtTime(170+n1*5,t,.08);jetGain.gain.setTargetAtTime(engOn*(.018+n*.11)*engMix,t,.1);
 windFilt.frequency.setTargetAtTime(300+V*6,t,.1);
 const pl=S.precipLocal??S.precip;
 windGain.gain.setTargetAtTime(active?clamp((V-25)/170,0,1)*.11+pl*.028:0,t,.1);
@@ -267,6 +288,7 @@ function missionClock(){const t=Math.max(0,S.time);const m=Math.floor(t/60),s=Ma
 return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
 function radio(speaker,ru,en,cls){
 if(!RADIO.on||!inFlight())return;
+if(S.field==='mwh'){ru=ru.replace(/два шесть/g,'три два правая').replace(/горн(ый|ого) аэродром(а)?/gi,'Мозес-Лейк');en=en.replace(/runway 26/gi,'runway 32R');}
 if(RADIO.queue.length>6)RADIO.queue.splice(0,RADIO.queue.length-6);
 RADIO.queue.push({speaker,ru,en,cls:cls||'atc'});pumpRadio();}
 function appendLine(item){
@@ -312,7 +334,7 @@ function speakRu(txt){if(S.muted||!RADIO.voice||!inFlight())return;
 try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.rate=1.05;u.pitch=.9;u.volume=.9;
 if(RADIO.voices.pilot)u.voice=RADIO.voices.pilot;speechSynthesis.speak(u);}catch(e){}}
 function radioLogic(dt){
-if(!inFlight()||!RADIO.on||S.onDeck||S.trapped||(S.callouts.wo&&!S.goAround))return;
+if(!inFlight()||!RADIO.on||(S.takeoff&&S.takeoff.phase!=='done')||S.onDeck||S.trapped||(S.callouts.wo&&!S.goAround))return;
 const F=S.radioFlags,mountain=isMountain(),controller=mountain?'ВЫШКА':'ПОСАДКА';
 const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
 const dist=Math.max(0,-along);
@@ -346,8 +368,11 @@ else if(spdKn<106){radio(controller,'Двести семнадцатый, тяг
 else if(!F.roger&&dist<1400){F.roger=true;radio(controller,mountain?'Двести семнадцатый, в глиссаде, по осевой. Продолжайте.':'Двести семнадцатый, шарик, в глиссаде, по осевой. Продолжайте.','217, keep it coming.',mountain?'atc':'lso');S.radioCall=9;}}
 if(dist<170&&!F.ramp){F.ramp=true;radio(controller,mountain?'Двести семнадцатый, порог полосы. Выравнивание, плавное касание.':'Двести семнадцатый, над кормой. Не выравнивайте!',mountain?'217, threshold, flare for a smooth touchdown.':'217, over the ramp, do not flare.',mountain?'atc':'lso');}}
 
-function flash(color,op){const f=$('flash');f.style.background=color;f.style.transition='none';f.style.opacity=op;
-requestAnimationFrame(()=>{f.style.transition='opacity .8s';f.style.opacity=0;});}
+function flash(color,op){const f=$('flash'),bolt=color==='#d9eaff';
+/* lightning is seen through the windows: shorter, weaker, and it never covers the instrument panel */
+f.style.clipPath=bolt&&S.cam==='cockpit'?'inset(0 0 34% 0)':'none';
+f.style.background=color;f.style.transition='none';f.style.opacity=bolt?op*.45:op;
+requestAnimationFrame(()=>{f.style.transition=bolt?'opacity .35s':'opacity .8s';f.style.opacity=0;});}
 let waveT=0;
 function flashWave(){waveT=3;
 radio('ПОСАДКА','Двести семнадцатый, отбой посадки, отбой!','217, wave off!','warn');}
@@ -357,7 +382,7 @@ function showCallout(txt,warn=false){
 const c=$('callout');c.textContent=txt;c.className=warn?'warn show':'show';
 clearTimeout(c._t);c._t=setTimeout(()=>c.classList.remove('show'),1500);}
 function calloutLogic(){
-if(!inFlight()||S.onDeck||S.trapped||S.goAround)return;
+if(!inFlight()||(S.takeoff&&S.takeoff.phase!=='done')||S.onDeck||S.trapped||S.goAround)return;
 const radalt=S.radAlt*3.28084;
 const toAim=S.pos.clone().sub(aimW);
 const along=toAim.dot(axWorld);
@@ -366,7 +391,7 @@ if(along>200||along<-3500||Math.abs(toAim.dot(axRight))>150)return;
 const airborne=along<-60&&!S.crashed&&!(S.mission&&!S.missionCaptured);
 if(airborne&&radalt<600&&S.vs<-12&&!S.callouts.pull){S.callouts.pull=true;showCallout('ТЯНИ ВВЕРХ!',true);speakRu('Тяни вверх');}
 if(airborne&&S.flaps===2&&S.ias>200&&!S.callouts.flapSpd){S.callouts.flapSpd=true;showCallout('СКОРОСТЬ! ЗАКРЫЛКИ',true);speakRu('Скорость');}
-if(airborne&&!S.ap&&!S.callouts.wo&&(-along<1400||radalt<500)){
+if(airborne&&!S.ap&&S.engOut!==3&&!S.callouts.wo&&(-along<1400||radalt<500)){
 const hd=Math.max(1,Math.hypot(toAim.x,toAim.z)),gs=Math.atan2(S.pos.y-aimW.y,hd)*R2D-3.5;
 const lat=toAim.dot(axRight);
 const why=!S.gear?'ШАССИ НЕ ВЫПУЩЕНО':S.flaps!==2?'ЗАКРЫЛКИ НЕ В ПОСАДОЧНОМ':!isMountain()&&!S.hook?'КРЮК НЕ ВЫПУЩЕН':gs<-1.2?'СЛИШКОМ НИЗКО':gs>1.5?'СЛИШКОМ ВЫСОКО':Math.abs(lat)>Math.max(30,-along*.04)?(lat>0?'ПРАВЕЕ ОСИ':'ЛЕВЕЕ ОСИ'):S.ias>180?'СКОРОСТЬ ВЕЛИКА':S.ias<95?'СКОРОСТЬ МАЛА':S.vs<-9?'СЛИШКОМ БЫСТРОЕ СНИЖЕНИЕ':'';

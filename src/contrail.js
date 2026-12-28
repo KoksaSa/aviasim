@@ -84,8 +84,8 @@ if(REPLAY.active!==wasReplay){wasReplay=REPLAY.active;clearContrail();}
 if(!S.paused)clock+=dt;
 const alt=S.pos.y;
 const high=smooth(800,3200,alt);
-const life=lerp(3.0,32,high),alpha=lerp(.40,.70,high);
-const w0=lerp(.9,1.4,high),wg=lerp(.24,.32,high);
+const life=lerp(3.0,32,high),alpha=lerp(.05,.70,high);
+const w0=lerp(.45,1.4,high),wg=lerp(.24,.32,high);
 const flying=(REPLAY.active&&!REPLAY.impact)||(S.started&&!REPLAY.active&&!S.onDeck&&!S.trapped&&!S.crashed&&!S.resultShown);
 const moving=!S.paused&&flying&&S.vel.length()>30;
 if(moving&&clock-lastEmit>=INTERVAL){

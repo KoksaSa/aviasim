@@ -1,19 +1,25 @@
 import * as THREE from 'three';
 import {$,CL0,CLA,D2R,FLAP_CD,FUEL_CAP,G,MISSIONS,R2D,RHO,SIN35,TAN35,V3,WING,clamp,dirHdg,hdgDir,lerp,smooth,wrap180} from './config.js';
+import {fieldFrame,showField,updatePapi} from './airport.js';
+import {resetFailure,failureStep} from './failures.js';
+import {resetTakeoff,startTakeoff,takeoffStep} from './takeoff.js';
+import {resetDebrief,sampleDebrief} from './debrief.js';
 import {GFX,MT_LEN,MT_WIDTH,MT_Y,REPLAY,S,airDensity,inFlight,isMountain,massNow,setAttitude,setScenario} from './state.js';
 import {scene,seaHeight} from './render.js';
 import {C_A,DECK_Y,GEAR_H,WIRES,aimW,axLen,axLoc,axPerp,axRight,axWorld,cToWorld,carrier,cg,course,escort,freighter,gulls,helo,iflols,radar,sternW,updateCarrierFrame,wToCarrier,wake,wires} from './carrier.js';
-import {applyWeatherPreset,mountainGround,mountainGroup,randomWeather,runwayAngle} from './environment.js';
+import {alignWind,applyWeatherPreset,mountainGround,mountainGroup,randomWeather,runwayAngle} from './environment.js';
 import {autopilotConfig,disconnectAP,goAround,readControls,resetAutopilotConfig,resetYokeAudio,setCam,syncPanel} from './controls.js';
+import {vibratePhone} from './phone-link.js';
 import {RADIO,flash,flashWave,initAudio,radio,say,setFreq,sndG,sndGood,sndTouch,sndTrap,sndWave,stopSpeech} from './comms.js';
 import {blob,jet} from './aircraft.js';
 import {P_POOL,WRECKAGE,spawnP,touchSmoke} from './fx.js';
 import {beginReplay,recordReplayFrame} from './replay-cameras.js';
 import {clearContrail} from './contrail.js';
 
-function radioAltitude(){const loc=wToCarrier(S.pos);
-if(isMountain())return Math.max(0,S.pos.y-mountainGround(loc)-GEAR_H);
-const overDeck=Math.abs(loc.x)<39&&Math.abs(loc.z)<168,surface=overDeck?DECK_Y+GEAR_H:seaHeight(S.pos.x,S.pos.z,S.time,S.sea);return Math.max(0,S.pos.y-surface);}
+function surfaceUnder(){const loc=wToCarrier(S.pos);
+if(isMountain())return {y:mountainGround(loc),gear:true};
+const overDeck=Math.abs(loc.x)<39&&Math.abs(loc.z)<168;return overDeck?{y:DECK_Y,gear:true}:{y:seaHeight(S.pos.x,S.pos.z,S.time,S.sea),gear:false};}
+function radioAltitude(){const s=surfaceUnder();return Math.max(0,S.pos.y-s.y-(s.gear?GEAR_H:0));}
 
 function missionInfo(){
 const target=aimW.clone().addScaledVector(axWorld,-S.interceptDist),delta=target.clone().sub(S.pos),hd=Math.hypot(delta.x,delta.z);
@@ -44,7 +50,7 @@ const sink=clamp(d2.y/Math.max(hd2/vh,1),maxSink,-14);
 const pitch=Math.atan2(sink,vh)*R2D+8;
 setAttitude(h2,pitch,0);S.vel.copy(hdgDir(h2)).multiplyScalar(vh);S.vel.y=sink;
 if(carrierAbove)S.vel.add(carrier.vel);
-S.throttle=.28;S.apThrI=.28;S.gear=false;S.flaps=1;S.hook=false;S.at=true;
+S.throttle=S.diff==='real'?.42:.28;S.apThrI=S.throttle;S.gear=false;S.flaps=1;S.hook=false;S.at=S.diff!=='real';S.trim=null;
 if(carrierAbove){
 setFreq('MARSHAL');
 radio('МАРШАЛ','Азура двести семнадцатый, Маршал. Палуба закрыта облачностью. Высокий заход из-за облаков: снижайтесь к точке перехвата, ожидайте визуальный контакт под облаками. Курс посадки '+Math.round(course)+' градусов, глиссада три и пять.','217, Marshal, deck obscured by cloud. High approach: descend to the intercept point, expect visual below the deck.','atc');
@@ -59,7 +65,7 @@ return;
 }
 const target=aimW.clone().addScaledVector(axWorld,-S.interceptDist),delta=target.clone().sub(S.pos),hd=Math.hypot(delta.x,delta.z),hdg=dirHdg(delta);
 setAttitude(hdg,2,0);S.vel.copy(hdgDir(hdg)).multiplyScalar(m.speed);S.vel.y=clamp(delta.y/Math.max(hd/m.speed,1),-4,2);if(!isMountain())S.vel.add(carrier.vel);
-S.throttle=.24;S.apThrI=.24;S.gear=true;S.flaps=2;S.hook=!isMountain();S.at=true;
+S.throttle=S.diff==='real'?.36:.24;S.apThrI=S.throttle;S.gear=true;S.flaps=2;S.hook=!isMountain();S.at=S.diff!=='real';S.trim=null;
 S.radioFlags={marshal:true,three:true,ball:true};S.radioCall=5;
 setFreq(isMountain()?'TOWER':'MARSHAL');
 radio(isMountain()?'ВЫШКА':'МАРШАЛ','Азура двести семнадцатый, миссия «'+m.name+'». Следуйте к точке перехвата, затем курс '+Math.round(course)+', глиссада три и пять.','217, proceed to the intercept point, then establish on the approach.','atc');
@@ -79,45 +85,50 @@ function restartSameWeather(){
 if(S.mission)startMission(S.mission);else resetFlight(S.mode);
 }
 const APPR_TRIM=.14;
-/* Approach trim: places the jet on the 3.5° glide line to the aim point at AoA 8° (flaps landing, gear down).
+/* Approach trim: places the jet on the 3.5° glide line to the aim point at AoA 6.2° (flaps landing, gear down).
    Airspeed is solved from lift = weight·cos(3.5°) at that AoA, taking steady wind and carrier motion into account,
    so the FPM starts on the boresight instead of ~50 km/h fast at idle thrust. */
 function stabilizedApproach(dist){
 S.pos.copy(sternW).addScaledVector(axWorld,-dist);S.pos.y=aimW.y+dist*TAN35;
 const w0=hdgDir(S.windDir).multiplyScalar(-S.wind),A0=carrier.vel.clone().sub(w0);
-const vT=Math.sqrt(2*massNow()*G*Math.cos(3.5*D2R)/(airDensity()*WING*(CL0[2]+CLA*8*D2R)));
+const vT=Math.sqrt(2*massNow()*G*Math.cos(3.5*D2R)/(airDensity()*WING*(CL0[2]+CLA*.108)));
 const dirG=axWorld.clone().multiplyScalar(Math.cos(3.5*D2R));dirG.y=-SIN35;
 const ad=A0.dot(dirG),vRel=-ad+Math.sqrt(Math.max(0,ad*ad-A0.lengthSq()+vT*vT));
 const va=A0.addScaledVector(dirG,vRel);
 /* Yaw follows the air-relative velocity (crab), so sideslip is zero: the FPM sits on the boresight line vertically and shows only crosswind drift horizontally. */
-setAttitude(dirHdg(va),Math.atan2(va.y,Math.hypot(va.x,va.z))*R2D+8,0);
+setAttitude(dirHdg(va),Math.atan2(va.y,Math.hypot(va.x,va.z))*R2D+6.2,0);
 S.vel.copy(va).add(w0);S.omega.set(0,0,0);
-S.throttle=APPR_TRIM;S.apThrI=APPR_TRIM;S.gear=true;S.flaps=2;}
+S.throttle=S.diff==='real'?.35:APPR_TRIM;S.apThrI=S.throttle;S.gear=true;S.flaps=2;}
 
 function resetFlight(mode,missionId=null){
 REPLAY.active=false;REPLAY.frames.length=0;REPLAY.lastSample=-Infinity;document.body.classList.remove('replay');
-resetYokeAudio();resetAutopilotConfig();clearContrail();
-const mtn=mode==='mountain'||mode==='mountain-short'||mode==='mountain-long'||mode==='mountain-above';
+resetYokeAudio();resetAutopilotConfig();phoneStallLatched=false;phoneDangerLatched=false;clearContrail();
+resetTakeoff();resetFailure();S.reverse=false;
+const mtn=mode==='takeoff'||mode==='mountain'||mode==='mountain-short'||mode==='mountain-long'||mode==='mountain-above';
 setScenario(mtn?'mountain':'carrier');S.mode=mode;S.mission=missionId;S.missionCaptured=false;S.interceptDist=0;S.started=true;S.paused=false;S.crashed=false;S.onDeck=false;S.trapped=false;S.trapWire=-1;S.touch=null;S.resultShown=false;S.finished=false;
-S.bounces=0;S.runout=0;S.doneT=0;S.runwayYaw=0;S.runwaySlip=0;S.gsSamples=0;S.gsSum=0;S.maxG=0;S.minG=9;S.maxBank=0;S.callouts={};S.goAround=false;
-S.omega.set(0,0,0);S.brakes=false;S.spdBrk=false;S.stall=false;S.shake=0;S.lookYaw=0;S.trapCamDone=false;S.prevLocal=null;
+S.bounces=0;S.runout=0;S.doneT=0;S.runwayYaw=0;S.runwaySlip=0;S.gsSamples=0;S.gsSum=0;resetDebrief();S.maxG=0;S.minG=9;S.maxBank=0;S.callouts={};S.goAround=false;
+S.omega.set(0,0,0);S.brakes=false;S.spdBrk=false;S.engOut=0;S.stall=false;S.shake=0;S.lookYaw=0;S.trapCamDone=false;S.prevLocal=null;
 S.gSm=1;S.gx=0;S.locT=0;S.gState='';
 /* A/T is ON by default in every mission; the autopilot (AP) is a separate system and stays OFF until Z. */
-S.at=true;S.ap=false;S.apMode='OFF';
+S.at=S.diff!=='real';S.trim=null;S.baro=1013;S.ap=false;S.apMode='OFF';
 S.apThrI=.2;S.fuel=FUEL_CAP;S.fuelUsed=0;
 S.radioFlags={};S.radioCall=0;
 RADIO.queue.length=0;stopSpeech();$('radioLog').innerHTML='';setFreq('APPROACH');
-carrier.pos.set(0,0,0);carrier.speed=isMountain()?0:10;updateCarrierFrame();
+fieldFrame();carrier.pos.set(0,0,0);carrier.speed=isMountain()?0:10;updateCarrierFrame();
+if(!isMountain())alignWind();
 mountainGroup.visible=isMountain();cg.visible=!isMountain();escort.visible=!isMountain();wake.visible=!isMountain();
+showField();
 if(isMountain()){mountainGroup.add(iflols);iflols.position.set(C_A.x+axLoc.x*105-axPerp.x*42,MT_Y+3.2,C_A.z+axLoc.z*105-axPerp.z*42);iflols.rotation.y=runwayAngle;}
 else{cg.add(iflols);iflols.position.set(-40,DECK_Y+3.2,62);iflols.rotation.y=0;}
 helo.visible=S.details&&!isMountain();freighter.visible=S.details&&!isMountain();gulls.forEach(b=>b.s.visible=S.details&&!isMountain());
 wires.forEach(w=>{w.mesh.visible=true;w.line.visible=false;});
 jet.g.visible=true;blob.visible=true;
 P_POOL.forEach(p=>{p.life=0;p.s.visible=false;});
-WRECKAGE.forEach(d=>{scene.remove(d.mesh);d.mesh.geometry.dispose();d.mesh.material.dispose();});WRECKAGE.length=0;
+WRECKAGE.forEach(d=>{scene.remove(d.mesh);d.mesh.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});});WRECKAGE.length=0;
 $('callout').classList.remove('show');$('ticker').innerHTML='';$('gTag').classList.remove('show');
-if(mode==='mountain'){
+if(mode==='takeoff'){
+startTakeoff();
+}else if(mode==='mountain'){
 stabilizedApproach(5000);S.hook=false;
 radio('ВЫШКА','Азура двести семнадцатый, горный аэродром, полоса два шесть, ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94384)+' узлов. Полоса свободна.','217, Mountain Tower, runway 26, cleared to land.','atc');
 radio('ЭКИПАЖ','Полоса два шесть, заход по глиссаде три и пять, шасси выпущено.','217, runway 26, established on final.','pilot');
@@ -131,7 +142,7 @@ S.pos.copy(sternW).addScaledVector(axWorld,-8000);S.pos.y=aimW.y+8000*TAN35+60;
 S.pos.y=Math.max(S.pos.y,mountainGround(wToCarrier(S.pos))+GEAR_H+320);
 setAttitude(course,1,0);
 S.vel.copy(axWorld).multiplyScalar(110);
-S.throttle=.3;S.apThrI=.3;S.gear=false;S.flaps=1;S.hook=false;
+S.throttle=S.diff==='real'?.45:.3;S.apThrI=S.throttle;S.gear=false;S.flaps=1;S.hook=false;
 setFreq('TOWER');
 radio('ВЫШКА','Азура двести семнадцатый, горный аэродром, полоса два шесть. Заход с восьми километров, курс посадки '+Math.round(course)+' градусов. Полоса свободна.','217, Mountain Tower, runway 26, eight-kilometre approach, cleared to land.','atc');
 radio('ЭКИПАЖ','Вышка, Азура двести семнадцатый, заход с восьми километров на полосу два шесть.','Mountain Tower, Azura 217, eight-kilometre approach, runway 26.','pilot');
@@ -145,15 +156,16 @@ setFreq('LSO');
 radio('ПОСАДКА','Двести семнадцатый, три мили, шарик вижу. Ветер двести пятьдесят, двенадцать узлов. Палуба свободна.','217, LSO, three miles, Roger ball. Deck is clear.','lso');
 radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, шарик, остаток четыре и два.','217, Sea-Liner, ball, four point two.','pilot');
 }else{
-S.pos.copy(sternW).addScaledVector(axWorld,-8000);S.pos.y=aimW.y+8000*TAN35+60;
+const far=mode==='far'?14000:8000;
+S.pos.copy(sternW).addScaledVector(axWorld,-far);S.pos.y=aimW.y+far*TAN35+60;
 setAttitude(course,1,0);
 S.vel.copy(axWorld).multiplyScalar(110);S.vel.add(carrier.vel);
-S.throttle=.3;S.apThrI=.3;S.gear=false;S.flaps=1;S.hook=false;
+S.throttle=S.diff==='real'?.45:.3;S.apThrI=S.throttle;S.gear=false;S.flaps=1;S.hook=false;
 setFreq('APPROACH');
 radio('КРУГ','Азура двести семнадцатый, Круг, радиолокационный контакт. Ожидайте посадку на авианосец, курс посадки двести пятьдесят девять.','Azura 217, Approach, radar contact. Expect CVN-76, bearing 259.','atc');
 radio('ЭКИПАЖ','Круг, Азура двести семнадцатый, ожидаю авианосец, двести пятьдесят девять.','Approach, Azura 217, expect carrier, 259.','pilot');
-radio('КРУГ','Двести семнадцатый, снижайтесь и выдерживайте три тысячи, скорость сто восемьдесят. Давление двадцать девять девяносто два.','217, descend and maintain three thousand, speed 180.','atc');
-radio('ЭКИПАЖ','Снижаюсь три тысячи, сто восемьдесят, двадцать девять девяносто два, двести семнадцатый.','Descend three thousand, 180, 217.','pilot');
+radio('КРУГ','Двести семнадцатый, снижайтесь и выдерживайте три тысячи, скорость сто восемьдесят. Давление '+S.qnh+' гектопаскаль.','217, descend and maintain three thousand, speed 180.','atc');
+radio('ЭКИПАЖ','Снижаюсь три тысячи, сто восемьдесят, давление '+S.qnh+', двести семнадцатый.','Descend three thousand, 180, 217.','pilot');
 }
 if(missionId&&missionId!=='mountain-above'&&missionId!=='carrier-above')setupMission(missionId);
 S.gearPos=S.gear?1:0;S.flapPos=S.flaps;S.hookPos=S.hook?1:0;
@@ -168,13 +180,27 @@ const gust=S.wind*.10+S.turbulence*4.2,t=S.time;
 w.x+=(Math.sin(t*.71)+Math.sin(t*1.93+1.4)*.45+Math.sin(t*4.17)*.16)*gust;
 w.z+=(Math.cos(t*.53)+Math.sin(t*1.47+2.1)*.5+Math.cos(t*3.71)*.18)*gust;
 w.y+=(Math.sin(t*1.13)+Math.sin(t*2.87+.7)*.35)*S.turbulence*2.3;
+if(!isMountain())airwake(w,t);
 return w;}
-function thrustN(t){return (8000+172000*Math.pow(clamp(t,0,1),1.4))*clamp(airDensity()/RHO,.55,1)*(S.fuel>0?1:0);}
+/* Ship airwake ("burble"): a downdraught and chop just behind the ramp, a weak updraught further out.
+   Grows with the wind over the deck (natural wind plus 10 m/s of ship speed). */
+function airwake(w,t){
+const rel=S.pos.clone().sub(sternW),aft=-rel.dot(axWorld),side=rel.dot(axRight),h=S.pos.y-DECK_Y;
+if(aft<-40||aft>480||Math.abs(side)>120||h>90||h<0)return;
+const g=(x,c,s)=>Math.exp(-(((x-c)/s)**2));
+const wod=Math.max(0,10-hdgDir(S.windDir).multiplyScalar(-S.wind).dot(axWorld));
+const k=Math.min(1.4,wod/18)*g(side,0,45)*g(h,20,28)*(S.ap?.4:S.diff==='arcade'?.6:1);
+w.y+=k*(-3.2*g(aft,120,90)+1.2*g(aft,340,80));
+const chop=k*g(aft,110,150)*1.8;
+w.y+=chop*Math.sin(t*5.3)*Math.sin(t*2.2+1);
+w.addScaledVector(axRight,chop*Math.sin(t*3.9+.6));
+w.addScaledVector(axWorld,chop*.8*Math.sin(t*4.6+2));}
+function thrustN(t){const real=S.diff==='real';return ((real?4000:8000)+(real?58000:172000)*Math.pow(clamp(t,0,1),1.4))*clamp(airDensity()/RHO,.55,1)*(S.fuel>0?1:0);}
 function updateSystems(dt){
-const target=S.fuel>0?20+S.throttle*80:0,tau=target>S.n1?.72:1.25;
+const target=S.fuel>0&&S.engOut!==3?20+S.throttle*80:0,tau=target>S.n1?.72:1.25;
 S.n1=lerp(S.n1,target,1-Math.exp(-dt/tau));S.egt=lerp(S.egt,310+S.n1*4.1,1-Math.exp(-dt*.8));
-/* Twin-engine flow: about 0.58 kg/s at approach N1 (~44%) and 3.2 kg/s at takeoff N1 (100%). */
-S.fuelFlow=S.fuel>0?(0.07+1.5*Math.pow(S.n1/100,2.5))*2+(S.antiIce?.06:0):0;
+/* Twin-engine flow: about 0.58 kg/s at approach N1 (~44%) and 3.2 kg/s at takeoff N1 (100%). One engine out halves the flow. */
+S.fuelFlow=S.fuel>0?(0.07+1.5*Math.pow(S.n1/100,2.5))*(2-((S.engOut&1)+(S.engOut>>1)))+(S.antiIce?.06:0):0;
 S.fuel=Math.max(0,S.fuel-S.fuelFlow*dt);S.fuelUsed=FUEL_CAP-S.fuel;
 const w=windVec(),rho=airDensity(),tas=S.vel.clone().sub(w).length();
 S.tas=tas*1.94384;S.ias=tas*Math.sqrt(rho/RHO)*1.94384;S.gs=Math.hypot(S.vel.x,S.vel.z)*1.94384;
@@ -315,6 +341,14 @@ function apGuidance(dt,st){
  const ty=clamp(-G*Math.tan(st.bank)/Math.max(st.V,30)-S.beta*2.5*st.auth,-st.maxY,st.maxY);
  return {tx,ty,tz};
 }
+let phoneStallLatched=false,phoneDangerLatched=false;
+/* Haptic "danger" is latched: a steady normal approach must stay silent. */
+function checkPhoneDanger(){
+if(!inFlight()||S.onDeck||S.trapped||S.crashed||(S.takeoff&&S.takeoff.phase!=='done')){phoneDangerLatched=false;return;}
+const ra=S.radAlt,vs=S.vs;
+const danger=(ra<45.72&&!S.gear&&vs<-.5)||(ra<121.92&&vs<-6.4)||(ra<182.88&&vs<-12);
+if(danger&&!phoneDangerLatched)vibratePhone('warning');
+phoneDangerLatched=danger;}
 function stepPhysics(dt){
 S.time+=dt;
 carrier.pos.addScaledVector(hdgDir(carrier.heading),carrier.speed*dt);
@@ -323,6 +357,10 @@ updateCarrierFrame();radar.rotation.y+=dt*1.4;
 recordReplayFrame();
 if(S.crashed)return;
 updateSystems(dt);
+checkPhoneDanger();
+updatePapi();
+failureStep(dt);
+if(takeoffStep(dt))return;
 if(S.onDeck||S.trapped){deckDynamics(dt);return;}
 if(S.ap)autopilotConfig(dt);
 const ctl=readControls(dt);
@@ -336,10 +374,20 @@ const auth=clamp(q/2600,.12,1.25),arcade=S.diff==='arcade';
 const maxP=(arcade?.2:.16)*auth,maxR=(arcade?.5:.4)*auth,maxY=.12*auth;
 const bank=-Math.asin(clamp(_r.y,-1,1));S.maxBank=Math.max(S.maxBank,Math.abs(bank*R2D));
 let tx=ctl.pitch*maxP,ty=-ctl.yaw*maxY,tz=-ctl.roll*maxR;
-ty+=-S.beta*1.6*auth;tx+=-(S.aoa-.06)*.25*auth;ty+=-Math.sin(bank)*.25*auth;
+ty+=-S.beta*1.6*auth;{/* arcade: trimmed automatically; realism: the pilot trims with [ and ] */
+const auto=S.gear&&S.flaps===2?.108:.06;
+if(arcade||S.trim===null)S.trim=auto;
+else if(S.ap)S.trim=clamp(S.aoa,0,.18); /* autopilot leaves the jet in trim */
+else S.trim=clamp(S.trim+((S.keys['BracketRight']?1:0)-(S.keys['BracketLeft']?1:0))*.018*dt,0,.18);
+tx+=-(S.aoa-S.trim)*.25*auth;}ty+=-Math.sin(bank)*.25*auth;
 if(arcade&&Math.abs(ctl.roll)<.05)tz+=bank*.5;
 tx+=Math.sin(S.time*3.17)*S.turbulence*.010*auth;tz+=Math.sin(S.time*2.43+1.2)*S.turbulence*.025*auth;
+/* One engine out: half the total thrust and a yaw/roll moment towards the dead engine (rudder needed to compensate). */
+const T=thrustN((S.n1-20)/80)*(1-.5*((S.engOut&1)+(S.engOut>>1)));
+if(S.engOut===1||S.engOut===2){const asym=.16*auth*clamp((S.diff==='real'?2.8:1)*T/(massNow()*G),0,1.2),side=S.engOut===1?1:-1,held=clamp(side*ctl.yaw*maxY,0,asym);
+ty+=side*asym;tz+=side*(asym-held)*.55;}
 const stallAoA=.26;S.stall=S.aoa>stallAoA*.8&&V>25;
+if(S.stall!==phoneStallLatched){if(S.stall)vibratePhone('stall');phoneStallLatched=S.stall;}
 if(S.aoa>stallAoA){const b=(S.aoa-stallAoA)*2;tx+=(Math.random()-.5)*b*.6;tz+=(Math.random()-.5)*b;}
 /* Autopilot guidance owns the flight controls while engaged; A/T stays an independent AoA throttle loop except in
    AP modes that control thrust themselves (flare, go-around, hold, rollout). */
@@ -357,25 +405,29 @@ if(S.ap){
 const k=1-Math.exp(-4.5*dt);
 S.omega.x=lerp(S.omega.x,tx,k);S.omega.y=lerp(S.omega.y,ty,k);S.omega.z=lerp(S.omega.z,tz,k);
 _q.set(S.omega.x*dt/2,S.omega.y*dt/2,S.omega.z*dt/2,1);S.quat.multiply(_q).normalize();
-if(S.at&&!apThr){const err=S.aoa-.14;S.apThrI=clamp(S.apThrI+err*1.2*dt,.05,.95);S.throttle=clamp(S.apThrI+err*2.5,.05,.95);}
+/* Manual flight: A/T holds 121 kt and never pulls the engines to idle. With the autopilot the AoA loop stays. */
+if(S.at&&S.ap&&!apThr){const err=S.aoa-.14;S.apThrI=clamp(S.apThrI+err*1.2*dt,.05,.95);S.throttle=clamp(S.apThrI+err*2.5,.05,.95);}
+else if(S.at&&!S.ap&&!S.goAround){const err=121-S.ias;S.apThrI=clamp(S.apThrI+err*.004*dt,.1,.9);S.throttle=clamp(S.apThrI+err*.035,.1,.95);}
 const fi=Math.floor(S.flapPos),fj=Math.min(2,fi+1),ft=S.flapPos-fi,cl0=lerp(CL0[fi],CL0[fj],ft),flapCD=lerp(FLAP_CD[fi],FLAP_CD[fj],ft);
 let CL=cl0+CLA*S.aoa-(S.spdBrk?.3:0);
 if(S.aoa>stallAoA)CL=(cl0+CLA*stallAoA)*Math.max(arcade?.5:.3,1-(S.aoa-stallAoA)*3);
 if(S.aoa<-.2)CL=Math.max(CL,-.8);
-const hAbove=S.pos.y-seaHeight(S.pos.x,S.pos.z,S.time,S.sea);
+const hAbove=S.pos.y-surfaceUnder().y;
 if(hAbove<14&&hAbove>0)CL*=1+.1*(1-hAbove/14);
-const CD=.024+flapCD+S.gearPos*.025+(S.spdBrk?.07:0)+.05*CL*CL+Math.abs(S.beta)*.05;
+const CD=.024+flapCD+S.gearPos*.025+(S.spdBrk?.07:0)+.05*CL*CL+Math.abs(S.beta)*.05+.006*((S.engOut&1)+(S.engOut>>1)); /* windmilling fans drag */
+if(S.ap&&S.engOut===3)disconnectAP('Оба двигателя остановлены — планируйте вручную');
 const L=q*WING*CL,D=q*WING*CD,m=massNow();
 _lift.crossVectors(_r,_dir).normalize();
-const T=thrustN((S.n1-20)/80),acc=_tmp.set(0,-G,0);
+const acc=_tmp.set(0,-G,0);
 acc.addScaledVector(_lift,L/m);acc.addScaledVector(_dir,-D/m);acc.addScaledVector(_f,T/m);
 S.gload=clamp(L/(m*G),-4,9);S.maxG=Math.max(S.maxG,S.gload);S.minG=Math.min(S.minG,S.gload);
 if(S.gload>6){crash('Разрушение конструкции: перегрузка больше 6 g','air');return;}
 S.vel.addScaledVector(acc,dt);S.pos.addScaledVector(S.vel,dt);S.vs=S.vel.y;
 S.overspeed=S.ias>330;if(S.ias>425){crash('Превышение предельной скорости','air');return;}
 checkCollisions();if(!S.crashed)updateMission();
+sampleDebrief();
 const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld);
-if(along<0&&along>-2200&&S.gear){
+if(along<0&&along>-2200){
 const hd=Math.hypot(toAim.x,toAim.z),gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
 S.gsSum+=gsErr*gsErr;S.gsSamples++;}}
 function deckDynamics(dt){
@@ -398,7 +450,7 @@ w.line.geometry.setFromPoints([e1,V3(hl.x,Math.max(hl.y,DECK_Y+.2),hl.z),e2]);
 if(S.deckSpeed<=carrier.speed+.3){S.gx=0;if(!S.finished){S.doneT+=dt;if(S.doneT>1.4)finishTrap();}}
 return;}
 S.gx=0;
-const thr=thrustN((S.n1-20)/80);
+const thr=thrustN((S.n1-20)/80)*(1-.5*((S.engOut&1)+(S.engOut>>1)));
 let acc=thr/massNow()-.6;
 if(S.brakes)acc-=6;
 S.deckSpeed=Math.max(0,S.deckSpeed+acc*dt);
@@ -424,9 +476,12 @@ const ctl=readControls(dt);
 S.gx=0;
 /* Snowy runway: lower grip makes the jet slide slightly through turns and after releasing the wheel. */
 const snowy=S.precipKind==='snow'&&S.precip>=.02?clamp(S.precip/.75,0,1):0;
-const thr=thrustN((S.n1-20)/80);
-let acc=thr/massNow()-.45;
-if(S.brakes)acc-=5.5*(1-.16*snowy);
+const thr=thrustN((S.n1-20)/80)*(1-.5*((S.engOut&1)+(S.engOut>>1)));
+let acc=(S.reverse?-.4:1)*thr/massNow()-.45;
+/* wet and snowy surfaces reduce braking; spoilers add drag and put weight on the wheels */
+if(S.spdBrk)acc-=.8;
+if(S.brakes)acc-=5.5*(1-.16*snowy)*(1-.35*(S.wet||0))*(S.spdBrk?1:.8);
+if(S.reverse&&S.deckSpeed<15){S.reverse=false;S.throttle=0;}
 S.deckSpeed=Math.max(0,S.deckSpeed+acc*dt);
 const steer=clamp(ctl.yaw+ctl.roll,-1,1),turnAuthority=.055/(1+S.deckSpeed/100)*(1-.15*snowy);
 const targetYaw=steer*turnAuthority,prevYaw=S.runwayYaw;
@@ -525,6 +580,8 @@ if(loc.y<=mountainGround(loc)+GEAR_H){crash('Столкновение с гор�
 function crash(reason,kind){
 if(S.crashed)return;
 S.crashed=true;S.finished=true;S.crashReason=reason;S.crashKind=kind;S.onDeck=false;S.trapped=false;S.shake=1.6;
+phoneStallLatched=false;phoneDangerLatched=false;
+vibratePhone(kind==='air'?'damage':'hit');
 S.gx=0;
 RADIO.queue.length=0;stopSpeech();
 jet.g.visible=false;blob.visible=false;
@@ -565,3 +622,5 @@ if(cb!==lastCkBlur){lastCkBlur=cb;$('ck').style.filter=cb>.05?'blur('+cb.toFixed
 }
 
 export {radioAltitude,missionInfo,setupMission,startMission,restartFlight,restartSameWeather,APPR_TRIM,stabilizedApproach,resetFlight,_f,_u,_r,_va,_dir,_lift,_tmp,_q,windVec,thrustN,updateSystems,updateMission,stepPhysics,deckDynamics,runwayDynamics,placeOnDeck,trapStart,finishTrap,checkCollisions,checkMountainCollisions,crash,lastVeil,lastCkBlur,updateG};
+
+export {crash as crashAir};

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {$,D2R,clamp,lerp,V3,C_DAY,C_SET,C_NIGHT,WEATHER,CLOUDSCAPE} from './config.js';
-import {S,inFlight,MT_Y,MT_LEN,MT_WIDTH} from './state.js';
+import {S,isMountain,inFlight,MT_Y,MT_LEN,MT_WIDTH} from './state.js';
 import {scene,camera,renderer,hemi,sun,rim,amb,skyUni,oceanUni,sunGlow,sunCore,sunHalo,glowTex,sprite,canvasTex} from './render.js';
-import {carrier,C_A,axLoc,axPerp,deck,strip,winMat,edgeLights,floodCones,mastLight} from './carrier.js';
+import {course,carrier,C_A,axLoc,axPerp,deck,strip,winMat,edgeLights,floodCones,mastLight} from './carrier.js';
 import {syncPanel} from './controls.js';
 import {say,radio,flash,noiseBurst,blip} from './comms.js';
 
@@ -102,7 +102,7 @@ if(w1>=-1e-3&&w2>=-1e-3&&w3>=-1e-3){const y=w1*ay+w2*by+w3*cy,k=gj*N+gi;if(y>dat
 return {data,N,cell,R};}
 function mountainGround(loc){
 let h=MT_Y;
-if(!MT_PEAK_MAPS)return h;
+if(S?.field==='mwh'||!MT_PEAK_MAPS)return h;
 for(const mp of MT_PEAK_MAPS){
 const dx=loc.x-mp.x,dz=loc.z-mp.z;
 const mx=dx*mp.cos-dz*mp.sin,mz=dx*mp.sin+dz*mp.cos;
@@ -184,7 +184,7 @@ coastGeo.computeVertexNormals();
 coastMesh = new THREE.Mesh(coastGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,side:THREE.DoubleSide}));
 coastMesh.receiveShadow=true;
 mountainGroup.add(coastMesh);
-MT_PEAKS = [[-1800,-1100,760,720],[-900,950,650,570],[300,-1050,720,850],[1050,980,800,980],[2100,-800,700,760],[2600,500,900,1100],[-2600,1200,850,900]];
+MT_PEAKS = [[-1800,-1100,760,720],[-900,950,650,570],[300,-1050,720,850],[1050,1300,800,980],[2100,-1080,700,760],[2600,1350,900,1100],[-2600,1200,850,900]];
 MT_PEAK_MAPS = [];
 mountainRock = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02});
 MT_PEAKS.forEach(([s,lat,r,h],i)=>{const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat,seed=i*1.73+.4;
@@ -381,12 +381,18 @@ flashEnvTimer = 0;
 
 const tC=new THREE.Color(),tC2=new THREE.Color();
 function mixEnv(a,b,t){const o={};for(const k in a)o[k]=tC.set(a[k]).lerp(tC2.set(b[k]),t).getHex();return o;}
+/* A carrier turns into the wind to recover aircraft: keep the wind within a few degrees of the landing course. */
+export function alignWind(){
+if(isMountain()||S.windManual||!Number.isFinite(course))return;
+if(Math.abs(((S.windDir-course+540)%360)-180)>8)S.windDir=(Math.round(course+(Math.random()-.5)*12)+360)%360;
+oceanUni.uWindDir.value=S.windDir*D2R;}
 function applyWeatherPreset(name,silent){
 const p=WEATHER[name];if(!p)return;
 S.weather=name;S.wind=p.wind;S.sea=p.sea;S.visibility=p.visibility;S.precip=p.precip;S.turbulence=p.turbulence;
-S.cloudCover=p.cloudCover;S.haze=p.haze;S.temp=p.temp;S.precipKind=p.kind||'rain';S.wet=p.wet||0;
+S.cloudCover=p.cloudCover;S.haze=p.haze;S.temp=p.temp;S.qnh={clear:1018,rain:1004,storm:992,fog:1022,snow:1008,night:1015}[name]||1013;S.precipKind=p.kind||'rain';S.wet=p.wet||0;
 if(p.hour!==undefined)S.hour=p.hour;S.nextLightning=4+Math.random()*8;
 $('weatherSel').value=name;
+S.windManual=false;alignWind();
 oceanUni.uSea.value=S.sea;oceanUni.uWindDir.value=S.windDir*D2R;applyEnvironment();
 if(silent)return;
 const label=$('weatherSel').selectedOptions[0]?.textContent||name;say('Погода: '+label,'good');

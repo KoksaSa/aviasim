@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AZURA 217 — звуковая панель</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
 :root{color-scheme:dark;--bg:#06111d;--panel:#0c1c2a;--line:#24506b;--cyan:#66d8ff;--green:#57e0a1;--amber:#ffc36a;--text:#e5f3fa;--muted:#89a7b8}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#12344a,var(--bg) 60%);color:var(--text);font:15px system-ui,Segoe UI,sans-serif;min-height:100vh}
@@ -11,7 +12,8 @@ header{padding:30px clamp(18px,5vw,70px) 24px;border-bottom:1px solid #1c3b50;ba
 <body><header><h1>AZURA 217 · AUDIO DECK</h1><p>Звуки симулятора — нажмите для прослушивания. Фоновые звуки можно включать и выключать.</p></header>
 <main><div class="tools"><div class="notice">Звук запускается после первого нажатия. Для остановки фоновых эффектов используйте «Стоп всё».</div><span id="status">Готово</span><button class="stop" id="stopAll">Стоп всё</button></div>
 <div class="section">Полёт и погода · фоновые</div><div class="grid">
-<article class="card"><div><h2>Двигатели</h2><p>Низкий гул и высокочастотный свист, зависящие от тяги.</p></div><button class="loop" data-loop="engine">Запустить</button></article>
+<article class="card"><div><h2>Двигатели</h2><p>Турбовентиляторный гул: тон вентилятора, свист турбины и шум реактивной струи, зависящие от тяги. На пробеге по горной полосе звук плавно затихает.</p></div><button class="loop" data-loop="engine">Запустить</button></article>
+<article class="card"><div><h2>Один двигатель</h2><p>Правый двигатель остановлен (клавиши N / X в игре): тон вентилятора остаётся один, воздушный поток тише.</p></div><button class="loop" data-loop="engine1">Запустить</button></article>
 <article class="card"><div><h2>Ветер в кабине</h2><p>Порывы и низкочастотная вибрация на скорости.</p></div><button class="loop" data-loop="wind">Запустить</button></article>
 <article class="card"><div><h2>Дворники под дождём</h2><p>Отчётливый моторчик и ход резины над тихим дождевым фоном.</p></div><button class="loop" data-loop="wipers">Запустить</button></article>
 </div>
@@ -44,14 +46,24 @@ function audio(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext
 function noise(dur,f0,f1,g,type='lowpass',q=1,when=0){const c=audio(),t=c.currentTime+when,b=c.createBuffer(1,Math.ceil(c.sampleRate*dur),c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource(),f=c.createBiquadFilter(),v=c.createGain();s.buffer=b;f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(f1,40),t+dur);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(v);v.connect(master);s.start(t);s.stop(t+dur+.02)}
 function tone(freq,dur=.1,type='sine',gain=.1,when=0,endFreq=freq){const c=audio(),t=c.currentTime+when,o=c.createOscillator(),v=c.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,endFreq),t+dur);v.gain.setValueAtTime(gain,t);v.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(v);v.connect(master);o.start(t);o.stop(t+dur+.02)}
 function flapClick(when=0,gain=1){noise(.055,1900,900,.20*gain,'bandpass',2,when);tone(92,.09,'sine',.15*gain,when+.01)}
-function startLoop(name,button){const c=audio(),src=c.createBufferSource(),b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;src.buffer=b;src.loop=true;const f=c.createBiquadFilter(),v=c.createGain();src.connect(f);f.connect(v);v.connect(master);let osc=null,ov=null,rainSrc=null,rainGain=null;
-if(name==='engine'){f.type='lowpass';f.frequency.value=290;f.Q.value=.8;v.gain.value=.045;osc=c.createOscillator();ov=c.createGain();osc.type='sawtooth';osc.frequency.value=55;ov.gain.value=.018;osc.connect(ov);ov.connect(master);osc.start()}
+function startLoop(name,button){const c=audio(),src=c.createBufferSource(),b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;src.buffer=b;src.loop=true;const f=c.createBiquadFilter(),v=c.createGain();src.connect(f);f.connect(v);v.connect(master);let osc=null,ov=null,rainSrc=null,rainGain=null;const extra=[];
+if(name==='engine'||name==='engine1'){
+/* Turbofan: fan blade-passage tones (two engines, slightly detuned), high-pressure turbine whine, fan rush and exhaust roar.
+   engine1 = one engine out: a single fan tone and thinner air streams. */
+const single=name==='engine1';
+f.type='bandpass';f.frequency.value=1500;f.Q.value=.55;v.gain.value=single?.05:.08;
+osc=c.createOscillator();ov=c.createGain();osc.type='sine';osc.frequency.value=1150;ov.gain.value=.02;osc.connect(ov);ov.connect(master);osc.start();
+if(!single){const e2=c.createOscillator(),e2g=c.createGain();e2.type='sine';e2.frequency.value=1158;e2g.gain.value=.02;e2.connect(e2g);e2g.connect(master);e2.start();extra.push({osc:e2,gain:e2g});}
+const wh=c.createOscillator(),whg=c.createGain();wh.type='sine';wh.frequency.value=3000;whg.gain.value=single?.005:.008;wh.connect(whg);whg.connect(master);wh.start();
+const jb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),jd=jb.getChannelData(0);for(let i=0;i<jd.length;i++)jd[i]=Math.random()*2-1;
+const js=c.createBufferSource();js.buffer=jb;js.loop=true;const jf=c.createBiquadFilter();jf.type='lowpass';jf.frequency.value=390;jf.Q.value=.7;const jg=c.createGain();jg.gain.value=single?.037:.06;js.connect(jf);jf.connect(jg);jg.connect(master);js.start();
+extra.push({osc:wh,gain:whg},{src:js,gain:jg,filt:jf})}
 if(name==='wind'){f.type='lowpass';f.frequency.value=380;f.Q.value=.7;v.gain.value=.05}
 if(name==='wipers'){f.type='bandpass';f.frequency.value=900;f.Q.value=1.1;v.gain.value=.075;osc=c.createOscillator();ov=c.createGain();osc.type='triangle';osc.frequency.value=63;ov.gain.value=.045;osc.connect(ov);ov.connect(master);osc.start();
 const rb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),rd=rb.getChannelData(0);for(let i=0;i<rd.length;i++)rd[i]=Math.random()*2-1;rainSrc=c.createBufferSource();rainSrc.buffer=rb;rainSrc.loop=true;const rf=c.createBiquadFilter();rf.type='highpass';rf.frequency.value=850;rainGain=c.createGain();rainGain.gain.value=.012;rainSrc.connect(rf);rf.connect(rainGain);rainGain.connect(master);rainSrc.start();
-let tick=0;const timer=setInterval(()=>{if(!loops.has(name))return;const phase=c.currentTime*3.1,sw=Math.abs(Math.cos(phase));f.frequency.setTargetAtTime(700+500*sw,c.currentTime,.07);if(Math.floor(phase/Math.PI)!==tick){tick=Math.floor(phase/Math.PI);const gv=.82+Math.random()*.36,fv=.92+Math.random()*.16;tone(155*fv,.085,'sine',.14*gv,0,72*fv);noise(.055,1250*fv,430,.24*gv,'lowpass',1.15);noise(.024,2300*fv,1400,.085*gv,'bandpass',2.2,.005);noise(.045,760,260,.06*gv,'lowpass',1.1,.036)}} ,80);loops.set(name,{src,v,osc,ov,rainSrc,rainGain,timer,button});src.start();button.classList.add('on');button.textContent='Остановить';return}
-src.start();loops.set(name,{src,v,osc,ov,button});button.classList.add('on');button.textContent='Остановить'}
-function stopLoop(name){const x=loops.get(name);if(!x)return;clearInterval(x.timer);try{x.src.stop();x.osc?.stop();x.rainSrc?.stop()}catch{}x.v.disconnect();x.ov?.disconnect();x.rainGain?.disconnect();x.button.classList.remove('on');x.button.textContent='Запустить';loops.delete(name)}
+let tick=0;const timer=setInterval(()=>{if(!loops.has(name))return;const phase=c.currentTime*3.1,sw=Math.abs(Math.cos(phase));f.frequency.setTargetAtTime(700+500*sw,c.currentTime,.07);if(Math.floor(phase/Math.PI)!==tick){tick=Math.floor(phase/Math.PI);const gv=.82+Math.random()*.36,fv=.92+Math.random()*.16;tone(155*fv,.085,'sine',.14*gv,0,72*fv);noise(.055,1250*fv,430,.24*gv,'lowpass',1.15);noise(.024,2300*fv,1400,.085*gv,'bandpass',2.2,.005);noise(.045,760,260,.06*gv,'lowpass',1.1,.036)}} ,80);loops.set(name,{src,v,osc,ov,rainSrc,rainGain,timer,extra,button});src.start();button.classList.add('on');button.textContent='Остановить';return}
+src.start();loops.set(name,{src,v,osc,ov,extra,button});button.classList.add('on');button.textContent='Остановить'}
+function stopLoop(name){const x=loops.get(name);if(!x)return;clearInterval(x.timer);try{x.src.stop();x.osc?.stop();x.rainSrc?.stop()}catch{}x.v.disconnect();x.ov?.disconnect();x.rainGain?.disconnect();x.extra?.forEach(o=>{try{o.src?.stop();o.osc?.stop()}catch{}o.gain?.disconnect();o.filt?.disconnect()});x.button.classList.remove('on');x.button.textContent='Запустить';loops.delete(name)}
 function play(id){switch(id){
 case'touch':noise(.25,500,140,.34);tone(58,.3,'sine',.28);break;
 case'trap':noise(.4,300,90,.46);tone(55,.4,'sine',.35);break;

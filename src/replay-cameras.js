@@ -4,7 +4,7 @@ import {S,REPLAY,GFX,isMountain,MT_Y,MT_LEN,MT_WIDTH} from './state.js';
 import {camera} from './render.js';
 import {carrier,wires,DECK_Y,axPerp,axLoc,C_A,axRight,updateCarrierFrame,wToCarrier,cToWorld} from './carrier.js';
 import {jet,blob} from './aircraft.js';
-import {touchSmoke,splash,explosion} from './fx.js';
+import {touchSmoke,splash,explosion,spawnWreckage} from './fx.js';
 import {setCam} from './controls.js';
 import {RADIO,stopSpeech,flash,sndExplosion,sndSplash,sndTouch,sndTrap,resetWave} from './comms.js';
 import {showResult} from './result.js';
@@ -12,6 +12,10 @@ import {showResult} from './result.js';
 function recordReplayFrame(force=false){
 if(!S.started||REPLAY.active||S.resultShown)return;
 if(!force&&S.time-REPLAY.lastSample<1/30)return;
+const down=S.onDeck||S.trapped;
+if(!REPLAY.frames.length||(!down&&!S.crashed))REPLAY.touch=null;
+if(down&&!REPLAY.touch)REPLAY.touch={t:S.time,p:S.pos.clone(),c:carrier.pos.clone()};
+if(REPLAY.touch&&!S.crashed&&S.time>REPLAY.touch.t+3.5)return; /* clip is complete */
 REPLAY.lastSample=S.time;
 REPLAY.frames.push({t:S.time,p:S.pos.clone(),q:S.quat.clone(),v:S.vel.clone(),c:carrier.pos.clone(),gear:S.gearPos,flap:S.flapPos,hook:S.hookPos,deck:S.onDeck||S.trapped,trap:S.trapped?S.trapWire:-1});
 while(REPLAY.frames.length&&REPLAY.frames[0].t<S.time-7)REPLAY.frames.shift();}
@@ -22,6 +26,7 @@ pos.copy(frame.p).addScaledVector(d,78).addScaledVector(side,62).add(V3(0,14,0))
 function beginReplay(ok){
 recordReplayFrame(true);
 if(REPLAY.frames.length<2){showResult(ok);return;}
+REPLAY.final={p:S.pos.clone(),q:S.quat.clone(),v:S.vel.clone(),c:carrier.pos.clone()};
 REPLAY.active=true;REPLAY.ok=ok;REPLAY.elapsed=0;REPLAY.impact=false;REPLAY.lastTrap=-1;
 const frames=REPLAY.frames,first=frames[0],last=frames[frames.length-1];
 REPLAY.duration=Math.max(.8,last.t-first.t);REPLAY.index=0;REPLAY.wasDeck=first.deck;
@@ -35,7 +40,9 @@ setCam('flyby');jet.g.visible=true;blob.visible=false;S.camLook.copy(first.p);
 document.body.classList.add('replay');}
 function updateReplay(dt){
 if(!REPLAY.active||S.paused)return;
-REPLAY.elapsed+=dt;
+/* slow motion through the touchdown */
+const tt=REPLAY.ok&&REPLAY.touch?REPLAY.frames[0].t+REPLAY.elapsed-REPLAY.touch.t:9;
+REPLAY.elapsed+=dt*(tt>-1.2&&tt<.9?.45:1);
 const frames=REPLAY.frames,first=frames[0],last=frames[frames.length-1],play=Math.min(REPLAY.elapsed,REPLAY.duration),target=first.t+play;
 while(REPLAY.index<frames.length-2&&frames[REPLAY.index+1].t<target)REPLAY.index++;
 const a=frames[REPLAY.index],b=frames[Math.min(REPLAY.index+1,frames.length-1)],mix=clamp((target-a.t)/Math.max(.0001,b.t-a.t),0,1);
@@ -51,14 +58,28 @@ if(trap>=0&&REPLAY.lastTrap<0)sndTrap();
 REPLAY.wasDeck=near.deck;REPLAY.lastTrap=trap;
 if(REPLAY.elapsed>=REPLAY.duration&&!REPLAY.impact){REPLAY.impact=true;
 if(!REPLAY.ok){jet.g.visible=false;blob.visible=false;flash('#ff4757',.4);
-if(S.crashKind==='water'){splash(S.pos);sndSplash();}else{explosion(S.pos,true);sndExplosion();}}}
-if(REPLAY.elapsed>=REPLAY.duration+.9){
+if(S.crashKind==='water'){spawnWreckage(S.pos,true);splash(S.pos);sndSplash();}else{explosion(S.pos,true);sndExplosion();}}}
+if(REPLAY.elapsed>=REPLAY.duration+(REPLAY.ok?.9:5)){
 REPLAY.active=false;document.body.classList.remove('replay');
-S.pos.copy(last.p);S.quat.copy(last.q);S.vel.copy(last.v);carrier.pos.copy(last.c);updateCarrierFrame();
+const end=REPLAY.final;S.pos.copy(end.p);S.quat.copy(end.q);S.vel.copy(end.v);carrier.pos.copy(end.c);
+S.camPos.copy(camera.position);S.flybyInit=true;updateCarrierFrame();
 wires.forEach(w=>{w.mesh.visible=true;w.line.visible=false;});
 if(!REPLAY.ok){jet.g.visible=false;blob.visible=false;}
 showResult(REPLAY.ok);}}
 function updateReplayCamera(dt){
+const tc=REPLAY.touch;
+if(!REPLAY.ok&&REPLAY.impact){ /* circle the wreck */
+const th=REPLAY.elapsed*.35;_cp.set(S.pos.x+Math.cos(th)*50,S.pos.y+17,S.pos.z+Math.sin(th)*50);
+camera.position.copy(_cp);S.camLook.lerp(S.pos,1-Math.exp(-4*dt));camera.lookAt(S.camLook);
+camera.fov=lerp(camera.fov,52,1-Math.exp(-3*dt));camera.updateProjectionMatrix();camera.updateMatrixWorld();return;}
+if(REPLAY.ok&&tc){ /* touchdown: from the port side, then from ahead; the camera rides with the ship */
+const t=REPLAY.frames[0].t+Math.min(REPLAY.elapsed,REPLAY.duration)-tc.t,fwd=_cl.set(-axRight.z*-1,0,-axRight.x).normalize();
+_cp.copy(tc.p).sub(tc.c).add(carrier.pos);
+if(t<.8)_cp.addScaledVector(axRight,-44).addScaledVector(fwd,14).y+=5;
+else _cp.addScaledVector(axRight,-22).addScaledVector(fwd,95).y+=9;
+camera.position.copy(_cp);S.camLook.lerp(S.pos,1-Math.exp(-14*dt));camera.lookAt(S.camLook);
+const f=clamp(2*Math.atan(19/Math.max(_cp.distanceTo(S.pos),15))*R2D,18,58);
+camera.fov=lerp(camera.fov,f,1-Math.exp(-8*dt));camera.updateProjectionMatrix();camera.updateMatrixWorld();return;}
 const second=REPLAY.elapsed/REPLAY.duration>=.45,local=second?(REPLAY.elapsed/REPLAY.duration-.45)/.55:REPLAY.elapsed/REPLAY.duration/.45;
 _cp.copy(second?REPLAY.shotB:REPLAY.shotA).addScaledVector(second?REPLAY.sideB:REPLAY.sideA,(clamp(local,0,1)-.5)*10);
 camera.position.copy(_cp);S.camLook.lerp(S.pos,1-Math.exp(-12*dt));camera.lookAt(S.camLook);

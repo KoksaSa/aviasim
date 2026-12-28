@@ -12,7 +12,7 @@ if ($OutDir -eq $root -or -not $OutDir.StartsWith($root + [System.IO.Path]::Dire
   throw "OutDir must be a subdirectory of the project root: $OutDir"
 }
 
-$required = @('index.html', 'styles.css', 'sounds.html')
+$required = @('index.html', 'styles.css', 'sounds.html', 'favicon.svg')
 foreach ($file in $required) {
   if (-not (Test-Path -LiteralPath (Join-Path $root $file) -PathType Leaf)) {
     throw "Required deploy file is missing: $file"
@@ -31,6 +31,7 @@ New-Item -ItemType Directory -Path $OutDir | Out-Null
 Copy-Item -LiteralPath (Join-Path $root 'index.html') -Destination (Join-Path $OutDir 'index.html')
 Copy-Item -LiteralPath (Join-Path $root 'styles.css') -Destination (Join-Path $OutDir 'styles.css')
 Copy-Item -LiteralPath (Join-Path $root 'sounds.html') -Destination (Join-Path $OutDir 'sounds.html')
+Copy-Item -LiteralPath (Join-Path $root 'favicon.svg') -Destination (Join-Path $OutDir 'favicon.svg')
 Copy-Item -LiteralPath $srcDir -Destination (Join-Path $OutDir 'src') -Recurse
 
 if (Test-Path -LiteralPath $ZipPath) {
