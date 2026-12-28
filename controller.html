@@ -103,8 +103,11 @@ h2{margin:0 0 8px;font-size:22px;letter-spacing:.6px}
 #rollTrack i{background:linear-gradient(90deg,#d58a22,#ffcf78)}
 .ready-next{max-width:370px;margin:0 auto 15px;padding:12px 14px;border:1px solid rgba(25,200,180,.48);border-radius:12px;
   background:rgba(7,38,33,.6);color:#c8fff5;font-size:13.5px;line-height:1.45;font-weight:700;letter-spacing:.15px;text-align:center}
-.actions{margin-top:20px}
-.actions .btn{margin-top:10px}
+.substep{display:inline-block;margin:0 0 9px;padding:4px 10px;border:1px solid rgba(255,179,71,.32);border-radius:999px;
+  background:rgba(43,29,9,.55);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:9px;letter-spacing:1.8px;color:var(--amber)}
+.actions{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.actions .btn{margin-top:0;min-height:52px}
+.actions .btn.danger{grid-column:1/-1}
 .fine{margin-top:15px;font-size:11px;line-height:1.5;color:var(--dim)}
 .fine b{color:var(--steel)}
 .end-mark{width:108px;height:108px;margin:12px auto 22px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(255,179,71,.35);
@@ -139,8 +142,8 @@ footer{margin-top:auto;padding:14px 4px 0;text-align:center;font-family:ui-monos
       <p class="lead">Управляйте самолётом наклоном телефона. На компьютере клавиатура продолжит работать параллельно.</p>
       <ul class="step-list">
         <li><em>1</em><span>Держите телефон <b>вертикально</b>, экраном к себе.</span></li>
-        <li><em>2</em><span>После подключения не двигайтесь <b>1,5 секунды</b> — запомним нулевое положение.</span></li>
-        <li><em>3</em><span>Наклон вперёд-назад — <b>тангаж</b>, влево-вправо — <b>крен</b>.</span></li>
+        <li><em>2</em><span>После подключения не двигайтесь <b>1,5 секунды</b>, затем покажите наклон для <b>тангажа</b> и <b>крена</b> — настроим чувствительность.</span></li>
+        <li><em>3</em><span>Готово: переходите к компьютеру и запускайте полёт.</span></li>
       </ul>
       <button class="btn primary" id="btnConnect" type="button">Подключиться</button>
       <div class="error" id="connectError" role="alert" hidden></div>
@@ -152,25 +155,30 @@ footer{margin-top:auto;padding:14px 4px 0;text-align:center;font-family:ui-monos
         <div class="dial-inner"><b id="calCount">1.5</b><small>секунды</small></div>
       </div>
       <h1>Держи телефон ровно,<br><b>как руль</b></h1>
-      <p class="lead" id="calLead">Запоминаем нулевое положение. Держите телефон вертикально и не двигайтесь.</p>
+      <p class="lead" id="calLead">Запоминаем нулевое положение. Держите телефон так, как вам удобно им управлять, и не двигайтесь.</p>
       <div class="error" id="calError" role="alert" hidden></div>
       <button class="btn secondary" id="btnCalRepeat" type="button" hidden>Повторить</button>
       <button class="btn ghost" id="btnCalCancel" type="button">Отмена</button>
     </section>
 
-    <section class="screen" id="scrReady" hidden>
-      <div class="hero ok" aria-hidden="true">
-        <svg viewBox="0 0 80 116" fill="none">
-          <rect x="5" y="3" width="70" height="110" rx="15" stroke="#3ddc84" stroke-width="2.5"/>
-          <rect x="12" y="12" width="56" height="88" rx="8" fill="rgba(25,200,180,.08)" stroke="rgba(94,200,255,.35)" stroke-width="1.2"/>
-          <path d="M31 55l7 7 13-16" stroke="#3ddc84" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="40" cy="107" r="2.2" fill="rgba(230,244,251,.65)"/>
-        </svg>
+    <section class="screen" id="scrTune" hidden>
+      <div class="dial" id="tuneDial">
+        <div class="dial-inner"><b id="tuneCount">2.5</b><small>секунды</small></div>
       </div>
+      <div class="substep" id="tuneStep">ШАГ 1 ИЗ 2</div>
+      <h1 id="tuneTitle">Чувствительность:<br><b>тангаж</b></h1>
+      <p class="lead" id="tuneLead">Наклони телефон вперёд и назад до положения, которое должно быть максимальным тангажом.</p>
+      <p class="fine" id="tuneValue">Максимальный наклон: 0°</p>
+      <div class="error" id="tuneError" role="alert" hidden></div>
+      <button class="btn secondary" id="btnTuneRepeat" type="button" hidden>Повторить</button>
+      <button class="btn ghost" id="btnTuneSkip" type="button">Пропустить</button>
+    </section>
+
+    <section class="screen" id="scrReady" hidden>
       <div class="badge" id="linkBadge"><i></i><span id="linkText">Связь есть</span></div>
       <h1>Готово</h1>
       <div class="ready-next" role="note">Теперь перейдите к компьютеру и запустите миссию</div>
-      <p class="lead">Наклоняйте телефон плавно. Этот экран оставьте открытым — пульт должен быть активной вкладкой. Клавиатура на компьютере тоже работает.</p>
+      <p class="lead">Наклоняйте телефон плавно. Экран оставьте открытым — клавиатура на компьютере тоже работает.</p>
       <div class="axes" aria-label="Текущие наклоны">
         <div class="axis">
           <div class="axis-head"><span>Тангаж</span><output id="pitchVal">0.00</output></div>
@@ -181,8 +189,10 @@ footer{margin-top:auto;padding:14px 4px 0;text-align:center;font-family:ui-monos
           <div class="track" id="rollTrack"><i id="rollFill"></i></div>
         </div>
       </div>
+      <p class="fine" id="sensInfo">Чувствительность: тангаж 30° • крен 45° (больше — плавнее)</p>
       <div class="actions">
         <button class="btn secondary" id="btnRecal" type="button">Калибровать</button>
+        <button class="btn secondary" id="btnSens" type="button" title="Настроить чувствительность" aria-label="Настроить чувствительность">Чувствительность</button>
         <button class="btn danger" id="btnStop" type="button">Стоп</button>
       </div>
       <p class="fine">Если положить телефон или убрать его в карман — управление не сломается: игра <b>плавно вернёт руль в ноль</b>.</p>
