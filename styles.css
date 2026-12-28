@@ -502,3 +502,7 @@ body.replay .phone-chip,body.phoneopen .phone-chip{display:none}
 #briefing .course summary{cursor:pointer;color:#ffb347}
 #briefing .lesson{display:block;width:100%;margin-top:6px;padding:8px 10px;text-align:left;font:inherit;color:#e6f4fb;background:rgba(3,14,24,.6);border:1px solid rgba(255,255,255,.14);border-radius:8px;cursor:pointer}
 #briefing .lesson.ok{color:#3ddc84}#briefing .lesson:disabled{opacity:.45;cursor:default}#briefing .lesson i{float:right;font-style:normal;opacity:.65;font-size:12px}
+
+/* traffic pattern panel */
+#circuitBox{display:none;position:fixed;top:132px;left:50%;transform:translateX(-50%);z-index:11;pointer-events:none;padding:8px 16px;text-align:center;border-radius:10px;border:1px solid #ffb347;background:rgba(4,16,26,.85);color:#e6f4fb;font:13px/1.55 "Share Tech Mono",monospace}
+#circuitBox i{font-style:normal;color:#ffb347;font-size:16px}

@@ -7,6 +7,7 @@ import {readControls,syncPanel} from './controls.js';
 import {say,radio} from './comms.js';
 import {scene} from './render.js';
 import {courseResult} from './course.js';
+import {routeStart,routeGuide,routeHide} from './taxiroute.js';
 import {crashAir,resetFlight,thrustN} from './flight.js';
 
 const KT=1.94384;
@@ -28,18 +29,20 @@ if(id==='toSkip')skipTaxi();else if(id==='toAgain')resetFlight('takeoff');else i
 return box;}
 function show(html){if(ui().dataset.h!==html){ui().innerHTML=html;ui().dataset.h=html;}ui().style.display='block';}
 
-export function resetTakeoff(){S.takeoff=null;taxiway(false);if(box)box.style.display='none';}
+export function resetTakeoff(){S.takeoff=null;taxiway(false);routeHide();if(box)box.style.display='none';}
 
 export function startTakeoff(){
 const vs=Math.sqrt(2*massNow()*G/(RHO*WING*(CL0[1]+CLA*.22)))*KT,vr=Math.round(vs*1.1);
 S.takeoff={phase:'taxi',s:40,lat:48,yaw:-Math.PI/2,wait:0,theta:0,v:0,v1:vr-8,vr,v2:vr+12,notes:[],rot:null,gearUp:false,flapsUp:false};
 S.gear=true;S.gearPos=1;S.flaps=1;S.hook=false;S.throttle=0;S.apThrI=0;S.at=false;S.n1=20;S.goAround=true;S.trim=.11;
 taxiway(true);place();
+const run=S.takeoff;
+if(S.gate&&S.field==='mwh')routeStart(run).then(ok=>{if(ok){taxiway(false);place();}});
 radio('ВЫШКА','Двести семнадцатый, по рулёжной дорожке занимайте полосу два шесть.','217, line up and wait runway 26.','atc');
 say('Руление: немного тяги (Shift), не быстрее 20 узлов, перед осью поворот вправо (E), пробел — тормоз.','good');}
 
 function skipTaxi(){const t=S.takeoff;if(!t||t.phase!=='taxi')return;t.s=40;t.lat=0;t.yaw=0;t.v=0;S.throttle=0;clear(t);}
-function clear(t){t.phase='roll';t.yaw=Math.max(-.1,Math.min(.1,t.yaw));taxiway(false);
+function clear(t){t.phase='roll';routeHide();t.yaw=Math.max(-.1,Math.min(.1,t.yaw));taxiway(false);
 radio('ВЫШКА','Двести семнадцатый, полоса два шесть, взлёт разрешаю.','217, runway 26, cleared for take-off.','atc');
 say('Взлёт разрешён: полная тяга, на VR на себя.','good');}
 
@@ -47,16 +50,17 @@ function taxi(t,dt){
 const ctl=readControls(dt),T=thrustN((S.n1-20)/80);
 const a=T/massNow()-.25-(S.keys.Space||S.brakes?3:0);
 t.v=Math.max(0,t.v+a*dt);if(S.throttle<.05&&t.v<.6)t.v=0;
-t.yaw=clamp(t.yaw+clamp(ctl.yaw+ctl.roll,-1,1)*.4*clamp(t.v/5,0,1)*dt,-Math.PI,Math.PI/2);
+t.yaw+=clamp(ctl.yaw+ctl.roll,-1,1)*.4*clamp(t.v/5,0,1)*dt;t.yaw=Math.atan2(Math.sin(t.yaw),Math.cos(t.yaw));
 t.s+=t.v*Math.cos(t.yaw)*dt;t.lat+=t.v*Math.sin(t.yaw)*dt;
 place();S.gs=t.v*KT;S.vs=0;S.radAlt=0;S.gload=1;
-if(Math.abs(t.lat)>62||t.s<0){crashAir('Самолёт выкатился с рулёжной дорожки','ground');return;}
+if(!t.route&&(Math.abs(t.lat)>62||t.s<0)){crashAir('Самолёт выкатился с рулёжной дорожки','ground');return;}
 if(t.v*KT>20&&!t.fast){t.fast=true;t.notes.push('Превышена скорость руления (20 узлов).');say('Слишком быстро для руления','warn');}
 const lined=Math.abs(t.lat)<4&&Math.abs(t.yaw)<.12&&t.v<2;
 t.wait=lined?t.wait+dt:0;
-show('<b>РУЛЕНИЕ</b><br><i>'+(lined?'Ждите разрешения':'Выйдите на осевую и остановитесь')+'</i><br><small>'+Math.round(t.v*KT)+' уз • до оси '+Math.round(Math.abs(t.lat))+' м</small><div><button id="toSkip">Сразу на полосу</button></div>');
+const hint=lined?'Ждите разрешения':t.route?routeGuide(t):'Выйдите на осевую и остановитесь';
+show('<b>РУЛЕНИЕ</b><br><i>'+hint+'</i><br><small>'+Math.round(t.v*KT)+' уз</small><div><button id="toSkip">Сразу на полосу</button></div>');
 if(t.wait>2)clear(t);
-else if(S.throttle>.6){t.notes.push('Взлёт без разрешения.');say('Вы начали взлёт без разрешения','warn');t.phase='roll';taxiway(false);}}
+else if(S.throttle>.6&&(!t.route||Math.abs(t.lat)<30)){t.notes.push('Взлёт без разрешения.');say('Вы начали взлёт без разрешения','warn');t.phase='roll';taxiway(false);}}
 
 function place(){const t=S.takeoff;
 S.pos.copy(sternW).addScaledVector(axWorld,t.s).addScaledVector(axRight,t.lat);S.pos.y=MT_Y+GEAR_H;

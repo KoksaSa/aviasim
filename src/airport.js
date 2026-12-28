@@ -150,4 +150,4 @@ papi.forEach((o,i)=>o.material.color.set(a>[4,3.67,3.33,3][i]?0xffffff:0xff2a1e)
 
 /* which field a start card belongs to */
 $('briefing').addEventListener('click',e=>{const b=e.target.closest('button.mcard,#startMission');if(!b)return;
-S.field=b.dataset.field||null;if(b.dataset.start)resetFlight(b.dataset.start);},true);
+S.field=b.dataset.field||null;S.gate=!!b.dataset.gate;if(b.dataset.start)resetFlight(b.dataset.start);},true);

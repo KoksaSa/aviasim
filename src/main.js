@@ -1,3 +1,4 @@
+import './circuit.js';
 import {CLOUDSCAPE,D2R,lerp} from './config.js';
 import {GFX,MT_Y,REPLAY,S,initState,isMountain} from './state.js';
 import {camera,composer,initPost,initRenderBase,initRenderWorld,ocean,oceanUni,renderer,skyUni} from './render.js';
@@ -71,7 +72,7 @@ acc+=dt;let n=0;
 while(acc>=FIXED&&n<10){stepPhysics(FIXED);acc-=FIXED;n++;}
 calloutLogic();radioLogic(dt);
 tickWave(dt);
-if(S.goAround&&(!S.takeoff||S.takeoff.phase==='done')&&S.pos.y>(isMountain()?MT_Y+600:650)){S.goAround=false;S.callouts={};S.radioFlags={};say('Набрали 600 м. Развернитесь для повторного захода.');}
+if(S.goAround&&!S.circuit&&(!S.takeoff||S.takeoff.phase==='done')&&S.pos.y>(isMountain()?MT_Y+600:650)){S.goAround=false;S.callouts={};S.radioFlags={};say('Набрали 600 м. Развернитесь для повторного захода.');}
 }else{acc=0;updateCarrierFrame();if(!S.started||S.resultShown){S.gSm=lerp(S.gSm,1,1-Math.exp(-3*dt));S.gx=lerp(S.gx,0,1-Math.exp(-3*dt));}}
 updateReplay(dt);
 updateG(dt);
