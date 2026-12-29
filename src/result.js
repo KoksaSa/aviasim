@@ -85,7 +85,7 @@ if(score>=90){grade='ОТЛИЧНО';cls='good';lso=mountain?'«Точно в з
 else if(score>=75){grade='ХОРОШО';cls='good';lso='«Хороший заход. Небольшие отклонения — засчитано».';}
 else if(score>=60){grade='УДОВЛЕТВОРИТЕЛЬНО';cls='mid';lso='«Приемлемо, но работайте над глиссадой и скоростью».';}
 else if(score>=40){grade='ПЛОХО';cls='mid';lso='«Слабый заход. Разбор обязателен».';}
-else{grade='НЕУДОВЛЕТВОРИТЕЛЬНО';cls='bad';lso=mountain?'«Опасный заход. Повторите заход на полосу 26».':'«Опасный заход. Так на палубу не садятся».';}
+else{grade='НЕУДОВЛЕТВОРИТЕЛЬНО';cls='bad';lso=mountain?('«Опасный заход. Повторите заход на полосу '+(S.field?'32R':'26')+'».'):'«Опасный заход. Так на палубу не садятся».';}
 return{score,grade,cls,lso,gsRMS,wire};}
 function crashAdvice(reason){
 const r=reason.toLowerCase();
@@ -99,7 +99,7 @@ if(r.includes('бортом')||r.includes('надстройкой'))return 'Уш
 if(r.includes('океан')||r.includes('недолёт'))return '<b>Недолёт.</b> Не бросайте тягу рано: 3.5° и ~120 уз до касания, <b>без выравнивания</b>.';
 if(r.includes('скатился'))return 'Потеряли скорость на палубе. После касания — <b>полная тяга</b> (Shift), трос сам остановит.';
 if(r.includes('скорости'))return '<b>Превышение скорости.</b> Тягу убрать (Ctrl), щиток (B), до 120 уз к финалу.';
-return isMountain()?'Повторите заход на <b>полосу 26</b>: держите глиссаду 3.5° и после касания тормозите <b>Пробелом</b>.':'Держите <b>глиссаду 3.5°</b> и ~120 уз, крюк выпущен — и зацепите <b>3-й трос</b>.';}
+return isMountain()?('Повторите заход на <b>полосу '+(S.field?'32R':'26')+'</b>: держите глиссаду 3.5° и после касания тормозите <b>Пробелом</b>.'):'Держите <b>глиссаду 3.5°</b> и ~120 уз, крюк выпущен — и зацепите <b>3-й трос</b>.';}
 
 function showResult(ok){
 if(S.resultShown)return;
@@ -107,7 +107,7 @@ S.resultShown=true;
 vibratePhone(ok?'success':'end');
 RADIO.queue.length=0;stopSpeech();
 const gi=gradeInfo(),mountain=isMountain(),md=missionDef();
-$('resSub').textContent=ok?'РАЗБОР ЗАХОДА • '+(md?md.name+' • ':'')+(mountain?'ГОРНЫЙ АЭРОДРОМ • RWY 26':'CVN-76'):'ПРОИСШЕСТВИЕ • AZURA 217';
+$('resSub').textContent=ok?'РАЗБОР ЗАХОДА • '+(md?md.name+' • ':'')+(mountain?(S.field?'МОЗЕС-ЛЕЙК • RWY 32R':'ГОРНЫЙ АЭРОДРОМ • RWY 26'):'CVN-76'):'ПРОИСШЕСТВИЕ • AZURA 217';
 const rg=$('resGrade');
 lbNewId=null;$('resRecordNote').classList.remove('show');
 if(ok){rg.textContent=gi.grade+' • '+gi.score+'/100';rg.className=gi.cls;$('resLso').textContent=gi.lso;}
@@ -121,7 +121,7 @@ if(ok&&S.touch){
 const sink=S.touch.sink,speed=S.touch.speed,lat=Math.abs(S.touch.lat),rms=gi.gsRMS;
 const level=(good,acceptable)=>good?'good':acceptable?'mid':'bad';
 items.push(
-[mountain?'ПОЛОСА':'ТРОС',mountain?'26 • '+MT_LEN+' м':'№'+gi.wire+' из 4',mountain?'Полоса 26':'Трос №3',mountain||gi.wire===3?'': 'Цельтесь в третий трос.',mountain?'':level(gi.wire===3,Math.abs(gi.wire-3)===1)],
+[mountain?'ПОЛОСА':'ТРОС',mountain?((S.field?'32R':'26')+' • '+MT_LEN+' м'):'№'+gi.wire+' из 4',mountain?(S.field?'Полоса 32R':'Полоса 26'):'Трос №3',mountain||gi.wire===3?'': 'Цельтесь в третий трос.',mountain?'':level(gi.wire===3,Math.abs(gi.wire-3)===1)],
 ['ВЕРТ. СКОРОСТЬ',sink.toFixed(2)+'<small> м/с</small>',mountain?'1–1,8 м/с':'3–4 м/с',
  sink>(mountain?1.8:4)?(mountain?'Плавнее выровняйте перед касанием.':'Уменьшите снижение до касания.') : !mountain&&sink<3?'Сохраняйте снижение до палубы.':'',level(mountain?sink<=1.8:sink>=3&&sink<=4,mountain?sink<=3.2:sink>=2.5&&sink<=4.6)],
 ['СКОРОСТЬ КАСАНИЯ',speed.toFixed(0)+'<small> уз</small>','118–125 уз',speed>125?'Плавно уменьшите тягу.':speed<118?'Добавьте тягу до касания.':'',level(speed>=118&&speed<=125,speed>=110&&speed<=132)],
@@ -150,11 +150,11 @@ $('result').classList.add('show');syncPanel();
 if(lbNewId)setTimeout(()=>{const el=$('lbBody').querySelector('tr.new');if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'});},420);}
 function exportReport(){
 const gi=gradeInfo(),mountain=isMountain();const ok=S.touch&&!S.crashed;
-const lines=['AZURA 217 • SEA-LINER — ОТЧЁТ О ЗАХОДЕ','=====================================',mountain?'Горный аэродром • полоса 26 • высота 240 м':'Авианосец CVN-76 • открытый океан',
+const lines=['AZURA 217 • SEA-LINER — ОТЧЁТ О ЗАХОДЕ','=====================================',mountain?(S.field?'Мозес-Лейк KMWH • полоса 32R • высота 240 м':'Горный аэродром • полоса 26 • высота 240 м'):'Авианосец CVN-76 • открытый океан',
 'Дата: '+new Date().toLocaleString('ru-RU'),'Режим: '+(S.diff==='arcade'?'Аркада':'Реализм'),
 'Ветер: '+S.windDir+'° / '+Math.round(S.wind*1.94384)+' уз','Волнение моря: '+S.sea.toFixed(2),'Пена: '+S.foam.toFixed(2),'Время суток: '+$('timeVal').textContent,'',
 ok?'РЕЗУЛЬТАТ: '+(mountain?'ПОСАДКА И ОСТАНОВКА':'ЗАЦЕПЛЕНИЕ')+' • '+gi.grade+' • '+gi.score+'/100':'РЕЗУЛЬТАТ: '+S.crashReason,
-ok?(mountain?'Полоса: 26 • длина 1800 м':'Трос: №'+gi.wire):'',ok?'Вертикальная скорость: '+S.touch.sink.toFixed(2)+' м/с':'',
+ok?(mountain?('Полоса: '+(S.field?'32R':'26')+' • длина '+MT_LEN+' м'):'Трос: №'+gi.wire):'',ok?'Вертикальная скорость: '+S.touch.sink.toFixed(2)+' м/с':'',
 ok?'Скорость касания: '+S.touch.speed.toFixed(0)+' уз':'',ok?'Отклонение от осевой: '+Math.abs(S.touch.lat).toFixed(1)+' м':'',
 ok?'Глиссада RMS: '+(gi.gsRMS||0).toFixed(2)+'°':'',ok?'Пробег: '+S.runout.toFixed(0)+' м':'',
 'Макс. +G: '+S.maxG.toFixed(2),'Мин. −G: '+(S.minG<9?S.minG:0).toFixed(2),'Подскоков: '+S.bounces,...debriefText(),...checklistText(),'','СТЕНОГРАММА РАДИООБМЕНА:'];

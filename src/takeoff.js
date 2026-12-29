@@ -92,7 +92,7 @@ if(Math.abs(t.lat)>(S.field?30:22)){crashAir('Выкатывание за бок
 if(t.s>MT_LEN){crashAir('Выкатывание за торец полосы','ground');return true;}
 if(t.max===undefined||ias>t.max)t.max=ias;
 const call=ias>=t.vr?'ROTATE — на себя':ias>=t.v1?'V1 — взлёт продолжаем':ias>80?'80 узлов, до V1 можно прервать':'Разбег';
-show('<b>ВЗЛЁТ • ПОЛОСА 26</b><br>V1 '+t.v1+' • VR '+t.vr+' • V2 '+t.v2+'<br><i>'+call+'</i><br><small>осталось '+Math.round(MT_LEN-t.s)+' м</small>');
+show('<b>ВЗЛЁТ • ПОЛОСА '+(S.field?'32R':'26')+'</b><br>V1 '+t.v1+' • VR '+t.vr+' • V2 '+t.v2+'<br><i>'+call+'</i><br><small>осталось '+Math.round(MT_LEN-t.s)+' м</small>');
 if(t.max>50&&t.v<1&&S.throttle<.3){t.phase='done';t.rto=true;S.reverse=false;
 finish('ПРЕРВАННЫЙ ВЗЛЁТ',[t.max<=t.v1?'Остановились на полосе, решение принято до V1.':'Прервали после V1: так делать нельзя, полосы может не хватить.']);}
 if(L>m*G&&t.v>20){t.phase='climb';

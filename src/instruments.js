@@ -149,14 +149,14 @@ g.fillStyle='#2b648c';g.fillRect(-Math.max(1.5,38*scale),-165*scale,Math.max(3,7
 g.strokeStyle='#ffb347';g.lineWidth=1.5;g.beginPath();g.moveTo(C_A.x*scale,C_A.z*scale);g.lineTo(C_B.x*scale,C_B.z*scale);g.stroke();}g.restore();
 g.strokeStyle='#ff4fd8';g.lineWidth=2;g.setLineDash([8,6]);g.beginPath();g.moveTo(mx(aimW.x),mz(aimW.z));
 const far=aimW.clone().addScaledVector(axWorld,-7000);g.lineTo(mx(far.x),mz(far.z));g.stroke();g.setLineDash([]);g.restore();
-g.fillStyle='#ff4fd8';g.font='14px "Share Tech Mono",monospace';g.textAlign='left';g.fillText(isMountain()?'MTN26':'CVN76',mx(carrier.pos.x)+10,mz(carrier.pos.z)-10);
+g.fillStyle='#ff4fd8';g.font='14px "Share Tech Mono",monospace';g.textAlign='left';g.fillText(isMountain()?(S.field?'KMWH 32R':'MTN26'):'CVN76',mx(carrier.pos.x)+10,mz(carrier.pos.z)-10);
 g.save();g.translate(cx,cy);g.rotate(dirHdg(S.vel)*D2R);
 g.fillStyle='#fff';g.beginPath();g.moveTo(0,-14);g.lineTo(9,10);g.lineTo(0,5);g.lineTo(-9,10);g.closePath();g.fill();g.restore();
 g.fillStyle='#3ddc84';g.font='bold 16px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('GS '+Math.round(S.gs)+' KT',16,26);
 g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.fillText('TAS '+Math.round(S.tas)+'  IAS '+Math.round(S.ias),16,48);
 g.fillText('TRK '+String(Math.round(dirHdg(S.vel))).padStart(3,'0')+'°  N↑',16,70);
 g.fillText('WIND '+String(S.windDir).padStart(3,'0')+'/'+Math.round(S.wind*1.94384)+' KT',16,92);
-g.textAlign='right';g.fillText((isMountain()?'MTN26 ':'CVN76 ')+(S.pos.distanceTo(carrier.pos)/1852).toFixed(1)+' NM',496,26);g.fillText('CRS '+Math.round(course)+'°',496,46);
+g.textAlign='right';g.fillText((isMountain()?(S.field?'KMWH 32R ':'MTN26 '):'CVN76 ')+(S.pos.distanceTo(carrier.pos)/1852).toFixed(1)+' NM',496,26);g.fillText('CRS '+Math.round(course)+'°',496,46);
 g.fillText('HDW '+Math.round(S.headwind*1.94384)+'  XW '+Math.round(Math.abs(S.crosswind)*1.94384),496,68);
 g.save();g.translate(452,110);g.rotate((S.windDir+180)*D2R);g.strokeStyle='#8fb8cf';g.lineWidth=2;g.beginPath();g.moveTo(0,14);g.lineTo(0,-14);g.moveTo(-5,-8);g.lineTo(0,-14);g.lineTo(5,-8);g.stroke();g.restore();
 g.fillStyle='#8fb8cf';g.textAlign='center';g.fillText('MAP • 4 NM • QNH '+S.qnh,cx,496);

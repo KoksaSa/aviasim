@@ -206,7 +206,7 @@ g.lineCap='butt';g.restore();}
 let pfdZoom=false;
 addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))pfdZoom=!pfdZoom;});
 function drawCockpit(frameDt=1/60){
-const g=cg2,W=CW,H=CH;g.clearRect(0,0,W,H);
+const g=cg2,W=CW,H=CH;if(W<1||H<1)return;g.clearRect(0,0,W,H);
 const shk=panelShake();
 if(shk){const ps=clamp(Math.min(W,H)/900,.65,1.5);g.save();g.translate(W*.5+shk.x*ps,H*.5+shk.y*ps);g.rotate(shk.r);g.scale(1.01,1.01);g.translate(-W*.5,-H*.5);}
 const touch=document.body.classList.contains('touch');
@@ -327,7 +327,7 @@ g.strokeStyle='#04121c';g.lineWidth=1.5;g.stroke();
 const agX=gaX,agY=sy,agW=gaW,agH=s;
 g.fillStyle='#10151b';rr(g,agX,agY,agW,agH,7);g.fill();g.strokeStyle='#39424c';g.lineWidth=1.4;g.stroke();
 function miniGauge(x,label,value,min,max,unit,color){
-const rad=Math.min(W*.028,H*.052,agH*.36,agW/6-4),cy=agY+agH*.47;
+const rad=Math.max(5,Math.min(W*.028,H*.052,agH*.36,agW/6-4)),cy=agY+agH*.47;
 g.save();g.translate(x,cy);
 const face=g.createRadialGradient(-rad*.28,-rad*.34,rad*.08,0,0,rad);face.addColorStop(0,'#26313a');face.addColorStop(.72,'#10161d');face.addColorStop(1,'#06090d');
 g.fillStyle=face;g.beginPath();g.arc(0,0,rad,0,Math.PI*2);g.fill();g.strokeStyle='#65717b';g.lineWidth=2;g.stroke();
@@ -402,7 +402,7 @@ g.fillStyle='#b9c5cc';g.font='bold '+Math.max(8,w*.13)+'px \"Share Tech Mono\",m
 g.restore();}
 g.fillStyle='#5a7a8c';g.font='10px "Share Tech Mono",monospace';g.textAlign='left';
 g.fillText('AZURA 217 • SEA-LINER • CAPT',W*.026,panelTop+glaH+20);
-g.fillText(isMountain()?'ГОРНЫЙ АЭРОДРОМ • RWY 26 • КУРС '+Math.round(course)+'° • ТОРМОЗ — ПРОБЕЛ':'CVN-76 • КУРС '+Math.round(course)+'° • ГЛИССАДА 3.5° • БЕЗ ВЫРАВНИВАНИЯ',W*.026,panelTop+glaH+34);
+g.fillText(isMountain()?((S.field?'МОЗЕС-ЛЕЙК • RWY 32R':'ГОРНЫЙ АЭРОДРОМ • RWY 26')+' • КУРС '+Math.round(course)+'° • ТОРМОЗ — ПРОБЕЛ'):'CVN-76 • КУРС '+Math.round(course)+'° • ГЛИССАДА 3.5° • БЕЗ ВЫРАВНИВАНИЯ',W*.026,panelTop+glaH+34);
 g.fillStyle='#3a4a58';g.font='9px "Share Tech Mono",monospace';g.textAlign='right';
 g.fillText('COM1 '+RADIO.freq+' • RU',W*.976,panelTop+glaH+20);
 drawGlassWeather(g,W,H,panelTop,frameDt);

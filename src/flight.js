@@ -500,7 +500,7 @@ placeOnDeck();
 const gx=C_A.x+axLoc.x*S.deckS+axPerp.x*S.deckLat,gz=C_A.z+axLoc.z*S.deckS+axPerp.z*S.deckLat;
 if(mountainGround({x:gx,z:gz})>MT_Y+1.5){crash('Столкновение с горным рельефом','deck');return;}
 if(Math.hypot(gx,gz)>2950){crash('Выкат за пределы аэродрома — самолёт съехал в воду','water');return;}
-if(S.deckSpeed<.25){S.deckSpeed=0;S.runwaySlip=0;S.gx=0;if(S.ap&&S.apMode==='ROLLOUT')disconnectAP('Автопилот отключён — пробег завершён');if(!S.finished){S.doneT+=dt;if(S.doneT>1.2){S.finished=true;sndGood();flash('#3ddc84',.15);say('Полная остановка. Горный аэродром, полоса 26.','good');beginReplay(true);}}}}
+if(S.deckSpeed<.25){S.deckSpeed=0;S.runwaySlip=0;S.gx=0;if(S.ap&&S.apMode==='ROLLOUT')disconnectAP('Автопилот отключён — пробег завершён');if(!S.finished){S.doneT+=dt;if(S.doneT>1.2){S.finished=true;sndGood();flash('#3ddc84',.15);say(S.field?'Полная остановка. Мозес-Лейк, полоса 32R.':'Полная остановка. Горный аэродром, полоса 26.','good');beginReplay(true);}}}}
 function placeOnDeck(){
 const lp=V3(C_A.x+axLoc.x*S.deckS+axPerp.x*S.deckLat,(isMountain()?MT_Y:DECK_Y)+GEAR_H,C_A.z+axLoc.z*S.deckS+axPerp.z*S.deckLat);
 S.pos.copy(cToWorld(lp));
