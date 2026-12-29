@@ -60,7 +60,7 @@ return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)
 /* Ridged noise: knife-edge crest lines where the underlying value crosses 0.5. */
 const ridged=(x,y)=>{const v=1-Math.abs(2*vnoise(x,y)-1);return v*v;};
 function makeMountain(r,h,seed,baseDepth=12){
-const seg=112,rings=36,pos=[],idx=[],step=seg+1;
+const seg=128,rings=40,pos=[],idx=[],step=seg+1;
 for(let j=0;j<rings;j++){
 const t=j/rings,prof=Math.pow(1-t,.72),pinch=Math.sin(Math.PI*t);
 for(let i=0;i<=seg;i++){
@@ -84,29 +84,28 @@ for(let i=0;i<seg;i++){const a=(rings-1)*step+i;idx.push(a,top,a+1);}
 const skirt=pos.length/3;
 for(let i=0;i<=seg;i++){const k=i*3;pos.push(pos[k]*1.12,-baseDepth,pos[k+2]*1.12);}
 for(let i=0;i<seg;i++){idx.push(skirt+i,i,skirt+i+1,i,i+1,skirt+i+1);}
-const base=new THREE.BufferGeometry();base.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));base.setIndex(idx);
-/* Flat-shaded rock: split every vertex per face, then paint each face as a whole. That removes the
-   smooth "draped" shading and gives crisp crags, ledges and snowfields instead of blended bands. */
-const geo=base.toNonIndexed();base.dispose();geo.computeVertexNormals();
+const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();
+/* The duplicated angular seam must share its lighting normal. */
+const normals=geo.attributes.normal,n=new THREE.Vector3(),v=new THREE.Vector3();
+for(let j=0;j<=rings;j++){const first=j===rings?skirt:j*step,last=first+seg;n.fromBufferAttribute(normals,first).add(v.fromBufferAttribute(normals,last)).normalize();normals.setXYZ(first,n.x,n.y,n.z);normals.setXYZ(last,n.x,n.y,n.z);}
+/* Smooth per-vertex shading with organic rock/forest/snow mottling — no face facets, no altitude bands. */
 const p=geo.attributes.position,nn=geo.attributes.normal,col=new THREE.Float32BufferAttribute(p.count*3,3),c=new THREE.Color(),rockC=new THREE.Color(),snowC=new THREE.Color(0xeef3f6),trees=[];
-for(let f=0;f<p.count;f+=3){
-const ia=f*3;
-const cx=(p.getX(f)+p.getX(f+1)+p.getX(f+2))/3,cy=(p.getY(f)+p.getY(f+1)+p.getY(f+2))/3,cz=(p.getZ(f)+p.getZ(f+1)+p.getZ(f+2))/3;
-const up=nn.getY(f),q=cy/h;
+for(let i=0;i<p.count;i++){
+const cx=p.getX(i),cy=p.getY(i),cz=p.getZ(i),up=nn.getY(i),q=cy/h;
 if(cy<-6){c.set(0x3d4b35);}
 else{
-const n=vnoise(cx*.012+seed*2,cz*.012-seed),m=vnoise(cx*.048-seed,cz*.048+seed*1.7),fv=hash(ia*.37+seed*9,seed*2.1)-.5,qq=clamp(q,0,1);
+const n=vnoise(cx*.012+seed*2,cz*.012-seed),m=vnoise(cx*.048-seed,cz*.048+seed*1.7),fv=vnoise(cx*.16+seed,cz*.16-seed)-.5,qq=clamp(q,0,1);
 const vegMix=clamp((up-.50)*2.6+(n-.4)*1.4+(.24-qq)*2.4,0,1);
-c.set(m<.34?0x3a5534:m<.68?0x506b42:0x6b784b).offsetHSL(0,0,fv*.07);
-rockC.set(m<.25?0x55595b:m<.55?0x6e6e6a:m<.78?0x837d73:0x989184).offsetHSL(0,0,fv*.10);
+c.set(m<.34?0x3a5534:m<.68?0x506b42:0x6b784b).offsetHSL(0,0,fv*.10);
+rockC.set(m<.25?0x55595b:m<.55?0x6e6e6a:m<.78?0x837d73:0x989184).offsetHSL(0,0,fv*.13);
 c.lerp(rockC,1-vegMix);
 if(h>530){
 const sn=vnoise(cx*.021+seed*5,cz*.021-seed*3);
 const snow=clamp((qq-(.66+(sn-.5)*.17))*5.5,0,1)*clamp((up-.2)*2.8+(sn-.5)*.9,0,1);
 if(snow>0)c.lerp(snowC,snow);
 }}
-for(let k=0;k<3;k++)col.setXYZ(f+k,c.r,c.g,c.b);
-if(q>.008&&q<.26+(vnoise(cx*.012+seed*2,cz*.012-seed)-.5)*.10&&up>.58&&vnoise(cx*.0105+seed,cz*.0105-seed)>.44&&hash(ia*.73+seed,seed*3.7)<.42)trees.push(cx,cy,cz);
+col.setXYZ(i,c.r,c.g,c.b);
+if(q>.008&&q<.26+(vnoise(cx*.012+seed*2,cz*.012-seed)-.5)*.10&&up>.58&&vnoise(cx*.0105+seed,cz*.0105-seed)>.44&&hash(i,seed*3.7)<.42)trees.push(cx,cy,cz);
 }
 geo.setAttribute('color',col);geo.userData.trees=trees;
 return geo;}
