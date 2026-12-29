@@ -51,8 +51,8 @@ const DEF = { hour:17.5, glow:.70, density:.60, cloudScale:1, deck:1550, haze:.5
 const cfg = Object.assign({}, DEF);
 
 /* подобранные параметры запотевания — зашиты в код */
-const FOG = { attack:5.9, dry:0.13, veil:0.71, edgeBias:1.70, wisps:0.28,
-              dropLife:12.0, drops:70, dropSize:1.00, runs:10, runSpeed:0.10 };
+const FOG = { attack:4.2, dry:0.62, veil:0.71, edgeBias:1.70, wisps:0.28,
+              dropLife:9.0, drops:70, dropSize:1.00, runs:10, runSpeed:0.10 };
 
 /* ============================ ПАЛИТРЫ ВРЕМЕНИ СУТОК ============================ */
 const NIGHT={skyT:[3,7,22],skyM:[9,17,42],skyH:[24,38,70],haze:[44,60,92],sunCore:[235,242,255],sunGlow:[150,185,235],
@@ -742,6 +742,7 @@ function update(dt){
   /* резкий скачок камеры — мир облаков и бликов пересобираем под новую точку */
   if(camJump){
     camJump=false;
+    fogLevel=0; fogSm=0; wet=0;
     clouds.length=0; cirrus.length=0; groundObjs.length=0;
     const tgt0=targetCloudCount();
     for(let i=0;i<tgt0;i++){ const c=makeCloud(); c.fadeIn=1; clouds.push(c); }

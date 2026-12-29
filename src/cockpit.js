@@ -95,12 +95,14 @@ const f=clamp(S.glassFog||0,0,1);
 if(f<=.012)return;
 const v=S.glassVeil||[190,196,205];
 const rgb=Math.round(v[0])+','+Math.round(v[1])+','+Math.round(v[2]);
-const cx=W*.5,cy=panelTop*.46,R=Math.hypot(W,panelTop)*.62,V=.86;
-const gr=g.createRadialGradient(cx,cy,0,cx,cy,R);
-gr.addColorStop(0,'rgba('+rgb+','+(Math.pow(f,1.1)*V*.70).toFixed(3)+')');
-gr.addColorStop(.48,'rgba('+rgb+','+(Math.pow(f,1.25)*V).toFixed(3)+')');
-gr.addColorStop(.82,'rgba('+rgb+','+Math.min(.94,f*V*1.06).toFixed(3)+')');
-gr.addColorStop(1,'rgba('+rgb+','+Math.min(.96,f*V*1.1).toFixed(3)+')');
+/* A brief, edge-weighted mist when the canopy passes through a cloud: keep the centre of the
+   windscreen readable instead of washing the whole view out in an opaque white sheet. */
+const k=f*f*(3-2*f),cx=W*.5,cy=panelTop*.45,R=Math.hypot(W,panelTop)*.66;
+const gr=g.createRadialGradient(cx,cy,R*.06,cx,cy,R);
+gr.addColorStop(0,'rgba('+rgb+','+(k*.05).toFixed(3)+')');
+gr.addColorStop(.55,'rgba('+rgb+','+(k*.14).toFixed(3)+')');
+gr.addColorStop(.82,'rgba('+rgb+','+(k*.28).toFixed(3)+')');
+gr.addColorStop(1,'rgba('+rgb+','+(k*.38).toFixed(3)+')');
 g.fillStyle=gr;g.fillRect(0,0,W,panelTop);
 }
 function drawGlassWeather(g,W,H,panelTop,frameDt=1/60){
