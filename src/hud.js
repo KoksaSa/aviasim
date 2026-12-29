@@ -118,7 +118,7 @@ mg.fillStyle=grad;mg.fillRect(0,0,W,H);
 const scale=W/12000,cx=W/2,cy=H/2;
 const focus=V3((S.pos.x+carrier.pos.x)/2,0,(S.pos.z+carrier.pos.z)/2);
 const mx=x=>cx+(x-focus.x)*scale,mz=z=>cy+(z-focus.z)*scale;
-mg.save();mg.translate(mx(carrier.pos.x),mz(carrier.pos.z));mg.rotate(-carrier.heading*D2R);
+mg.save();mg.translate(mx(carrier.pos.x),mz(carrier.pos.z));mg.rotate(carrier.heading*D2R);
 if(mountain){
 mg.fillStyle='#87938c';(S.field?[]:MT_PEAKS).forEach(([s,lat,r,h])=>{const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat;mg.beginPath();mg.moveTo(x*scale,z*scale-8);mg.lineTo(x*scale-7,z*scale+6);mg.lineTo(x*scale+7,z*scale+6);mg.closePath();mg.fill();});
 mg.strokeStyle='#edf1eb';mg.lineWidth=Math.max(2,MT_WIDTH*scale);mg.beginPath();mg.moveTo(C_A.x*scale,C_A.z*scale);mg.lineTo((C_A.x+axLoc.x*MT_LEN)*scale,(C_A.z+axLoc.z*MT_LEN)*scale);mg.stroke();
