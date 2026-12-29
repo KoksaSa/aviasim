@@ -57,59 +57,71 @@ let flashEnvTimer;
 const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);};
 const vnoise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);
 return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v;};
-/* -0.5..0.5: main spurs with knife-edge crests plus smaller side ribs, bent by low-frequency noise */
-const relief=(a,t,seed)=>{const bend=vnoise(Math.cos(a)*2+seed,Math.sin(a)*2+t*3)-.5;
-const main=1-Math.abs(Math.sin(a*2.5+seed+bend*1.6+t*.9)),side=1-Math.abs(Math.sin(a*8+seed*3+bend*4+t*5));
-return Math.pow(main,1.6)*.75+Math.pow(side,2)*.22*(1-t)-.42;};
+/* Ridged noise: knife-edge crest lines where the underlying value crosses 0.5. */
+const ridged=(x,y)=>{const v=1-Math.abs(2*vnoise(x,y)-1);return v*v;};
 function makeMountain(r,h,seed,baseDepth=12){
-const seg=144,rings=44,pos=[],colors=[],idx=[],c=new THREE.Color();
-for(let j=0;j<rings;j++){const t=j/rings;
-for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2;
-const ridge=1+.17*Math.sin(a*3+seed)+.105*Math.sin(a*7-seed)+.055*Math.sin(a*13+seed*2)+.028*Math.sin(a*23-seed);
-const gully=relief(a,t,seed)-.55;
-const rr=r*(1+.26*gully)*Math.pow(1-t,.70)*ridge*(1+.035*Math.sin(j*1.7+a*8+seed)+.018*Math.sin(a*33-j*.8));
-const crag=Math.sin(a*11+seed+t*13)*Math.sin(a*19-seed*1.7+t*21);
-const rawY=h*t+Math.sin(a*5+seed)*h*.032*(1-t)+crag*h*.009*(1-t)+gully*h*.17*Math.sin(Math.PI*Math.min(1,t*1.05))+(vnoise(a*9+seed,t*14)-.5)*h*.02*(1-t);
-const foot=Math.min(1,t/.10),blend=foot*foot*(3-2*foot);
-pos.push(Math.cos(a)*rr+h*.035*t*t*Math.sin(seed),-12+(rawY+12)*blend,Math.sin(a)*rr+h*.03*t*t*Math.cos(seed));
-const snow=.68+.075*Math.sin(a*4+seed)+.045*Math.sin(a*9-seed)+.025*Math.sin(a*17+seed*2);
-const altitude=t+crag*.025;
-const base=altitude>snow&&h>650?0xdfe9ec:altitude>.58?0x6e7470:altitude>.32?0x596854:altitude>.16?0x465f43:0x344f38;
-c.set(base);c.offsetHSL(.008*Math.sin(a*5+seed),.025*crag,.035*Math.sin(a*9+j*.63+seed)+.018*Math.sin(a*5-j*.8));colors.push(c.r,c.g,c.b);}}
-for(let j=0;j<rings-1;j++)for(let i=0;i<seg;i++){const a=j*(seg+1)+i,b=a+seg+1;idx.push(a,b,a+1,b,b+1,a+1);}
-const top=pos.length/3;pos.push(h*.035*Math.sin(seed),h,h*.03*Math.cos(seed));c.set(h>650?0xe7eeee:0x737b77);colors.push(c.r,c.g,c.b);
-for(let i=0;i<seg;i++){const a=(rings-1)*(seg+1)+i;idx.push(a,top,a+1);}
+const seg=112,rings=36,pos=[],idx=[],step=seg+1;
+for(let j=0;j<rings;j++){
+const t=j/rings,prof=Math.pow(1-t,.72),pinch=Math.sin(Math.PI*t);
+for(let i=0;i<=seg;i++){
+const a=i/seg*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a);
+/* Continuous around the seam: every noise lookup uses cos/sin of the angle. */
+const lobe=1+.15*Math.sin(a*3+seed)+.08*Math.sin(a*5+seed*.9)+.045*Math.sin(a*9-seed*1.4);
+const r1=ridged(ca*1.55+seed,sa*1.55+t*1.15+seed*.45);
+const r2=ridged(ca*3.8-seed*.6+t*.55,sa*3.8+seed*1.2-t*.75);
+const n3=vnoise(ca*7.5+seed*2+t*1.5,sa*7.5-seed+t*5.5);
+const spur=r1*.60+r2*.30+(n3-.5)*.12;
+const rr=r*prof*lobe*(.80+.42*spur);
+/* Spurs stand proud of gullies along their whole length (no radial stripes). */
+const lift=(spur-.34)*h*.22*pinch+(vnoise(ca*6.2+seed*3-t*2,sa*6.2-seed*2+t*7.5)-.5)*h*.05*pinch;
+const rawY=h*t+lift;
+const foot=Math.min(1,t/.13),blend=foot*foot*(3-2*foot);
+pos.push(ca*rr+h*.028*t*t*Math.sin(seed),-12+(rawY+12)*blend,sa*rr+h*.024*t*t*Math.cos(seed));}}
+for(let j=0;j<rings-1;j++)for(let i=0;i<seg;i++){const a=j*step+i,b=a+step;idx.push(a,b,a+1,b,b+1,a+1);}
+const top=pos.length/3;pos.push(h*.028*Math.sin(seed),h,h*.024*Math.cos(seed));
+for(let i=0;i<seg;i++){const a=(rings-1)*step+i;idx.push(a,top,a+1);}
 /* Continue the foot below the surrounding land and water so the open edge is never visible. */
 const skirt=pos.length/3;
-for(let i=0;i<=seg;i++){const k=i*3;pos.push(pos[k]*1.12,-baseDepth,pos[k+2]*1.12);c.set(0x46523e);colors.push(c.r,c.g,c.b);}
+for(let i=0;i<=seg;i++){const k=i*3;pos.push(pos[k]*1.12,-baseDepth,pos[k+2]*1.12);}
 for(let i=0;i<seg;i++){idx.push(skirt+i,i,skirt+i+1,i,i+1,skirt+i+1);}
-const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
-/* The duplicated angular seam must share its lighting normal. */
-const normals=geo.attributes.normal,n=new THREE.Vector3(),v=new THREE.Vector3();
-for(let j=0;j<=rings;j++){const first=j===rings?skirt:j*(seg+1),last=first+seg;n.fromBufferAttribute(normals,first).add(v.fromBufferAttribute(normals,last)).normalize();normals.setXYZ(first,n.x,n.y,n.z);normals.setXYZ(last,n.x,n.y,n.z);}
-{ /* paint after the normals are known: forest on gentle low slopes, bare rock where steep, snow on high ledges */
-const p=geo.attributes.position,nn=geo.attributes.normal,col=geo.attributes.color,rock=new THREE.Color(),trees=[];
-for(let i=0;i<p.count;i++){const y=p.getY(i),up=nn.getY(i),q=y/h,n=vnoise(p.getX(i)*.02+seed,p.getZ(i)*.02),m=vnoise(p.getX(i)*.11,p.getZ(i)*.11);
-const wob=(n-.5)*.16+(m-.5)*.05,z=q+wob;
-c.set(z<.3?0x5d7d45:z<.46?0x8c9560:0xa49b8c).offsetHSL(0,0,(m-.5)*.06);
-/* bare rock on steep faces, with horizontal strata */
-rock.set(Math.sin(y*.085+n*5)>.25?0xb3aa9c:0x8d857a);c.lerp(rock,clamp((.7-up)*3+(z-.45)*2,0,1));
-if(h>560)c.lerp(rock.set(0xf7fafc),clamp((z-.6)*7,0,1)*clamp((up-.22)*2.6,0,1));
-col.setXYZ(i,c.r,c.g,c.b);
-if(q>.008&&q<.3+(n-.5)*.14&&up>.42&&vnoise(p.getX(i)*.009,p.getZ(i)*.009+seed)>.46&&hash(i,seed)<.6)trees.push(p.getX(i)+(m-.5)*14,y,p.getZ(i)+(n-.5)*14);}
-col.needsUpdate=true;geo.userData.trees=trees;}
+const base=new THREE.BufferGeometry();base.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));base.setIndex(idx);
+/* Flat-shaded rock: split every vertex per face, then paint each face as a whole. That removes the
+   smooth "draped" shading and gives crisp crags, ledges and snowfields instead of blended bands. */
+const geo=base.toNonIndexed();base.dispose();geo.computeVertexNormals();
+const p=geo.attributes.position,nn=geo.attributes.normal,col=new THREE.Float32BufferAttribute(p.count*3,3),c=new THREE.Color(),rockC=new THREE.Color(),snowC=new THREE.Color(0xeef3f6),trees=[];
+for(let f=0;f<p.count;f+=3){
+const ia=f*3;
+const cx=(p.getX(f)+p.getX(f+1)+p.getX(f+2))/3,cy=(p.getY(f)+p.getY(f+1)+p.getY(f+2))/3,cz=(p.getZ(f)+p.getZ(f+1)+p.getZ(f+2))/3;
+const up=nn.getY(f),q=cy/h;
+if(cy<-6){c.set(0x3d4b35);}
+else{
+const n=vnoise(cx*.012+seed*2,cz*.012-seed),m=vnoise(cx*.048-seed,cz*.048+seed*1.7),fv=hash(ia*.37+seed*9,seed*2.1)-.5,qq=clamp(q,0,1);
+const vegMix=clamp((up-.50)*2.6+(n-.4)*1.4+(.24-qq)*2.4,0,1);
+c.set(m<.34?0x3a5534:m<.68?0x506b42:0x6b784b).offsetHSL(0,0,fv*.07);
+rockC.set(m<.25?0x55595b:m<.55?0x6e6e6a:m<.78?0x837d73:0x989184).offsetHSL(0,0,fv*.10);
+c.lerp(rockC,1-vegMix);
+if(h>530){
+const sn=vnoise(cx*.021+seed*5,cz*.021-seed*3);
+const snow=clamp((qq-(.66+(sn-.5)*.17))*5.5,0,1)*clamp((up-.2)*2.8+(sn-.5)*.9,0,1);
+if(snow>0)c.lerp(snowC,snow);
+}}
+for(let k=0;k<3;k++)col.setXYZ(f+k,c.r,c.g,c.b);
+if(q>.008&&q<.26+(vnoise(cx*.012+seed*2,cz*.012-seed)-.5)*.10&&up>.58&&vnoise(cx*.0105+seed,cz*.0105-seed)>.44&&hash(ia*.73+seed,seed*3.7)<.42)trees.push(cx,cy,cz);
+}
+geo.setAttribute('color',col);geo.userData.trees=trees;
 return geo;}
 
 /* Collision height field sampled from the actual mountain meshes. makeMountain() adds an angular
-   ridge and a radius modulation (the visible base reaches ~1.4·r), so the old r-cone left the
+   ridge and a radius modulation (the visible base reaches ~1.5·r), so the old r-cone left the
    outer slopes without collision; at the runway end a ~130 m mountain had zero height. Each peak
    is rasterized once into a local height grid, and the collision follows the terrain that is drawn. */
 const PEAK_MAP_N=192;
 function buildMountainMap(geometry,r){
-const pos=geometry.attributes.position.array,idx=geometry.index.array;
-const R=r*1.65,N=PEAK_MAP_N,cell=2*R/N,data=new Float32Array(N*N).fill(-1e9);
-for(let t=0;t<idx.length;t+=3){
-const ia=idx[t]*3,ib=idx[t+1]*3,ic=idx[t+2]*3;
+const pos=geometry.attributes.position.array,idx=geometry.index?geometry.index.array:null;
+const R=r*1.85,N=PEAK_MAP_N,cell=2*R/N,data=new Float32Array(N*N).fill(-1e9);
+const triCount=idx?idx.length/3:pos.length/9;
+for(let t=0;t<triCount;t++){
+const ia=idx?idx[t*3]*3:t*9,ib=idx?idx[t*3+1]*3:t*9+3,ic=idx?idx[t*3+2]*3:t*9+6;
 const ax=pos[ia],ay=pos[ia+1],az=pos[ia+2],bx=pos[ib],by=pos[ib+1],bz=pos[ib+2],cx=pos[ic],cy=pos[ic+1],cz=pos[ic+2];
 const i0=Math.max(0,Math.floor((Math.min(ax,bx,cx)+R)/cell)),i1=Math.min(N-1,Math.floor((Math.max(ax,bx,cx)+R)/cell));
 const j0=Math.max(0,Math.floor((Math.min(az,bz,cz)+R)/cell)),j1=Math.min(N-1,Math.floor((Math.max(az,bz,cz)+R)/cell));
