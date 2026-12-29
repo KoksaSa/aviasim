@@ -110,6 +110,10 @@ $('missionMenuBtn').addEventListener('click',()=>{
 if(S.started&&!S.paused&&!S.crashed&&!S.resultShown)togglePause();
 $('result').classList.remove('show');$('briefing').classList.add('show');
 });
+/* the result screen: go back to the mission picker */
+$('resMissions').addEventListener('click',()=>{
+$('result').classList.remove('show');$('briefing').classList.add('show');
+});
 $('resReport').addEventListener('click',exportReport);
 }
 
@@ -135,3 +139,6 @@ resizeHUD();resizeCK();resizeRefl();resizeCloudscape();
 if(innerWidth>=900&&!('ontouchstart' in window))document.body.classList.remove('touch');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.started&&!S.paused&&!S.crashed&&!S.resultShown)togglePause();});
 }
+
+/* from the result screen back to the start screen */
+document.getElementById('resMenu').addEventListener('click',()=>{document.getElementById('result').classList.remove('show');document.getElementById('briefing').classList.add('show');S.started=false;});

@@ -33,6 +33,11 @@ Copy-Item -LiteralPath (Join-Path $root 'styles.css') -Destination (Join-Path $O
 Copy-Item -LiteralPath (Join-Path $root 'sounds.html') -Destination (Join-Path $OutDir 'sounds.html')
 Copy-Item -LiteralPath (Join-Path $root 'favicon.svg') -Destination (Join-Path $OutDir 'favicon.svg')
 Copy-Item -LiteralPath $srcDir -Destination (Join-Path $OutDir 'src') -Recurse
+# airport data and the phone controller
+foreach ($extra in @('assets', 'controller.html', 'controller.js')) {
+  $path = Join-Path $root $extra
+  if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination (Join-Path $OutDir $extra) -Recurse }
+}
 
 if (Test-Path -LiteralPath $ZipPath) {
   Remove-Item -LiteralPath $ZipPath -Force

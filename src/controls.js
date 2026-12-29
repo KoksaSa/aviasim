@@ -1,4 +1,4 @@
-import {$,clamp,R2D,CHIPS,KEY_GROUPS,CLOUDSCAPE,FUEL_CAP,AP_MODE_RU} from './config.js';
+import {$,clamp,R2D,CHIPS,KEY_GROUPS,CLOUDSCAPE,FUEL_CAP,AP_MODE_RU,V3} from './config.js';
 import {S,isMountain,inFlight} from './state.js';
 import {renderer,composer,bloom,gradePass,resizeRefl,skyUni} from './render.js';
 import {helo,freighter,gulls,aimW,axWorld,axRight} from './carrier.js';
@@ -58,7 +58,15 @@ if(S.keys['KeyQ'])yaw-=1;if(S.keys['KeyE'])yaw+=1;
 if(S.invert)pitch=-pitch;
 if(S.stick.active){pitch+=S.stick.y;roll+=S.stick.x;}
 /* The phone is a second, independent yoke channel: these values are zeroed smoothly when its link drops. */
-if(S.phone&&S.phone.active){pitch+=S.phone.pitch;roll+=S.phone.roll;}
+if(S.phone&&S.phone.active){
+const p=S.phone.pitch,w=S.phone.roll,ground=S.onDeck||(S.takeoff&&(S.takeoff.phase==='taxi'||S.takeoff.phase==='roll'));
+pitch+=p*(.45+.35*p*p); /* fine around the centre */
+if(ground)roll+=w;
+else if(S.diff!=='real'&&!roll){ /* arcade: wheel angle sets the bank, full turn = 35 degrees */
+const bank=-Math.asin(clamp(V3(1,0,0).applyQuaternion(S.quat).y,-1,1));
+roll+=clamp((w*35*Math.PI/180-bank)*3,-1,1);}
+else roll+=w*(.35+.35*w*w); /* realism: wheel angle sets the roll rate, about 20 deg/s at full turn */
+}
 if(S.keys['ShiftLeft']||S.keys['ShiftRight']){S.throttle=clamp(S.throttle+dt*.35,0,1);S.apThrI=S.throttle;if(S.at){S.at=false;syncPanel();}}
 if(S.keys['ControlLeft']||S.keys['ControlRight']){S.throttle=clamp(S.throttle-dt*.35,0,1);S.apThrI=S.throttle;if(S.at){S.at=false;syncPanel();}}
 S.brakes=!!S.keys['Space']||S.brakesTouch||(S.ap&&S.apMode==='ROLLOUT');

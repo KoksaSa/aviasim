@@ -12,8 +12,8 @@ const ROOM_CHARS='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const PHONE_TIMEOUT_MS=3000;
 const STALE_INPUT_MS=300;
 const STALE_FADE_MS=180;
-const LOCAL_LATENCY_MS=60;
-const MAX_EXTRAPOLATION_MS=100;
+const LOCAL_LATENCY_MS=40;
+const MAX_EXTRAPOLATION_MS=60;
 const VIB_COOLDOWN_MS=200;
 const PATTERNS={
   hit:[80],
@@ -214,6 +214,8 @@ function handleMessage(message){
       touchPhone(now);
       break;
     case 'input':{
+/* the phone clock restarted: drop the old history */
+if(packets.length&&Number(message.t)<packets[packets.length-1].tRemote)packets=[];
       const pitch=Number(message.pitch),roll=Number(message.roll);
       if(!Number.isFinite(pitch)||!Number.isFinite(roll))return;
       phoneReady=true;
@@ -225,7 +227,7 @@ function handleMessage(message){
         tRemote:Number.isFinite(t)?t:null,
         receivedAt:now,
       });
-      while(packets.length>3)packets.shift();
+      while(packets.length>5)packets.shift();
       break;
     }
     case 'bye':

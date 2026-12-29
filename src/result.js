@@ -37,7 +37,7 @@ tr.className=(r.src==='you'?'you ':'')+(r.id===lbNewId?'new':'');
 const d=new Date(r.ts);
 const ds=String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
 tr.innerHTML='<td class="rk">'+(i+1)+'</td>'+
-'<td>'+r.name+'<span class="badge '+(r.src==='you'?'you':'ref')+'">'+(r.src==='you'?(r.name.startsWith(pilotName()+' •')?'ВЫ':'ИГРОК'):'ЭТАЛОН')+'</span><span class="badge '+(r.mode==='auto'?'auto':'man')+'">'+(r.mode==='auto'?'АП':'ВРУЧН.')+'</span></td>'+
+'<td>'+r.name+'<span class="badge '+(r.src==='you'?'you':'ref')+'">'+(r.src==='you'?(r.name.startsWith(pilotName()+' •')||r.name.startsWith('ВЫ •')?'ВЫ':'ИГРОК'):'ЭТАЛОН')+'</span><span class="badge '+(r.mode==='auto'?'auto':'man')+'">'+(r.mode==='auto'?'АП':'ВРУЧН.')+'</span></td>'+
 '<td class="sc '+gradeCls(r.score)+'">'+r.score+'</td>'+
 '<td>'+(r.wire===0?'ГОРЫ':'№'+r.wire)+'</td><td>'+r.sink.toFixed(2)+'</td>'+
 '<td class="hideSm">'+Math.round(r.speed)+'</td><td class="hideSm">'+Math.abs(r.lat).toFixed(1)+' м</td>'+

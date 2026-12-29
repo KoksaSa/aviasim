@@ -54,14 +54,22 @@ let snowMat;
 let snowPoints;
 let flashEnvTimer;
 
+const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);};
+const vnoise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);
+return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v;};
+/* -0.5..0.5: main spurs with knife-edge crests plus smaller side ribs, bent by low-frequency noise */
+const relief=(a,t,seed)=>{const bend=vnoise(Math.cos(a)*2+seed,Math.sin(a)*2+t*3)-.5;
+const main=1-Math.abs(Math.sin(a*2.5+seed+bend*1.6+t*.9)),side=1-Math.abs(Math.sin(a*8+seed*3+bend*4+t*5));
+return Math.pow(main,1.6)*.75+Math.pow(side,2)*.22*(1-t)-.42;};
 function makeMountain(r,h,seed,baseDepth=12){
-const seg=72,rings=20,pos=[],colors=[],idx=[],c=new THREE.Color();
+const seg=144,rings=44,pos=[],colors=[],idx=[],c=new THREE.Color();
 for(let j=0;j<rings;j++){const t=j/rings;
 for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2;
 const ridge=1+.17*Math.sin(a*3+seed)+.105*Math.sin(a*7-seed)+.055*Math.sin(a*13+seed*2)+.028*Math.sin(a*23-seed);
-const rr=r*Math.pow(1-t,.70)*ridge*(1+.035*Math.sin(j*1.7+a*8+seed)+.018*Math.sin(a*33-j*.8));
+const gully=relief(a,t,seed)-.55;
+const rr=r*(1+.26*gully)*Math.pow(1-t,.70)*ridge*(1+.035*Math.sin(j*1.7+a*8+seed)+.018*Math.sin(a*33-j*.8));
 const crag=Math.sin(a*11+seed+t*13)*Math.sin(a*19-seed*1.7+t*21);
-const rawY=h*t+Math.sin(a*5+seed)*h*.032*(1-t)+crag*h*.009*(1-t);
+const rawY=h*t+Math.sin(a*5+seed)*h*.032*(1-t)+crag*h*.009*(1-t)+gully*h*.17*Math.sin(Math.PI*Math.min(1,t*1.05))+(vnoise(a*9+seed,t*14)-.5)*h*.02*(1-t);
 const foot=Math.min(1,t/.10),blend=foot*foot*(3-2*foot);
 pos.push(Math.cos(a)*rr+h*.035*t*t*Math.sin(seed),-12+(rawY+12)*blend,Math.sin(a)*rr+h*.03*t*t*Math.cos(seed));
 const snow=.68+.075*Math.sin(a*4+seed)+.045*Math.sin(a*9-seed)+.025*Math.sin(a*17+seed*2);
@@ -79,6 +87,17 @@ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float
 /* The duplicated angular seam must share its lighting normal. */
 const normals=geo.attributes.normal,n=new THREE.Vector3(),v=new THREE.Vector3();
 for(let j=0;j<=rings;j++){const first=j===rings?skirt:j*(seg+1),last=first+seg;n.fromBufferAttribute(normals,first).add(v.fromBufferAttribute(normals,last)).normalize();normals.setXYZ(first,n.x,n.y,n.z);normals.setXYZ(last,n.x,n.y,n.z);}
+{ /* paint after the normals are known: forest on gentle low slopes, bare rock where steep, snow on high ledges */
+const p=geo.attributes.position,nn=geo.attributes.normal,col=geo.attributes.color,rock=new THREE.Color(),trees=[];
+for(let i=0;i<p.count;i++){const y=p.getY(i),up=nn.getY(i),q=y/h,n=vnoise(p.getX(i)*.02+seed,p.getZ(i)*.02),m=vnoise(p.getX(i)*.11,p.getZ(i)*.11);
+const wob=(n-.5)*.16+(m-.5)*.05,z=q+wob;
+c.set(z<.3?0x5d7d45:z<.46?0x8c9560:0xa49b8c).offsetHSL(0,0,(m-.5)*.06);
+/* bare rock on steep faces, with horizontal strata */
+rock.set(Math.sin(y*.085+n*5)>.25?0xb3aa9c:0x8d857a);c.lerp(rock,clamp((.7-up)*3+(z-.45)*2,0,1));
+if(h>560)c.lerp(rock.set(0xf7fafc),clamp((z-.6)*7,0,1)*clamp((up-.22)*2.6,0,1));
+col.setXYZ(i,c.r,c.g,c.b);
+if(q>.008&&q<.3+(n-.5)*.14&&up>.42&&vnoise(p.getX(i)*.009,p.getZ(i)*.009+seed)>.46&&hash(i,seed)<.6)trees.push(p.getX(i)+(m-.5)*14,y,p.getZ(i)+(n-.5)*14);}
+col.needsUpdate=true;geo.userData.trees=trees;}
 return geo;}
 
 /* Collision height field sampled from the actual mountain meshes. makeMountain() adds an angular
@@ -186,10 +205,12 @@ coastMesh.receiveShadow=true;
 mountainGroup.add(coastMesh);
 MT_PEAKS = [[-1800,-1100,760,720],[-900,950,650,570],[300,-1050,720,850],[1050,1300,800,980],[2100,-1080,700,760],[2600,1350,900,1100],[-2600,1200,850,900]];
 MT_PEAK_MAPS = [];
-mountainRock = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02});
+mountainRock = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.02,emissive:0x14171c}); /* lifts the shaded sides */
 MT_PEAKS.forEach(([s,lat,r,h],i)=>{const x=C_A.x+axLoc.x*s+axPerp.x*lat,z=C_A.z+axLoc.z*s+axPerp.z*lat,seed=i*1.73+.4;
 const peak=new THREE.Group();peak.position.set(x,MT_Y-3,z);peak.rotation.y=i*.37;mountainGroup.add(peak);
 const m=new THREE.Mesh(makeMountain(r,h,seed,MT_Y+12),mountainRock);m.castShadow=true;m.receiveShadow=true;peak.add(m);
+{const tr=m.geometry.userData.trees,im=new THREE.InstancedMesh(new THREE.ConeGeometry(5,16,6),new THREE.MeshStandardMaterial({color:0x3c5c33,roughness:1,emissive:0x0c140a}),tr.length/3),o=new THREE.Object3D();
+for(let k=0;k<tr.length/3;k++){o.position.set(tr[k*3],tr[k*3+1]+6,tr[k*3+2]);o.scale.setScalar(.7+hash(k,1)*.8);o.updateMatrix();im.setMatrixAt(k,o.matrix);}peak.add(im);}
 MT_PEAK_MAPS.push(Object.assign(buildMountainMap(m.geometry,r),{x,z,cos:Math.cos(i*.37),sin:Math.sin(i*.37)}));
 });
 rwTex = canvasTex(512,4096,(g,w,h)=>{

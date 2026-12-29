@@ -13,13 +13,13 @@ const DEAD_MIN = 0.35;
 const DEAD_MAX = 2;
 const DEAD_FRACTION = 0.02;
 const MIN_ENDPOINT = 2;
-const MAX_ENDPOINT = 80;
+const MAX_ENDPOINT = 100;
 /* Axis limits are magnitudes from neutral. pitch.neg = shaft away, pitch.pos = shaft toward the pilot;
    roll.neg = left, roll.pos = right. sign flips the raw phone axis if the mount is reversed. */
-const PITCH_DEFAULT = {sign: 1, neg: 30, pos: 30};
-const ROLL_DEFAULT = {sign: 1, neg: 45, pos: 45};
-const PITCH_AXIS_KEY = 'azura217.controller.pitchAxis.v2';
-const ROLL_AXIS_KEY = 'azura217.controller.rollAxis.v2';
+const PITCH_DEFAULT = {sign: 1, neg: 10, pos: 10};
+const ROLL_DEFAULT = {sign: 1, neg: 70, pos: 70};
+const PITCH_AXIS_KEY = 'azura217.controller.pitchAxis.v3';
+const ROLL_AXIS_KEY = 'azura217.controller.rollAxis.v3';
 const PITCH_LEGACY_KEY = 'azura217.controller.pitchRange.v1';
 const ROLL_LEGACY_KEY = 'azura217.controller.rollRange.v1';
 
@@ -313,48 +313,72 @@ function updateAxes(pitch, roll) {
   }
 }
 
+/* Orientation is used as the "up" vector in the phone's own frame. Unlike the raw beta/gamma angles it has
+   no gimbal lock when the phone stands upright on a yoke. */
+const HUB_KEY = 'azura217.controller.hub.v1';
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const DEG = 180 / Math.PI;
+function upVector(beta, gamma) {
+  const b = beta / DEG, g = gamma / DEG;
+  return [-Math.cos(b) * Math.sin(g), Math.sin(b), Math.cos(b) * Math.cos(g)];
+}
+/* hub = axis the wheel turns around, in phone coordinates; learned from the full left and right positions */
+let hub = [0, 0, 1], u0 = [0, 1, 0], zeroSum = [0, 0, 0];
+try { const h = JSON.parse(localStorage.getItem(HUB_KEY)); if (Array.isArray(h) && h.length === 3) hub = unit(h); } catch (err) { /* default */ }
+/* pitch: change of the angle between "up" and the hub axis; it does not change when the wheel is turned */
+const pitchAngle = u => (Math.asin(Math.max(-1, Math.min(1, dot(u, hub)))) - Math.asin(Math.max(-1, Math.min(1, dot(u0, hub))))) * DEG;
+/* roll: rotation around the hub axis */
+function rollAngle(u) {
+  const a = unit(sub3(u0, hub.map(x => x * dot(u0, hub)))), b = unit(sub3(u, hub.map(x => x * dot(u, hub))));
+  return Math.atan2(dot(cross(a, b), hub), dot(a, b)) * DEG;
+}
+let tuneVec = null;
+
 function onOrientation(event) {
+  if (event.beta === null || event.gamma === null) return;
   const beta = Number(event.beta);
   const gamma = Number(event.gamma);
   if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return;
+  const u = upVector(beta, gamma);
   if (state === 'calibrating') {
     const now = performance.now();
     if (calStage === 'zero') {
       if (!calStart) {
         calStart = now;
         calSamples = 0;
-        calSumSinB = calSumCosB = calSumSinG = calSumCosG = 0;
+        zeroSum = [0, 0, 0];
         hideCalError();
-        el.calLead.textContent = 'Телефон на штурвале не должен двигаться 1,5 секунды — запомним нулевое положение.';
+        el.calLead.textContent = 'Поставьте штурвал в нейтраль и не двигайте 1,5 секунды.';
         clearTimeout(sensorTimer);
         sensorTimer = 0;
       }
       calSamples++;
-      const b = beta * Math.PI / 180, g = gamma * Math.PI / 180;
-      calSumSinB += Math.sin(b); calSumCosB += Math.cos(b);
-      calSumSinG += Math.sin(g); calSumCosG += Math.cos(g);
+      zeroSum = [zeroSum[0] + u[0], zeroSum[1] + u[1], zeroSum[2] + u[2]];
       return;
     }
     if (!tuneStart) {
       tuneStart = now;
       tuneSamples = 0;
       tuneExtreme = 0;
+      tuneVec = u;
       hideTuneError();
       clearTimeout(sensorTimer);
       sensorTimer = 0;
     }
-    const stage = ENDPOINT_STAGES[calStage];
-    if (!stage) return;
-    const value = stage.axis === 'pitch' ? angleDelta(beta, beta0) : angleDelta(gamma, gamma0);
-    if (Math.abs(value) > Math.abs(tuneExtreme)) tuneExtreme = value;
+    const value = Math.acos(Math.max(-1, Math.min(1, dot(u, u0)))) * DEG;
+    if (value > tuneExtreme) { tuneExtreme = value; tuneVec = u; }
     tuneSamples++;
     return;
   }
   if (state !== 'ready') return;
-  const pitchDelta = pitchAxis.sign * angleDelta(beta, beta0);
-  const rollDelta = rollAxis.sign * angleDelta(gamma, gamma0);
-  smoothPitch += (normalizeAxis(pitchDelta, pitchAxis) - smoothPitch) * 0.5;
-  smoothRoll += (normalizeAxis(rollDelta, rollAxis) - smoothRoll) * 0.5;
+  const pitch = normalizeAxis(pitchAxis.sign * pitchAngle(u), pitchAxis);
+  const roll = normalizeAxis(rollAxis.sign * rollAngle(u), rollAxis);
+  /* smooth hand tremor strongly, follow real movements quickly */
+  smoothPitch += (pitch - smoothPitch) * Math.min(0.85, 0.2 + Math.abs(pitch - smoothPitch) * 3);
+  smoothRoll += (roll - smoothRoll) * Math.min(0.85, 0.2 + Math.abs(roll - smoothRoll) * 3);
   updateAxes(smoothPitch, smoothRoll);
 }
 
@@ -390,8 +414,7 @@ function updateStageUi() {
 function finishZeroCalibration() {
   if (state !== 'calibrating' || calStage !== 'zero' || !calSamples) return;
   stopStageTimers();
-  beta0 = Math.atan2(calSumSinB, calSumCosB) * 180 / Math.PI;
-  gamma0 = Math.atan2(calSumSinG, calSumCosG) * 180 / Math.PI;
+  u0 = unit(zeroSum);
   smoothPitch = 0;
   smoothRoll = 0;
   updateAxes(0, 0);
@@ -415,29 +438,33 @@ function finishTuneStage() {
     showTuneError('Слишком большой наклон для крайнего положения. Проверь закрепление телефона и повтори замер.');
     return;
   }
-  const opposite = value => Number.isFinite(value) && value * tuneExtreme < 0;
+  const opposite = other => other && dot(sub3(tuneVec, u0), sub3(other, u0)) < 0;
   if (calStage === 'pitchPull' && !opposite(endpointTemp.pitchPush)) {
-    showTuneError('Направления тангажа не различаются. Проверь закрепление телефона и повтори замер «на себя».');
+    showTuneError('Направления тангажа не различаются. Повтори замер «на себя».');
     return;
   }
   if (calStage === 'rollRight' && !opposite(endpointTemp.rollLeft)) {
-    showTuneError('Направления крена не различаются. Проверь закрепление телефона и повтори замер «вправо».');
+    showTuneError('Направления крена не различаются. Повтори замер «вправо».');
     return;
   }
-  endpointTemp[calStage] = tuneExtreme;
+  endpointTemp[calStage] = tuneVec;
   const index = ENDPOINT_ORDER.indexOf(calStage);
   if (index < ENDPOINT_ORDER.length - 1) {
     enterStage(ENDPOINT_ORDER[index + 1]);
     return;
   }
-  const pitchPull = endpointTemp.pitchPull, pitchPush = endpointTemp.pitchPush;
-  const rollLeft = endpointTemp.rollLeft, rollRight = endpointTemp.rollRight;
-  if (!(pitchPull && pitchPush && rollLeft && rollRight)) {
-    showTuneError('Не удалось собрать все четыре крайние точки. Пройди калибровку ещё раз.');
+  const {pitchPull, pitchPush, rollLeft, rollRight} = endpointTemp;
+  const axis = cross(sub3(rollLeft, u0), sub3(rollRight, u0));
+  hub = Math.hypot(...axis) > 0.02 ? unit(axis) : [0, 0, 1];
+  if (hub[2] < 0) hub = hub.map(x => -x);
+  const left = rollAngle(rollLeft), right = rollAngle(rollRight), pull = pitchAngle(pitchPull), push = pitchAngle(pitchPush);
+  if (Math.abs(pull) < 2 || Math.abs(push) < 2 || Math.abs(left) < 10 || Math.abs(right) < 10) {
+    showTuneError('Ход слишком мал. Начни настройку заново и доводи штурвал до упоров.');
     return;
   }
-  pitchAxis = {sign: Math.sign(pitchPull), neg: Math.abs(pitchPush), pos: Math.abs(pitchPull)};
-  rollAxis = {sign: Math.sign(rollRight), neg: Math.abs(rollLeft), pos: Math.abs(rollRight)};
+  pitchAxis = {sign: Math.sign(pull), neg: Math.abs(push), pos: Math.abs(pull)};
+  rollAxis = {sign: Math.sign(right), neg: Math.abs(left), pos: Math.abs(right)};
+  try { localStorage.setItem(HUB_KEY, JSON.stringify(hub)); } catch (err) { /* optional */ }
   saveAxisSettings();
   finishReady();
 }
