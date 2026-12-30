@@ -1228,7 +1228,9 @@ function render(){
   const turbAmp=cfg.turb*(5+fogLevel*9)+shock*13;
   const shX=O.shake?turbAmp*(Math.sin(simT*12.3)+.6*Math.sin(simT*7.7+1.7))*.5:0;
   const shY=O.shake?turbAmp*(.8*Math.sin(simT*15.1+.6)+.5*Math.sin(simT*9.3))*.5:0;
-  horizonY=H*O.horizonOffset+Math.tan(cam.pitch)*FOCAL+cfg.turb*8*Math.sin(simT*2.3);
+  /* Внешняя тряска камеры (updateCameras) уже двигает и 3D-горизонт, и это небо.
+     Отдельная турбулентная качка здесь рассинхронизировала бы их, поэтому только для O.shake. */
+  horizonY=H*O.horizonOffset+Math.tan(cam.pitch)*FOCAL+(O.shake?cfg.turb*8*Math.sin(simT*2.3):0);
 
   /* подготовка маски облаков: очистка и те же экранные преобразования, что у основного холста */
   if(maskDCtx){
