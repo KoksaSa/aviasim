@@ -1,6 +1,7 @@
 import {$,clamp,lerp,R2D} from './config.js';
 import {S,inFlight,isMountain} from './state.js';
 import {carrier,aimW,axWorld,axRight} from './carrier.js';
+import {ttsPreload,ttsSynth,ttsReady,onTTSChange,ttsStatusText} from './tts.js';
 
 let AC=null,master,eng1,eng2,eng1Gain,eng2Gain,engGain,whine,whineGain,fanGain,fanFilt,jetGain,jetFilt,rollFade=1,windGain,windFilt,stallGain,seaGain,strainGain;
 let rumbleFilt,rumbleGain,sqFilt,sqNoiseGain,sqOsc1,sqOsc2,sq1Gain,sq2Gain,brakeGate;
@@ -9,6 +10,7 @@ let howlFilt,howlGain,buffFilt,buffGain,rainFilt,rainGain;
 let wiperMotorGain,wiperMotorOsc,wiperWhineOsc,wiperWhineGain,wiperGearFilt,wiperGearGain,wiperRubFilt,wiperRubGain,wiperSqFilt,wiperSqGain,wiperLastTurn=-1,wipersActive=false;
 function noiseBuf(){const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b;}
 function initAudio(){
+try{ttsPreload();}catch(e){}
 if(AC){if(AC.state==='suspended')AC.resume();return;}
 try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
 master=AC.createGain();master.gain.value=S.muted?0:.8;master.connect(AC.destination);
@@ -279,6 +281,9 @@ const sndG=()=>{blip(180,.5,'sine',.10);noiseBurst(.5,600,180,.10);};
 
 /* ---------- RADIO ---------- */
 const RADIO={on:true,voice:true,queue:[],busy:false,timer:null,pumpTimer:null,voices:{},freq:'APPROACH',ruOK:true,seq:0};
+function updateRadioHint(){
+const tts=ttsStatusText();
+$('radioHint').textContent=tts||(RADIO.ruOK?'Диспетчеры говорят по-русски только в полёте. V — запросить посадку.':'Русский голос в системе не найден — работают субтитры. V — запросить посадку.');}
 function pickVoices(){try{
 const all=speechSynthesis.getVoices();
 const ru=all.filter(v=>/^ru/i.test(v.lang));
@@ -292,10 +297,38 @@ const femaleVoice=ru.find(v=>female.test(v.name)&&!male.test(v.name));
 RADIO.voices.pilot=maleVoice||ru.find(v=>v!==femaleVoice)||ru[0];
 RADIO.voices.atc=femaleVoice||ru.find(v=>v!==RADIO.voices.pilot)||ru[0];}
 else{RADIO.voices.atc=null;RADIO.voices.pilot=null;}
-$('radioHint').textContent=RADIO.ruOK?'Диспетчеры говорят по-русски только в полёте. V — запросить посадку.':'Русский голос в системе не найден — работают субтитры. V — запросить посадку.';
+updateRadioHint();
 }catch(e){}}
 try{pickVoices();speechSynthesis.onvoiceschanged=pickVoices;}catch(e){}
-function stopSpeech(){RADIO.seq++;try{speechSynthesis.cancel();}catch(e){}
+try{onTTSChange(updateRadioHint);}catch(e){}
+/* Neural voice playback goes through the same master gain as the rest of the cockpit audio. */
+let voiceNode=null,voiceKind=null,calloutBusy=false,calloutGen=0,calloutTimer=null;
+const calloutQ=[];
+function stopVoiceNode(){
+const n=voiceNode;voiceNode=null;voiceKind=null;
+if(n){try{n.stop();}catch(e){}}
+}
+function playPcm(pcm,sampleRate,kind,onEnd){
+if(!AC||S.muted||!pcm||!pcm.length){if(onEnd)onEnd();return null;}
+try{
+if(AC.state==='suspended')AC.resume();
+const buf=AC.createBuffer(1,pcm.length,sampleRate);
+buf.copyToChannel(pcm,0);
+const src=AC.createBufferSource();src.buffer=buf;
+const g=AC.createGain();g.gain.value=.95;
+src.connect(g);g.connect(master);
+let ended=false;
+const end=()=>{if(ended)return;ended=true;if(voiceNode===src){voiceNode=null;voiceKind=null;}if(onEnd)onEnd();};
+src.onended=end;
+voiceNode=src;voiceKind=kind;
+src.start();
+return src;
+}catch(e){if(onEnd)onEnd();return null;}
+}
+function stopSpeech(){RADIO.seq++;calloutGen++;calloutQ.length=0;calloutBusy=false;
+if(calloutTimer){clearTimeout(calloutTimer);calloutTimer=null;}
+stopVoiceNode();
+try{speechSynthesis.cancel();}catch(e){}
 if(RADIO.timer){clearTimeout(RADIO.timer);RADIO.timer=null;}
 if(RADIO.pumpTimer){clearTimeout(RADIO.pumpTimer);RADIO.pumpTimer=null;}
 RADIO.busy=false;$('radio').classList.remove('rx','tx');$('radioState').textContent='STBY';}
@@ -315,12 +348,43 @@ d.innerHTML='<div class="rh"><span class="rt">'+missionClock()+'</span><span cla
 '<span class="re">'+item.ru+'</span><span class="rr">'+item.en+'</span>';
 log.appendChild(d);while(log.children.length>36)log.removeChild(log.firstChild);
 log.scrollTop=log.scrollHeight;}
+function speakSystemCallout(txt){
+try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.rate=1.05;u.pitch=.9;u.volume=.9;
+if(RADIO.voices.pilot)u.voice=RADIO.voices.pilot;speechSynthesis.speak(u);}catch(e){}}
+/* Crew callouts are short single words; queue them so they neither overlap the radio nor each other. */
+function pumpCallouts(){
+if(calloutBusy||calloutTimer||!calloutQ.length)return;
+if(S.muted||!RADIO.voice||!inFlight()){calloutQ.length=0;return;}
+if(RADIO.busy||voiceNode||speechBusy()){
+calloutTimer=setTimeout(()=>{calloutTimer=null;pumpCallouts();},120);
+return;}
+const txt=calloutQ.shift();
+if(!ttsReady('pilot')){speakSystemCallout(txt);return;}
+calloutBusy=true;
+const gen=calloutGen;
+let calloutDone=false;
+const done=()=>{if(calloutDone)return;calloutDone=true;
+if(calloutTimer){clearTimeout(calloutTimer);calloutTimer=null;}
+calloutBusy=false;
+if(calloutGen===gen&&!S.muted&&RADIO.voice&&inFlight())pumpCallouts();};
+ttsSynth(txt,'pilot').then(audio=>{
+if(calloutGen!==gen)return;
+if(!audio||!audio.pcm||!audio.pcm.length){calloutBusy=false;speakSystemCallout(txt);return;}
+const durMs=Math.round(audio.pcm.length/audio.sampleRate*1000);
+const src=playPcm(audio.pcm,audio.sampleRate,'callout',done);
+if(src)calloutTimer=setTimeout(()=>{calloutTimer=null;done();},durMs+1500);
+else done();
+}).catch(()=>{
+if(calloutGen!==gen)return;
+calloutBusy=false;
+speakSystemCallout(txt);
+});}
 function pumpRadio(){
 if(!RADIO.on||RADIO.busy||!RADIO.queue.length)return;
 if(!inFlight()){RADIO.queue.length=0;stopSpeech();return;}
 if(S.paused){RADIO.timer=setTimeout(pumpRadio,400);return;}
 const item=RADIO.queue.shift();RADIO.busy=true;const seq=RADIO.seq;
-const isPilot=item.cls==='pilot';
+const isPilot=item.cls==='pilot',role=isPilot?'pilot':'atc';
 const el=$('radio');el.classList.remove('rx','tx');el.classList.add(isPilot?'tx':'rx');
 $('radioState').textContent=isPilot?'TX 217':'RX '+item.speaker;
 appendLine(item);
@@ -329,9 +393,11 @@ const finish=()=>{if(done||seq!==RADIO.seq)return;done=true;
 if(RADIO.timer){clearTimeout(RADIO.timer);RADIO.timer=null;}
 if(RADIO.pumpTimer){clearTimeout(RADIO.pumpTimer);RADIO.pumpTimer=null;}
 el.classList.remove('rx','tx');$('radioState').textContent='STBY';
-RADIO.busy=false;RADIO.pumpTimer=setTimeout(()=>{RADIO.pumpTimer=null;pumpRadio();},220);};
+RADIO.busy=false;
+pumpCallouts();
+RADIO.pumpTimer=setTimeout(()=>{RADIO.pumpTimer=null;pumpRadio();},220);};
 const est=Math.max(1600,item.ru.length*62);
-const startVoice=()=>{if(done||seq!==RADIO.seq)return;
+const startSystemVoice=()=>{if(done||seq!==RADIO.seq)return;
 if(RADIO.timer){clearTimeout(RADIO.timer);RADIO.timer=null;}
 if(RADIO.voice&&!S.muted){
 try{const u=new SpeechSynthesisUtterance(item.ru);
@@ -342,15 +408,38 @@ speechSynthesis.speak(u);
 RADIO.timer=setTimeout(finish,est+3000);}catch(e){RADIO.timer=setTimeout(finish,est);}}
 else RADIO.timer=setTimeout(finish,est);};
 /* Never key the radio over a voice that is still sounding (previous cancelled line or a crew callout):
-   wait until the speech engine is actually idle, then play key-up static and start the line after it. */
-const keyUp=()=>{if(done||seq!==RADIO.seq)return;
-if(RADIO.voice&&!S.muted&&speechBusy()&&keyWait<1800){keyWait+=50;RADIO.timer=setTimeout(keyUp,50);return;}
+   wait until every voice output is idle, then play key-up static and start the line after it. */
+const keyUp=(start)=>{if(done||seq!==RADIO.seq)return;
+const busy=voiceNode||calloutBusy||(RADIO.voice&&!S.muted&&speechBusy());
+if(busy&&keyWait<6000){keyWait+=60;RADIO.timer=setTimeout(()=>keyUp(start),60);return;}
+if(RADIO.timer){clearTimeout(RADIO.timer);RADIO.timer=null;}
 if(!S.muted)sndRadioStatic();
-if(RADIO.voice&&!S.muted)RADIO.timer=setTimeout(startVoice,RADIO_KEYUP_MS);else startVoice();};
-keyUp();}
+if(RADIO.voice&&!S.muted)RADIO.timer=setTimeout(start,RADIO_KEYUP_MS);else start();};
+const systemPath=()=>keyUp(startSystemVoice);
+if(RADIO.voice&&!S.muted&&ttsReady(role)){
+/* Neural voice: synthesize first (1-3 s), then key up so the static leads straight into the speech. */
+RADIO.timer=setTimeout(finish,est+16000);
+ttsSynth(item.ru,role).then(audio=>{
+if(done||seq!==RADIO.seq)return;
+if(RADIO.timer){clearTimeout(RADIO.timer);RADIO.timer=null;}
+if(!audio||!audio.pcm||!audio.pcm.length){systemPath();return;}
+keyUp(()=>{
+if(done||seq!==RADIO.seq)return;
+const durMs=Math.round(audio.pcm.length/audio.sampleRate*1000);
+const src=playPcm(audio.pcm,audio.sampleRate,'radio',finish);
+if(src)RADIO.timer=setTimeout(finish,durMs+2500);else finish();
+});
+}).catch(()=>{
+if(done||seq!==RADIO.seq)return;
+if(RADIO.timer){clearTimeout(RADIO.timer);RADIO.timer=null;}
+systemPath();
+});
+}else systemPath();}
 function speakRu(txt){if(S.muted||!RADIO.voice||!inFlight())return;
-try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.rate=1.05;u.pitch=.9;u.volume=.9;
-if(RADIO.voices.pilot)u.voice=RADIO.voices.pilot;speechSynthesis.speak(u);}catch(e){}}
+if(ttsReady('pilot')){
+if(calloutQ.length>3)calloutQ.shift();
+calloutQ.push(txt);pumpCallouts();return;}
+speakSystemCallout(txt);}
 function radioLogic(dt){
 if(!inFlight()||!RADIO.on||(S.takeoff&&S.takeoff.phase!=='done')||S.onDeck||S.trapped||(S.callouts.wo&&!S.goAround))return;
 const F=S.radioFlags,mountain=isMountain(),controller=mountain?'ВЫШКА':'ПОСАДКА';

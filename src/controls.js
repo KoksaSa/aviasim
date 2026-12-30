@@ -1,4 +1,4 @@
-import {$,clamp,R2D,CHIPS,KEY_GROUPS,CLOUDSCAPE,FUEL_CAP,AP_MODE_RU,V3} from './config.js';
+import {$,clamp,R2D,CHIPS,KEY_GROUPS,CLOUDSCAPE,AP_MODE_RU,V3} from './config.js';
 import {S,isMountain,inFlight} from './state.js';
 import {renderer,composer,bloom,gradePass,resizeRefl,skyUni} from './render.js';
 import {helo,freighter,gulls,aimW,axWorld,axRight} from './carrier.js';
@@ -202,11 +202,6 @@ const gearOut=S.gear&&S.gearPos>=.9,hookOut=S.hook&&S.hookPos>=.9;
 [['gearBtn',gearOut],['qGear',gearOut],['tGear',gearOut],['hookBtn',hookOut],['qHook',hookOut],['tHook',hookOut],['atBtn',S.at],['qAt',S.at],['apBtn',S.ap],['qAp',S.ap],['tAp',S.ap],['detailBtn',S.details],['qDetail',S.details],['gBtn',S.gOn],['qG',S.gOn]].forEach(([id,on])=>$(id).classList.toggle('on',on));
 const apModeTxt=AP_MODE_RU[S.apMode]||S.apMode||'ОТКЛ';
 $('apModeVal').textContent=apModeTxt;$('apModeVal').classList.toggle('live',S.ap);
-$('fuelVal').textContent=Math.round(S.fuel)+' кг';$('fuelFlowVal').textContent=S.fuelFlow.toFixed(2)+' кг/с';
-$('fuelUsedVal').textContent='Израсходовано '+Math.round(S.fuelUsed)+' кг';
-const fuelFrac=clamp(S.fuel/FUEL_CAP,0,1);
-$('fuelBar').style.width=(fuelFrac*100).toFixed(1)+'%';$('fuelBar').classList.toggle('low',fuelFrac<.15);
-$('fuelVal').classList.toggle('low',fuelFrac<.15);
 if(gearReport.pending===1&&S.gear&&S.gearPos>=.9){gearReport.pending=0;say((gearReport.auto?'Автопилот: ':'')+'шасси выпущены','good');}
 else if(gearReport.pending===-1&&!S.gear&&S.gearPos<=.1){gearReport.pending=0;say((gearReport.auto?'Автопилот: ':'')+'шасси убраны');}
 $('spdBrkBtn').classList.toggle('on',S.spdBrk);$('spdBrkBtn').classList.toggle('amber',S.spdBrk);
