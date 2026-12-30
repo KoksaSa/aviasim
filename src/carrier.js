@@ -110,7 +110,7 @@ sternW=cToWorld(V3(C_A.x,DECK_Y,C_A.z));
 const bW=cToWorld(V3(C_B.x,DECK_Y,C_B.z));
 axWorld=bW.clone().sub(sternW).normalize();
 axRight=V3(-axWorld.z,0,axWorld.x);
-aimW=sternW.clone().add(axWorld.clone().multiplyScalar(isMountain()?(S?.field==='mwh'?300:60):76));aimW.y=(isMountain()?MT_Y:DECK_Y)+GEAR_H;
+aimW=sternW.clone().add(axWorld.clone().multiplyScalar(isMountain()?(S?.field?300:60):76));aimW.y=(isMountain()?MT_Y:DECK_Y)+GEAR_H;
 course=dirHdg(axWorld);
 oceanUni.uCarrier.value.copy(carrier.pos);oceanUni.uCarrierH.value=carrier.heading*D2R;}
 

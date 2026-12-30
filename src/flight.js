@@ -153,7 +153,7 @@ setupMission('carrier-above');
 }else if(mode==='short'){
 stabilizedApproach(3000);S.hook=true;
 setFreq('LSO');
-radio('ПОСАДКА','Двести семнадцатый, три мили, шарик вижу. Ветер двести пятьдесят, двенадцать узлов. Палуба свободна.','217, LSO, three miles, Roger ball. Deck is clear.','lso');
+radio('ПОСАДКА','Двести семнадцатый, короткий финал, шарик вижу. Ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94384)+' узлов. Палуба свободна.','217, short final, ball in sight, deck clear.','lso');
 radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, шарик, остаток четыре и два.','217, Sea-Liner, ball, four point two.','pilot');
 }else{
 const far=mode==='far'?14000:8000;

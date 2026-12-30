@@ -82,7 +82,7 @@ $('qualSel').addEventListener('change',e=>{S.quality=e.target.value;applyQuality
 $('diffSel').addEventListener('change',e=>{S.diff=e.target.value;say('Режим: '+(S.diff==='arcade'?'Аркада':'Реализм'));});
 $('invBtn').addEventListener('click',()=>{S.invert=!S.invert;say(S.invert?'Инверсия: ↑ = нос вниз':'Инверсия: ↑ = нос вверх');syncPanel();});
 $('rndBtn').addEventListener('click',()=>{randomWeather(false,true);
-radio('ВЫШКА','Двести семнадцатый, погода: ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов, видимость '+(S.visibility/1000).toFixed(1)+' километров.','217, weather update.','atc');});
+radio(isMountain()?'ВЫШКА':'ПОСАДКА','Двести семнадцатый, погода: ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов, видимость '+(S.visibility/1000).toFixed(1)+' километров.','217, weather update.','atc');});
 $('togaBtn').addEventListener('click',goAround);
 const mountainMode=()=>S.mode==='takeoff'||S.mode==='mountain'||S.mode==='mountain-short'||S.mode==='mountain-long'||S.mode==='mountain-above';
 $('shortBtn').addEventListener('click',()=>resetFlight(mountainMode()?'mountain-short':'short'));

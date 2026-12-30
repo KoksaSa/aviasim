@@ -6,6 +6,7 @@ import {scene} from './render.js';
 import {sternW,axWorld,axRight,aimW,carrier} from './carrier.js';
 import {mountainGroup} from './environment.js';
 import {resetFlight} from './flight.js';
+import {buildMadeira} from './madeira.js';
 
 /* [name, name of far end, lat°, lat', lon°, lon', lat°, lat', lon°, lon', width m]; the first end of 32R is the origin */
 const RWY=[['32R','14L',47,11.425585,119,18.590360,47,13.539455,119,19.590510,61],
@@ -135,19 +136,23 @@ if(spots.length)parked(target,spots);
 instances(target,new THREE.BoxGeometry(1,1,1),0x2f7bff,blue).material=new THREE.MeshBasicMaterial({color:0x3f8cff});}
 
 /* called by resetFlight, before the carrier frame is updated */
+const HEADING={mwh:HDG,lpma:45};
+const current=()=>isMountain()&&HEADING[S.field]?S.field:null;
 export function fieldFrame(){
-const on=S.field==='mwh'&&isMountain();
-setField(on);if(baseHdg===null)baseHdg=carrier.heading;
-carrier.heading=baseHdg+(on?HDG-259:0);
-if(on&&!(Math.abs(((S.windDir-HDG+540)%360)-180)<30))S.windDir=HDG-5;}
+const id=current(),h=id?HEADING[id]:0;
+setField(id);if(baseHdg===null)baseHdg=carrier.heading;
+carrier.heading=baseHdg+(id?h-259:0);
+if(id&&!S.windManual&&!(Math.abs(((S.windDir-h+540)%360)-180)<30))S.windDir=(h-5+360)%360;}
 
+const built={};
 /* called after the frame is updated */
 export function showField(){
-const on=S.field==='mwh'&&isMountain();
-document.body.classList.toggle('mwh',on);
-if(on&&!group)build();
-if(!group)return;
-group.visible=on;if(!on)return;
+const id=current();
+document.body.classList.toggle('mwh',id==='mwh');
+if(id&&!built[id]){if(id==='mwh'){build();built.mwh={group,papi};}else{built.lpma=buildMadeira(paint);scene.add(built.lpma.group);}}
+for(const k in built)built[k].group.visible=k===id;
+if(!id)return;
+({group,papi}=built[id]);
 mountainGroup.visible=false;
 group.position.copy(sternW);group.position.y=MT_Y;group.rotation.y=Math.atan2(-axWorld.x,-axWorld.z);}
 

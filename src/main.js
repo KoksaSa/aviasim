@@ -1,3 +1,4 @@
+import './intercept.js';
 import './circuit.js';
 import {CLOUDSCAPE,D2R,lerp} from './config.js';
 import {GFX,MT_Y,REPLAY,S,initState,isMountain} from './state.js';
@@ -17,6 +18,7 @@ import {initAircraft} from './aircraft.js';
 import {initContrail,updateContrail} from './contrail.js';
 import {initKeyboard,initResultHints,initUIEvents,initWindowEvents} from './events.js';
 import {initPhoneLink,updatePhoneLink} from './phone-link.js';
+import {initJoystick,updateJoystick} from './joystick.js';
 import {initCloudscape,tickCloudscape} from './cloudscape-adapter.js';
 
 export function start(){
@@ -42,6 +44,7 @@ initInput();
 /* ---------- ui ---------- */
 initUIEvents();
 initPhoneLink();
+initJoystick();
 
 initAudioListeners();
 initEnvironment();
@@ -67,6 +70,7 @@ function loop(now){
 requestAnimationFrame(loop);
 let dt=Math.min((now-last)/1000,.1);last=now;
 updatePhoneLink(now);
+updateJoystick(now);
 if(S.started&&!S.paused&&!S.resultShown&&!REPLAY.active){
 acc+=dt;let n=0;
 while(acc>=FIXED&&n<10){stepPhysics(FIXED);acc-=FIXED;n++;}

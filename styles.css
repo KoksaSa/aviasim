@@ -499,3 +499,61 @@ body.replay .phone-chip,body.phoneopen .phone-chip{display:none}
 /* traffic pattern panel */
 #circuitBox{display:none;position:fixed;top:132px;left:50%;transform:translateX(-50%);z-index:11;pointer-events:none;padding:8px 16px;text-align:center;border-radius:10px;border:1px solid #ffb347;background:rgba(4,16,26,.85);color:#e6f4fb;font:13px/1.55 "Share Tech Mono",monospace}
 #circuitBox i{font-style:normal;color:#ffb347;font-size:16px}
+
+/* centreline intercept missions */
+#briefing .intercepts{margin:12px 0;padding:10px 14px;border-radius:10px;border:1px solid rgba(94,200,255,.4)}
+#briefing .intercepts summary{cursor:pointer;color:#5ec8ff}
+#briefing .irow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+#briefing .irow b{min-width:150px}
+#briefing .irow button{flex:1;min-width:110px;padding:8px;font:inherit;color:#e6f4fb;background:rgba(3,14,24,.62);border:1px solid rgba(255,255,255,.14);border-radius:8px;cursor:pointer}
+#briefing .irow button:hover{border-color:#19c8b4}
+
+#briefing .madeira{background:linear-gradient(160deg,rgba(18,110,130,.55),rgba(20,52,30,.6))}
+
+/* hardware joystick */
+#joyTopBtn.connected{color:var(--green);border-color:rgba(61,220,132,.55);box-shadow:0 0 12px rgba(61,220,132,.24)}
+.joyLaunch{margin-top:8px}
+.joy-card{width:min(780px,96vw)}
+.joy-status{margin:0 0 10px;padding:10px 12px;border:1px solid rgba(94,200,255,.28);background:rgba(4,16,28,.62);font:12px/1.45 "Share Tech Mono",monospace;color:var(--steel)}
+.joy-status.on{color:var(--green);border-color:rgba(61,220,132,.5);background:rgba(9,38,30,.55)}
+.joy-status.off{color:var(--amber);border-color:rgba(255,179,71,.4)}
+.joy-hint{margin:8px 0 0;font-size:11.5px;line-height:1.55;color:var(--dim)}
+.joy-card h3{font-family:'Russo One';font-size:11px;letter-spacing:2px;color:var(--sky);margin:18px 0 8px}
+.joy-axes{display:grid;gap:6px}
+.joy-empty{font-size:11.5px;color:var(--dim);padding:6px 0}
+.joy-axis-row{display:grid;grid-template-columns:58px minmax(0,1fr) 58px;gap:9px;align-items:center}
+.joy-axis-name{font:10px "Share Tech Mono",monospace;letter-spacing:1px;color:var(--steel);text-transform:uppercase}
+.joy-axis-bar{position:relative;height:12px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(5,18,31,.9),rgba(10,32,51,.72))}
+.joy-axis-bar::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(143,184,207,.45)}
+.joy-axis-bar i{position:absolute;left:50%;top:-4px;bottom:-4px;width:4px;margin-left:-2px;background:var(--sky);box-shadow:0 0 7px rgba(94,200,255,.7);pointer-events:none}
+.joy-axis-val{font:11px "Share Tech Mono",monospace;color:var(--steel);text-align:right;white-space:nowrap}
+.joy-map{display:grid;gap:8px}
+.joy-map-row{display:grid;grid-template-columns:88px minmax(110px,1fr) 56px auto;gap:10px;align-items:center}
+.joy-map-label{font:10px "Share Tech Mono",monospace;letter-spacing:1px;color:var(--steel);text-transform:uppercase}
+.joy-map-live{font:11px "Share Tech Mono",monospace;color:var(--green);text-align:right;white-space:nowrap}
+.joy-card select{font:12px "Share Tech Mono",monospace;color:var(--text);background:rgba(5,18,31,.9);border:1px solid var(--line);padding:6px 8px;min-width:0}
+.joy-card select:disabled{opacity:.45}
+.joy-inv{display:flex;align-items:center;gap:6px;font-size:11px;line-height:1.2;color:var(--steel);cursor:pointer;white-space:nowrap}
+.joy-inv input{accent-color:var(--sea);margin:0}
+.joy-button-map{display:grid;gap:6px}
+.joy-btn-row{display:grid;grid-template-columns:minmax(120px,1fr) 94px 92px 30px;gap:7px;align-items:center;padding:5px 7px;border:1px solid rgba(94,200,255,.12);background:rgba(4,16,28,.35)}
+.joy-btn-row.waiting{border-color:rgba(61,220,132,.55);background:rgba(17,50,38,.38)}
+.joy-btn-label{font-size:12px;color:var(--text)}
+.joy-bound{font:11px "Share Tech Mono",monospace;color:var(--green);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.joy-btn-row .hbtn{justify-content:center;min-width:0;padding:6px 8px;font-size:10px}
+.joy-btn-row.waiting .joy-bind{color:var(--green);border-color:var(--green)}
+.joy-clear{padding:6px 9px!important}
+.joy-bindhint{margin-top:10px;padding:8px 10px;border:1px solid rgba(61,220,132,.4);background:rgba(9,38,30,.55);font-size:11.5px;color:var(--green)}
+.joy-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.joy-actions .hbtn{padding:9px 15px}
+#joyDone{color:#04151c;background:linear-gradient(180deg,#4fe8d2,#17a892);border-color:#4fe8d2}
+#joyDone:hover{color:#04151c;background:linear-gradient(180deg,#72f5e0,#21bda7);box-shadow:0 0 16px rgba(25,200,180,.3)}
+@media(max-width:600px){
+ .joy-card{padding:22px 16px}
+ .joy-map-row{grid-template-columns:64px minmax(0,1fr) 52px;gap:6px 8px}
+ .joy-inv{grid-column:2 / span 2}
+ .joy-btn-row{grid-template-columns:minmax(0,1fr) 82px 28px}
+ .joy-bound{grid-column:1;grid-row:2}
+ .joy-btn-row .joy-bind{grid-column:2}
+ .joy-clear{grid-column:3}
+}

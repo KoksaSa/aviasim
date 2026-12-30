@@ -56,6 +56,7 @@ if(S.keys['KeyA']||S.keys['ArrowLeft'])roll-=1;
 if(S.keys['KeyD']||S.keys['ArrowRight'])roll+=1;
 if(S.keys['KeyQ'])yaw-=1;if(S.keys['KeyE'])yaw+=1;
 if(S.invert)pitch=-pitch;
+if(S.joy&&S.joy.connected){pitch+=S.joy.pitch;roll+=S.joy.roll;yaw+=S.joy.yaw;}
 if(S.stick.active){pitch+=S.stick.y;roll+=S.stick.x;}
 /* The phone is a second, independent yoke channel: these values are zeroed smoothly when its link drops. */
 if(S.phone&&S.phone.active){
@@ -69,7 +70,7 @@ else roll+=w*(.35+.35*w*w); /* realism: wheel angle sets the roll rate, about 20
 }
 if(S.keys['ShiftLeft']||S.keys['ShiftRight']){S.throttle=clamp(S.throttle+dt*.35,0,1);S.apThrI=S.throttle;if(S.at){S.at=false;syncPanel();}}
 if(S.keys['ControlLeft']||S.keys['ControlRight']){S.throttle=clamp(S.throttle-dt*.35,0,1);S.apThrI=S.throttle;if(S.at){S.at=false;syncPanel();}}
-S.brakes=!!S.keys['Space']||S.brakesTouch||(S.ap&&S.apMode==='ROLLOUT');
+S.brakes=!!S.keys['Space']||S.brakesTouch||S.joyBrake||(S.ap&&S.apMode==='ROLLOUT');
 pitch=clamp(pitch,-1,1);roll=clamp(roll,-1,1);
 /* Manual stick/yoke input disconnects the autopilot; A/T stays independent and is switched off only by throttle input. */
 if(S.ap&&(Math.abs(pitch)>.05||Math.abs(roll)>.05||Math.abs(yaw)>.05))disconnectAP('Автопилот отключён — ручное управление');
@@ -172,7 +173,7 @@ function goAround(){if(S.onDeck||S.trapped||S.crashed)return;S.goAround=true;S.t
 if(S.ap){S.apMode='GA';say('Автопилот: уход на второй круг','warn');}
 if(S.flaps===2)S.flaps=1;
 radio('ЭКИПАЖ','Двести семнадцатый, ухожу на второй круг, набираю высоту.','217, going around, climbing.','pilot');
-radio('ВЫШКА','Двести семнадцатый, понял, набирайте три тысячи, заходите повторно.','217, roger, climb three thousand, re-enter.','atc');
+radio(isMountain()?'ВЫШКА':'ПОСАДКА','Двести семнадцатый, понял, набирайте '+(isMountain()&&!S.field?'четыре тысячи триста':'тысяча двести')+' футов, заходите по кругу.','217, climb and join the pattern.','atc');
 sndWave();flashWave();syncPanel();}
 function applyQuality(){
 const q=S.quality;
@@ -242,6 +243,14 @@ const hd=Math.hypot(toAim.x,toAim.z);
 const gsErr=Math.atan2(S.pos.y-aimW.y,Math.max(hd,1))*R2D-3.5;
 const lat=toAim.dot(axRight);
 const cfg=S.gear&&S.flaps===2&&S.hook;
+if(isMountain()){
+radio('ЭКИПАЖ','Вышка, Азура двести семнадцатый, '+nm+' миль, прошу разрешение на посадку.','Tower, Azura 217, '+nm+' miles, request landing.','pilot');
+if(S.onDeck)radio('ВЫШКА','Двести семнадцатый, вы на полосе, освободите её.','217, vacate the runway.','atc');
+else if(!S.gear||S.flaps!==2)radio('ВЫШКА','Двести семнадцатый, выпустите шасси и посадочные закрылки, затем доложите.','217, configure and report.','warn');
+else if(Math.abs(gsErr)>1||Math.abs(lat)>60)radio('ВЫШКА','Двести семнадцатый, вы не на посадочном. Займите ось и глиссаду.','217, not established.','warn');
+else{radio('ВЫШКА','Двести семнадцатый, ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов, полоса два шесть, посадку разрешаю.','217, runway 26, cleared to land.','atc');
+radio('ЭКИПАЖ','Посадку разрешили, полоса два шесть, двести семнадцатый.','Cleared to land runway 26, 217.','pilot');}
+return;}
 radio('ЭКИПАЖ','Маршал, Азура двести семнадцатый, '+nm+' миль, прошу разрешение на посадку.','Marshal, Azura 217, '+nm+' miles, request recovery.','pilot');
 if(S.onDeck||S.trapped){radio('ВЫШКА','Двести семнадцатый, вы на палубе, освободите зону посадки.','217, you are on deck, clear the wires.','atc');return;}
 if(dist>5200){setFreq('MARSHAL');

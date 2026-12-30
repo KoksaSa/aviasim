@@ -389,7 +389,7 @@ d.innerHTML='<div class="rh"><span class="rt">'+missionClock()+'</span><span cla
 log.appendChild(d);while(log.children.length>36)log.removeChild(log.firstChild);
 log.scrollTop=log.scrollHeight;}
 function speakSystemCallout(txt){
-try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.rate=1.05;u.pitch=.9;u.volume=.9;
+try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.rate=.92;u.pitch=.9;u.volume=.9;
 if(RADIO.voices.pilot)u.voice=RADIO.voices.pilot;speechSynthesis.speak(u);}catch(e){}}
 /* Crew callouts are short single words; queue them so they neither overlap the radio nor each other. */
 function pumpCallouts(){
@@ -441,7 +441,7 @@ const startSystemVoice=()=>{if(done||seq!==RADIO.seq)return;
 if(RADIO.timer){clearTimeout(RADIO.timer);RADIO.timer=null;}
 if(RADIO.voice&&!S.muted){
 try{const u=new SpeechSynthesisUtterance(item.ru);
-u.lang='ru-RU';u.rate=isPilot?1.08:1.0;u.pitch=isPilot?.86:1.08;u.volume=.95;
+u.lang='ru-RU';u.rate=isPilot?.92:1.0;u.pitch=isPilot?.86:1.08;u.volume=.95;
 const v=isPilot?RADIO.voices.pilot:RADIO.voices.atc;if(v)u.voice=v;
 u.onend=finish;u.onerror=finish;
 speechSynthesis.speak(u);

@@ -6,7 +6,7 @@ export function setScenario(mode){scenario=mode;}
 export const MT_Y=240;
 export let MT_LEN=1800,MT_WIDTH=44;
 /* the real airfield reuses the runway logic with its own size */
-export function setField(big){MT_LEN=big?4116:1800;MT_WIDTH=big?61:44;}
+export function setField(id){MT_LEN=id==='mwh'?4116:id==='lpma'?2777:1800;MT_WIDTH=id==='mwh'?61:id==='lpma'?45:44;}
 export const isMountain=()=>scenario==='mountain';
 
 export const GFX={grey:0,black:0,red:0,blur:0,tunnel:1,label:'',color:'#3ddc84'};
@@ -18,7 +18,7 @@ export function initState(){
  S={
  mode:'long',started:false,paused:false,crashed:false,crashReason:'',crashKind:'',
  pos:V3(),vel:V3(),quat:new THREE.Quaternion(),omega:V3(),
- throttle:.3,gear:false,gearPos:0,flaps:0,flapPos:0,hook:false,hookPos:0,spdBrk:false,brakes:false,brakesTouch:false,engOut:0,
+ throttle:.3,gear:false,gearPos:0,flaps:0,flapPos:0,hook:false,hookPos:0,spdBrk:false,brakes:false,brakesTouch:false,joyBrake:false,engOut:0,
  at:true,ap:false,apMode:'OFF',diff:'arcade',invert:false,
  cam:'cockpit',hudOn:true,railOn:true,panelOn:!document.body.classList.contains('paneloff'),
  quality:'high',sea:1,foam:1,flare:.85,haze:1,details:true,gOn:true,gAmt:1.5,lookYaw:0,lookDown:6,
@@ -29,7 +29,7 @@ export function initState(){
  onDeck:false,trapped:false,trapWire:-1,deckS:0,deckLat:0,deckSpeed:0,runwayYaw:0,runwaySlip:0,runout:0,doneT:0,
  touch:null,gsSamples:0,gsSum:0,maxG:0,minG:9,maxBank:0,bounces:0,
  time:0,shake:0,callouts:{},goAround:false,
- stick:{active:false,x:0,y:0},phone:{active:false,pitch:0,roll:0},keys:{},drag:{active:false,ox:0,oy:0},
+ stick:{active:false,x:0,y:0},joy:{connected:false,id:'',roll:0,pitch:0,yaw:0,throttle:0},phone:{active:false,pitch:0,roll:0},keys:{},drag:{active:false,ox:0,oy:0},
  camPos:V3(6000,600,600),camLook:V3(),flybyInit:false,flybySide:V3(1,0,0),
  muted:false,resultShown:false,prevLocal:null,trapCamDone:false,
  apThrI:.2,

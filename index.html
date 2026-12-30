@@ -29,6 +29,7 @@
   <button class="tb-btn" id="missionMenuBtn" title="Выбрать миссию"><svg viewBox="0 0 24 24"><path d="M3 5h18v2H3zm0 6h12v2H3zm0 6h18v2H3zm14-7 5 2-5 2z"/></svg><span>МИССИИ</span></button>
   <button class="tb-btn" id="helpBtn" title="Справка"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2v2zm1.8-6.8l-.9.9c-.7.7-.9 1.2-.9 2.4h-2v-.5c0-1.1.4-1.9 1.1-2.6l1.2-1.3c.4-.4.6-.9.6-1.4a2 2 0 1 0-4 0H7a4 4 0 1 1 8 0c0 .8-.3 1.6-.9 2.2z"/></svg><span>СПРАВКА</span></button>
   <button class="tb-btn" id="phoneTopBtn" title="Подключить телефон" aria-label="Подключить телефон"><svg viewBox="0 0 24 24"><path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg></button>
+  <button class="tb-btn joy-btn" id="joyTopBtn" type="button" title="Джойстик" aria-label="Настроить джойстик"><svg viewBox="0 0 24 24"><path d="M7 6h10a5 5 0 0 1 4.8 6.3l-1.1 4.2a3 3 0 0 1-5.1 1.3L13.5 16h-3l-2.1 1.8a3 3 0 0 1-5.1-1.3L2.2 12.3A5 5 0 0 1 7 6zm1 3v2H6v2h2v2h2v-2h2v-2H8V9H6zm8.5 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg></button>
 </header>
 
 <button class="phone-chip" id="phoneChip" type="button" hidden><i></i><span id="phoneChipText">Телефон не подключён</span></button>
@@ -218,6 +219,11 @@
 <button class="mcard" data-field="mwh" data-start="mountain-short"><b>Короткий финал</b><span>3 км до полосы</span><i class="l1">Легко</i></button>
 <button class="mcard" data-field="mwh" data-start="mountain-long"><b>Заход вручную</b><span>8 км, равнина</span><i class="l2">Средне</i></button>
 </section>
+<section class="real madeira"><h2>🌊 Мадейра LPMA</h2><small>Полоса 05 на сваях над океаном, 2777 м, горы слева</small>
+<button class="mcard" data-field="lpma" data-start="mountain-short"><b>Короткий финал</b><span>3 км над океаном</span><i class="l2">Средне</i></button>
+<button class="mcard" data-field="lpma" data-start="mountain-long"><b>Заход вручную</b><span>8 км вдоль побережья</span><i class="l3">Сложно</i></button>
+<button class="mcard" data-field="lpma" data-start="takeoff"><b>Взлёт</b><span>С исполнительного старта</span><i class="l2">Средне</i></button>
+</section>
 <section class="mount"><h2>▲ Горный аэродром</h2><small>Полоса 26 в долине, перед касанием выровнять</small>
 <button class="mcard" id="startTakeoff"><b>Взлёт</b><span>Разбег, отрыв, набор 3000 футов</span><i class="l2">Средне</i></button>
 <button class="mcard" id="startMountainShort"><b>Короткий финал</b><span>3 км до полосы</span><i class="l1">Легко</i></button>
@@ -245,6 +251,10 @@
 <div class="phoneLaunch">
  <div><b>📱 Управление с телефона</b><small>Android • Chrome • наклон телефона вместо штурвала</small></div>
  <button class="hbtn" id="phoneOpenBtn" type="button">Подключить телефон</button>
+</div>
+<div class="phoneLaunch joyLaunch">
+ <div><b>🎮 Управление джойстиком</b><small id="joyBriefStatus">Джойстик не найден — подключи и нажми на нём любую кнопку.</small></div>
+ <button class="hbtn" id="joyOpenBtn" type="button">Настроить</button>
 </div>
 <details class="ctl"><summary>⌨ Управление</summary><div class="keys">
 <kbd>W/S</kbd><span>тангаж</span><kbd>A/D</kbd><span>крен</span><kbd>Q/E</kbd><span>руль направления</span><kbd>Shift/Ctrl</kbd><span>тяга</span><kbd>G / F / H</kbd><span>шасси / закрылки / крюк</span><kbd>T</kbd><span>автотяга</span><kbd>[ / ]</kbd><span>триммер (реализм)</span><kbd>, / .</kbd><span>давление на высотомере (реализм)</span><kbd>Z</kbd><span>автопилот</span><kbd>J</kbd><span>реверс на полосе</span><kbd>B</kbd><span>щиток / спойлеры</span><kbd>U</kbd><span>аварийный выпуск шасси (держать)</span><kbd>N / X</kbd><span>отказ левого / правого двигателя</span><kbd>I</kbd><span>крупный PFD</span><kbd>V</kbd><span>диспетчер</span><kbd>C</kbd><span>камеры</span><kbd>L</kbd><span>боковая панель</span><kbd>F1</kbd><span>все клавиши</span>
@@ -335,6 +345,30 @@
       <button class="cta alt" id="resMissions" style="flex:.5;min-width:130px" title="Окно выбора миссий">☰ МИССИИ</button>
       <button class="cta alt" id="resMenu" style="flex:.6;min-width:150px">☰ ГЛАВНОЕ МЕНЮ</button>
 <button class="cta alt" id="resReport" style="flex:.5;min-width:130px">⤓ ОТЧЁТ</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="joyModal" role="dialog" aria-modal="true" aria-labelledby="joyTitle">
+  <div class="card joy-card">
+    <button class="xbtn" id="joyClose" type="button" aria-label="Закрыть">✕</button>
+    <div class="sub">Gamepad API • Logitech Extreme 3D Pro и другие джойстики</div>
+    <h1 id="joyTitle" style="font-size:24px">НАСТРОЙКА <b>ДЖОЙСТИКА</b></h1>
+    <div id="joyStatus" class="joy-status off" role="status">Проверяем джойстик…</div>
+    <p class="joy-hint">Если джойстик не появился, нажми на нём любую кнопку. Браузер подключает устройство только после первого нажатия.</p>
+    <h3>Оси</h3>
+    <div id="joyAxes" class="joy-axes"></div>
+    <p class="joy-hint">Двигай ручку: меняющаяся полоса показывает нужную ось. Выбери её в списке ниже и при необходимости включи «Инверсия».</p>
+    <h3>Назначение осей</h3>
+    <div id="joyMap" class="joy-map"></div>
+    <p class="joy-hint">Тяга: движение рычага задаёт тягу и отключает A/T. Без движения рычага спокойно работают клавиатура, мышь и телефон.</p>
+    <h3>Кнопки</h3>
+    <div id="joyButtonMap" class="joy-button-map"></div>
+    <p class="joy-hint">«Тормоз» работает, пока кнопка зажата. Остальные кнопки срабатывают по короткому нажатию.</p>
+    <div id="joyBindHint" class="joy-bindhint" role="status" hidden></div>
+    <div class="joy-actions">
+      <button class="hbtn" id="joyReset" type="button">Сбросить</button>
+      <button class="hbtn" id="joyDone" type="button">Готово</button>
     </div>
   </div>
 </div>

@@ -136,7 +136,7 @@ mg.fillStyle='#9fe4ff';mg.font='10px Play';mg.fillText('ПЕРЕХВАТ',x+12,y
 if(S.details&&!mountain){mg.fillStyle='#9fe4ff';mg.beginPath();mg.arc(mx(helo.position.x),mz(helo.position.z),3,0,7);mg.fill();}
 mg.save();mg.translate(mx(S.pos.x),mz(S.pos.z));mg.rotate(dirHdg(S.vel)*D2R);
 mg.fillStyle=S.crashed?'#ff4757':'#3ddc84';mg.beginPath();mg.moveTo(0,-9);mg.lineTo(6,7);mg.lineTo(0,3);mg.lineTo(-6,7);mg.closePath();mg.fill();mg.restore();
-mg.fillStyle='#d5e0dc';mg.font='10px Play';mg.fillText(mountain?(S.field?'KMWH • RWY 32R':'ГОРНЫЙ • RWY 26'):'CVN-76',mx(carrier.pos.x)+12,mz(carrier.pos.z));
+mg.fillStyle='#d5e0dc';mg.font='10px Play';mg.fillText(mountain?(S.field?(S.field==='lpma'?'LPMA • RWY 05':'KMWH • RWY 32R'):'ГОРНЫЙ • RWY 26'):'CVN-76',mx(carrier.pos.x)+12,mz(carrier.pos.z));
 mg.fillText('N↑',W-26,16);
 mg.strokeStyle='#6f97ad';mg.beginPath();mg.moveTo(W-70,H-14);mg.lineTo(W-14,H-14);mg.stroke();mg.fillText('2 км',W-64,H-20);}
 export let mbLive=false,mbErr=0;
@@ -189,9 +189,9 @@ jet.gearR.rotation.z=(1-gp)*-1.5;jet.gearR.visible=gp>.02;
 const fd=S.flapPos/2*.55;
 jet.flaps.forEach((f,i)=>{f.rotation.x=fd;f.position.z=2.55+(i%2)*.74+fd*.3;});
 const grounded=S.onDeck||S.trapped;
-const rollIn=grounded?0:clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x+S.phone.roll,-1,1);
+const rollIn=grounded?0:clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x+S.phone.roll+S.joy.roll,-1,1);
 jet.ailerons[0].rotation.x=rollIn*.35;jet.ailerons[1].rotation.x=-rollIn*.35;
-const pitchIn=grounded?0:clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y+S.phone.pitch,-1,1);
+const pitchIn=grounded?0:clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y+S.phone.pitch+S.joy.pitch,-1,1);
 jet.elevators.forEach(e=>e.rotation.x=-pitchIn*.3);
 jet.spoilers.forEach(sp=>sp.rotation.x=S.spdBrk?-.9:0);
 jet.hook.rotation.x=lerp(-Math.PI/2,-.91,S.hookPos);

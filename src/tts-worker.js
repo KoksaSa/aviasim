@@ -124,6 +124,8 @@ function normalizePcm(data){
   return out;
 }
 
+/* The pilot voice reads too fast at its native pace: stretch the phoneme durations for the pilot only. */
+const PACE={pilot:1.22,atc:1};
 async function synth(text,role){
   const {sess,json}=await loadRole(role);
   const ids=await phonemize(text,json.espeak.voice||'ru');
@@ -131,7 +133,7 @@ async function synth(text,role){
   const feeds={
     input:new ort.Tensor('int64',ids,[1,ids.length]),
     input_lengths:new ort.Tensor('int64',[ids.length]),
-    scales:new ort.Tensor('float32',[inf.noise_scale??.5,inf.length_scale??1,inf.noise_w??.333])
+    scales:new ort.Tensor('float32',[inf.noise_scale??.5,(inf.length_scale??1)*(PACE[role]||1),inf.noise_w??.333])
   };
   if(Object.keys(json.speaker_id_map||{}).length)feeds.sid=new ort.Tensor('int64',[0]);
   const out=await sess.run(feeds);

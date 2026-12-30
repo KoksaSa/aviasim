@@ -36,14 +36,18 @@ const vs=Math.sqrt(2*massNow()*G/(RHO*WING*(CL0[1]+CLA*.22)))*KT,vr=Math.round(v
 S.takeoff={phase:'taxi',s:40,lat:48,yaw:-Math.PI/2,wait:0,theta:0,v:0,v1:vr-8,vr,v2:vr+12,notes:[],rot:null,gearUp:false,flapsUp:false};
 S.gear=true;S.gearPos=1;S.flaps=1;S.hook=false;S.throttle=0;S.apThrI=0;S.at=false;S.n1=20;S.goAround=true;S.trim=.11;
 taxiway(true);place();
+if(S.field==='lpma'){S.takeoff.phase='roll';S.takeoff.lat=0;S.takeoff.yaw=0;taxiway(false);place();}
 const run=S.takeoff;
 if(S.gate&&S.field==='mwh')routeStart(run).then(ok=>{if(ok){taxiway(false);place();}});
-radio('ВЫШКА','Двести семнадцатый, по рулёжной дорожке занимайте полосу два шесть.','217, line up and wait runway 26.','atc');
-say('Руление: немного тяги (Shift), не быстрее 20 узлов, перед осью поворот вправо (E), пробел — тормоз.','good');}
+if(S.field!=='lpma'){radio('ВЫШКА','Двести семнадцатый, по рулёжной дорожке занимайте полосу два шесть.','217, line up and wait runway 26.','atc');
+radio('ЭКИПАЖ','По дорожке занимаю полосу два шесть, двести семнадцатый.','Line up runway 26, 217.','pilot');}
+say('Руление: немного тяги (Shift), не быстрее 20 узлов, перед осью поворот вправо (E), пробел — тормоз.','good');
+if(S.field==='lpma')clear(S.takeoff);}
 
 function skipTaxi(){const t=S.takeoff;if(!t||t.phase!=='taxi')return;t.s=40;t.lat=0;t.yaw=0;t.v=0;S.throttle=0;clear(t);}
 function clear(t){t.phase='roll';routeHide();t.yaw=Math.max(-.1,Math.min(.1,t.yaw));taxiway(false);
 radio('ВЫШКА','Двести семнадцатый, полоса два шесть, взлёт разрешаю.','217, runway 26, cleared for take-off.','atc');
+radio('ЭКИПАЖ','Взлёт разрешён, полоса два шесть, двести семнадцатый.','Cleared for take-off runway 26, 217.','pilot');
 say('Взлёт разрешён: полная тяга, на VR на себя.','good');}
 
 function taxi(t,dt){
