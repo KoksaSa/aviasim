@@ -139,9 +139,11 @@ const k=S.cam==='flyby'?1:1-Math.exp(-6*dt);
 if(S.cam!=='flyby')S.camPos.lerp(_cp,k);
 S.camLook.lerp(_cl,1-Math.exp(-8*dt));
 camera.position.copy(S.camPos);camera.lookAt(S.camLook);}
-/* Runway roll rumble: a small speed-dependent shake that fades to zero at full stop. */
+/* Runway roll rumble: a small speed-dependent shake that fades to zero at full stop.
+   The same rumble is used during the takeoff roll; taxiway movement stays smooth. */
 const onRunway=isMountain()&&S.onDeck&&S.deckS>=0&&S.deckS<=MT_LEN&&Math.abs(S.deckLat)<=MT_WIDTH/2;
-const rollShake=onRunway&&!S.paused?clamp(S.deckSpeed/60,0,1)*.085:0;
+const onTakeoffRoll=isMountain()&&S.takeoff&&S.takeoff.phase==='roll'&&S.takeoff.s>=0&&S.takeoff.s<=MT_LEN&&Math.abs(S.takeoff.lat)<=MT_WIDTH/2;
+const rollShake=(onRunway||onTakeoffRoll)&&!S.paused?clamp((onTakeoffRoll?S.takeoff.v:S.deckSpeed)/60,0,1)*.085:0;
 const buffet=Math.max(0,Math.abs(S.gSm)-2.4)*.09+S.shake*.7+rollShake;
 if(buffet>.002){
 camera.position.x+=(Math.random()-.5)*buffet;
