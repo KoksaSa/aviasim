@@ -18,7 +18,13 @@ const coast=(near?-70:-180)+(noise(s*.004,3)-.5)*220-(s<0?-s*.04:0);
    metres under the sea z-fights with it at distance because of depth-buffer precision. */
 if(x>coast)return SEA-120;
 const d=coast-x,ridge=1-Math.abs(noise(s*.0022,x*.0012)*2-1);
-return SEA+ease(d/160)*56+ease((d-260)/1900)*(330+420*ridge*ridge)+(noise(s*.012,x*.012)-.5)*26*ease(d/500);}
+/* Round the island off into the sea on its back and end sides so the terrain grid boundary
+   always lies under water and no cut edge of the land mesh can be seen from the air. */
+const back=1-ease((d-1800)/2000);
+const ends=ease((s+4600)/1400)*(1-ease((s-6200)/1400));
+const mask=back*ends;
+const up=ease(d/160)*56+ease((d-260)/1900)*(330+420*ridge*ridge)+(noise(s*.012,x*.012)-.5)*26*ease(d/500);
+return SEA+up*mask-120*(1-mask);}
 
 /* ground height relative to the runway, from carrier-local coordinates (used for collisions) */
 export function madeiraHeight(p){const dx=p.x-C_A.x,dz=p.z-C_A.z;

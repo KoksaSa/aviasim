@@ -22,7 +22,7 @@ const pts=[],v=new THREE.Vector3();
 g.updateMatrixWorld(true);
 g.traverse(m=>{
 if(!m.isMesh||!m.geometry||!m.geometry.attributes||!m.geometry.attributes.position)return;
-const pa=m.geometry.attributes.position,step=Math.max(1,Math.floor(pa.count/160));
+const pa=m.geometry.attributes.position,step=Math.max(1,Math.floor(pa.count/400));
 for(let i=0;i<pa.count;i+=step){v.fromBufferAttribute(pa,i).applyMatrix4(m.matrixWorld);pts.push(v.x,v.y,v.z);}
 /* Large flat panels (wings, stabilisers) have only corner vertices; add interior contacts so a
    terrain bump cannot poke through the middle of a wing that spans several terrain cells. */
