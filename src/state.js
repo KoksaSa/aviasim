@@ -48,8 +48,10 @@ export function inFlight(){return S.started&&!S.crashed&&!S.resultShown;}
    paused, crashed or outside the runway; both the cockpit canvas and HUD canvas use this same offset so the glass stays aligned. */
 export function panelShake(){
  if(!isMountain()||!S.started||S.paused||S.crashed||S.resultShown||REPLAY.active||S.cam!=='cockpit')return null;
- if(!S.onDeck||S.deckS<0||S.deckS>MT_LEN||Math.abs(S.deckLat)>MT_WIDTH/2)return null;
- const k=clamp(S.deckSpeed/65,0,1);if(k<=0)return null;
+ const landingRoll=S.onDeck&&S.deckS>=0&&S.deckS<=MT_LEN&&Math.abs(S.deckLat)<=MT_WIDTH/2;
+ const takeoffRoll=S.takeoff&&S.takeoff.phase==='roll'&&S.takeoff.s>=0&&S.takeoff.s<=MT_LEN&&Math.abs(S.takeoff.lat)<=MT_WIDTH/2;
+ if(!landingRoll&&!takeoffRoll)return null;
+ const k=clamp((takeoffRoll?S.takeoff.v:S.deckSpeed)/65,0,1);if(k<=0)return null;
  const t=S.time;
  return{x:(Math.sin(t*57)+.45*Math.sin(t*93+1.7))*1.1*k,
         y:(Math.sin(t*68+.6)+.5*Math.sin(t*121+2.1))*1.6*k,
