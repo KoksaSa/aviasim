@@ -1,7 +1,7 @@
 import {$,clamp,lerp,R2D} from './config.js';
 import {S,inFlight,isMountain} from './state.js';
 import {carrier,aimW,axWorld,axRight} from './carrier.js';
-import {ttsPreload,ttsSynth,ttsReady,onTTSChange,ttsStatusText} from './tts.js';
+import {ttsPreload,ttsSynth,ttsReady,onTTSChange,ttsStatusText,ttsBriefStatus} from './tts.js';
 
 let AC=null,master,eng1,eng2,eng1Gain,eng2Gain,engGain,whine,whineGain,fanGain,fanFilt,jetGain,jetFilt,rollFade=1,windGain,windFilt,stallGain,seaGain,strainGain;
 let rumbleFilt,rumbleGain,sqFilt,sqNoiseGain,sqOsc1,sqOsc2,sq1Gain,sq2Gain,brakeGate;
@@ -281,7 +281,18 @@ const sndG=()=>{blip(180,.5,'sine',.10);noiseBurst(.5,600,180,.10);};
 
 /* ---------- RADIO ---------- */
 const RADIO={on:true,voice:true,queue:[],busy:false,timer:null,pumpTimer:null,voices:{},freq:'APPROACH',ruOK:true,seq:0};
+function updateBriefStatus(){
+try{
+let el=document.getElementById('ttsBrief');
+if(!el){const lead=document.querySelector('#briefing .lead');if(!lead)return;
+el=document.createElement('div');el.id='ttsBrief';
+el.style.cssText='margin:8px 0 0;font-size:11px;line-height:1.5;letter-spacing:.4px;color:#8fb8cf';
+lead.insertAdjacentElement('afterend',el);}
+const txt=ttsBriefStatus();
+el.textContent=txt;el.style.display=txt?'block':'none';
+}catch(e){}}
 function updateRadioHint(){
+updateBriefStatus();
 const tts=ttsStatusText();
 $('radioHint').textContent=tts||(RADIO.ruOK?'Диспетчеры говорят по-русски только в полёте. V — запросить посадку.':'Русский голос в системе не найден — работают субтитры. V — запросить посадку.');}
 function pickVoices(){try{
@@ -301,6 +312,8 @@ updateRadioHint();
 }catch(e){}}
 try{pickVoices();speechSynthesis.onvoiceschanged=pickVoices;}catch(e){}
 try{onTTSChange(updateRadioHint);}catch(e){}
+/* Start downloading the neural voices as soon as the page opens, while the briefing is on screen. */
+try{ttsPreload();}catch(e){}
 /* Neural voice playback goes through the same master gain as the rest of the cockpit audio. */
 let voiceNode=null,voiceKind=null,calloutBusy=false,calloutGen=0,calloutTimer=null;
 const calloutQ=[];

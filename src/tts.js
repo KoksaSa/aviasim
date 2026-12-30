@@ -114,11 +114,7 @@ export function ttsSynth(text,role){
   });
 }
 
-export function ttsStatusText(){
-  if(!state.available||state.fatal||!state.started)return '';
-  const p=state.ready.pilot,a=state.ready.atc;
-  if(p&&a)return 'Голоса: нейроголоса (мужской и женский) загружены. V — запросить посадку.';
-  if(state.failed.pilot&&state.failed.atc)return '';
+function roleParts(){
   const parts=[];
   for(const role of ['pilot','atc']){
     const name=ROLE_RU[role];
@@ -128,6 +124,21 @@ export function ttsStatusText(){
     else if(state.progress[role]>0)parts.push(name+' '+Math.round(state.progress[role]*100)+'%');
     else parts.push(name+' — загрузка');
   }
-  const fallback=(state.failed.pilot&&state.failed.atc)?'':' Пока звучит системный голос.';
-  return 'Нейроголоса загружаются: '+parts.join(', ')+'.'+fallback+' V — запросить посадку.';
+  return parts;
+}
+
+export function ttsStatusText(){
+  if(!state.available||state.fatal||!state.started)return '';
+  const p=state.ready.pilot,a=state.ready.atc;
+  if(p&&a)return 'Голоса: нейроголоса (мужской и женский) загружены. V — запросить посадку.';
+  if(state.failed.pilot&&state.failed.atc)return '';
+  return 'Нейроголоса загружаются: '+roleParts().join(', ')+'. Пока звучит системный голос. V — запросить посадку.';
+}
+
+export function ttsBriefStatus(){
+  if(!state.available||state.fatal||!state.started)return '';
+  const p=state.ready.pilot,a=state.ready.atc;
+  if(p&&a)return 'Голоса: нейроголоса Дмитрий и Ирина загружены.';
+  if(state.failed.pilot&&state.failed.atc)return '';
+  return 'Голоса: загрузка нейроголосов (один раз, ~126 МБ) — '+roleParts().join(', ')+'. Пока звучит системный голос, потом он сменится на естественный.';
 }

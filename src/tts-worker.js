@@ -152,8 +152,8 @@ onmessage=e=>{
   if(d.type==='preload'){
     if(!engineReady||preloading)return;
     preloading=true;
-    /* Pilot first (crew callouts use it), then controllers; keeps memory and bandwidth to one model at a time. */
-    loadRole('pilot').catch(()=>{}).then(()=>loadRole('atc')).catch(()=>{});
+    /* Fetch and prepare both voices together so the waiting time is not doubled. */
+    Promise.allSettled([loadRole('pilot'),loadRole('atc')]);
     return;
   }
   if(d.type==='synth'){
