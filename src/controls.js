@@ -177,7 +177,8 @@ radio(isMountain()?'ВЫШКА':'ПОСАДКА','Двести семнадца�
 sndWave();flashWave();syncPanel();}
 function applyQuality(){
 const q=S.quality;
-const pr=q==='high'?Math.min(devicePixelRatio,1.6):q==='medium'?Math.min(devicePixelRatio,1.25):1;
+document.body.classList.remove('q-high','q-medium','q-low');document.body.classList.add('q-'+q);
+const pr=q==='high'?Math.min(devicePixelRatio,1.6):q==='medium'?Math.min(devicePixelRatio,1):Math.min(devicePixelRatio,.5);
 renderer.setPixelRatio(pr);composer.setPixelRatio(pr);
 bloom.enabled=q!=='low';bloom.strength=q==='high'?.52:.34;
 gradePass.uniforms.uShaft.value=CLOUDSCAPE?0:(q==='high'?.40:q==='medium'?.18:0);

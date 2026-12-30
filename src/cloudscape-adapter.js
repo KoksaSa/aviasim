@@ -17,6 +17,9 @@ let bgCanvas=null;
 let bgTex=null;
 let maskDepthTex=null;
 let maskCovTex=null;
+let cloudDPR=0,cloudBudget=-1;
+const cloudDprForQuality=()=>Math.min(devicePixelRatio||1,1.25)*(S.quality==='high'?1:S.quality==='medium'?.65:.4);
+const cloudBudgetForQuality=()=>S.quality==='high'?1:S.quality==='medium'?.68:.32;
 
 const _f=new THREE.Vector3();
 const _e=new THREE.Euler();
@@ -47,6 +50,7 @@ export function initCloudscape(){
     grain:false,         // зерно есть в gradePass
     scrims:false,        // UI-скримы не нужны
     autoexp:true,
+    cloudBudget:cloudBudgetForQuality(),
     shake:false,         // тряску камеры даёт updateCameras
     mask:true,           // карта глубины/покрытия облаков для 3D-перекрытия
     sunAngles:simSunAngles,
@@ -101,15 +105,22 @@ export function initCloudscape(){
 
 export function resizeCloudscape(){
   if(!cs) return;
-  const dpr=Math.min(devicePixelRatio||1,1.25);
-  cs.resize(innerWidth,innerHeight,dpr);
+  cloudDPR=cloudDprForQuality();
+  cs.resize(innerWidth,innerHeight,cloudDPR);
   if(bgTex) bgTex.needsUpdate=true;
   if(maskDepthTex) maskDepthTex.needsUpdate=true;
   if(maskCovTex) maskCovTex.needsUpdate=true;
 }
+function syncCloudQuality(){
+  if(!cs) return;
+  const budget=cloudBudgetForQuality();
+  if(budget!==cloudBudget){cloudBudget=budget;cs.setCloudBudget(budget);}
+  if(Math.abs(cloudDPR-cloudDprForQuality())>.002) resizeCloudscape();
+}
 
 export function tickCloudscape(dt){
   if(!cs) return;
+  syncCloudQuality();
   const f=_f.set(0,0,-1).applyQuaternion(camera.quaternion);
   _e.setFromQuaternion(camera.quaternion,'YXZ');
   /* Мир cloudscape — зеркальный по X относительно Three.js: forward=(sin yaw, cos yaw), а «право» там

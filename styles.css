@@ -510,6 +510,11 @@ body.replay .phone-chip,body.phoneopen .phone-chip{display:none}
 
 #briefing .madeira{background:linear-gradient(160deg,rgba(18,110,130,.55),rgba(20,52,30,.6))}
 
+/* performance modes: backdrop blur is one of the most expensive effects over the live canvas */
+body.q-low *,body.q-medium *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.q-low #grain,body.q-low #vignette{display:none!important}
+body.q-low #keyrail,body.q-medium #keyrail{background:rgba(4,12,22,.92)!important}
+
 /* hardware joystick */
 #joyTopBtn.connected{color:var(--green);border-color:rgba(61,220,132,.55);box-shadow:0 0 12px rgba(61,220,132,.24)}
 .joyLaunch{margin-top:8px}

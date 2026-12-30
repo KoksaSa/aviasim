@@ -61,7 +61,7 @@ ocean.visible=ov;blob.visible=bv;wake.visible=wv;rainLines.visible=pv;snowPoints
 mist.forEach((m,i)=>m.visible=mv[i]);}
 
 let HW=0,HH=0,DPR=1;
-function resizeHUD(){DPR=Math.min(devicePixelRatio,2);HW=innerWidth;HH=innerHeight;
+function resizeHUD(){DPR=Math.min(devicePixelRatio,S.quality==='low'?1:S.quality==='medium'?1.25:2);HW=innerWidth;HH=innerHeight;
 hudC.width=HW*DPR;hudC.height=HH*DPR;hudC.style.width=HW+'px';hudC.style.height=HH+'px';hg.setTransform(DPR,0,0,DPR,0,0);}
 const _pf=V3();
 const _hudVelocity=V3(),_hudInverse=new THREE.Quaternion();

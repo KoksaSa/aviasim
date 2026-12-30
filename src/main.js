@@ -21,6 +21,17 @@ import {initPhoneLink,updatePhoneLink} from './phone-link.js';
 import {initJoystick,updateJoystick} from './joystick.js';
 import {initCloudscape,tickCloudscape} from './cloudscape-adapter.js';
 
+function pickInitialQuality(){
+ let saved=null;try{saved=localStorage.getItem('azura217.quality');}catch(e){}
+ if(saved==='high'||saved==='medium'||saved==='low'){S.quality=saved;return;}
+ let gpu='';
+ try{const gl=renderer.getContext();const ext=gl.getExtension('WEBGL_debug_renderer_info');gpu=String(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER));}catch(e){}
+ const soft=/swiftshader|llvmpipe|software/i.test(gpu);
+ const discrete=/nvidia|geforce|rtx|gtx|radeon rx|intel.*arc/i.test(gpu);
+ const integrated=/intel|iris|uhd|radeon.*graphics|apple|mali|adreno/i.test(gpu)&&!discrete;
+ S.quality=soft||integrated?'low':'high';
+}
+
 export function start(){
 initRenderBase();
 initRenderWorld();
@@ -36,6 +47,7 @@ initFxPool();
 
 /* ---------- state ---------- */
 initState();
+pickInitialQuality();
 
 initKeyHints();
 /* ---------- input ---------- */
@@ -97,7 +109,6 @@ tickMap(dt);
 pulseTimer-=dt;if(pulseTimer<=0){pulseChips();pulseTimer=.4;}
 uiTimer-=dt;if(uiTimer<=0){syncPanel();uiTimer=.25;}}
 initWindowEvents();
-if(document.body.classList.contains('touch'))S.quality='medium';
 randomWeather(true);
 oceanUni.uSea.value=S.sea;oceanUni.uFoam.value=S.foam;oceanUni.uWindDir.value=S.windDir*D2R;
 applyDetails();

@@ -78,7 +78,7 @@ $('gBtn').addEventListener('click',()=>{S.gOn=!S.gOn;syncPanel();say('Эффек
 $('qG').addEventListener('click',()=>{S.gOn=!S.gOn;syncPanel();});
 $('pttBtn').addEventListener('click',pttCall);$('qPtt').addEventListener('click',pttCall);
 $('panelBtn').addEventListener('click',togglePanel);$('panelToggle').addEventListener('click',togglePanel);$('hideBtn').addEventListener('click',togglePanel);
-$('qualSel').addEventListener('change',e=>{S.quality=e.target.value;applyQuality();say('Графика: '+e.target.selectedOptions[0].text);});
+$('qualSel').addEventListener('change',e=>{S.quality=e.target.value;applyQuality();resizeHUD();resizeCK();resizeCloudscape();try{localStorage.setItem('azura217.quality',S.quality);}catch(err){}say('Графика: '+e.target.selectedOptions[0].text);});
 $('diffSel').addEventListener('change',e=>{S.diff=e.target.value;say('Режим: '+(S.diff==='arcade'?'Аркада':'Реализм'));});
 $('invBtn').addEventListener('click',()=>{S.invert=!S.invert;say(S.invert?'Инверсия: ↑ = нос вниз':'Инверсия: ↑ = нос вверх');syncPanel();});
 $('rndBtn').addEventListener('click',()=>{randomWeather(false,true);

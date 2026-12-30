@@ -17,7 +17,7 @@ let glassSide=0,glassDown=1;
 const _gR=V3(),_gU=V3(),_gF=V3(),_gW=V3();
 let yokeRoll=0,yokePitch=0;
 
-function resizeCK(){CDPR=Math.min(devicePixelRatio,2);CW=innerWidth;CH=innerHeight;
+function resizeCK(){CDPR=Math.min(devicePixelRatio,S.quality==='low'?1:S.quality==='medium'?1.25:2);CW=innerWidth;CH=innerHeight;
 ckC.width=CW*CDPR;ckC.height=CH*CDPR;ckC.style.width=CW+'px';ckC.style.height=CH+'px';cg2.setTransform(CDPR,0,0,CDPR,0,0);GLASS_TRAIL.length=0;}
 function rr(g,x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,r);}
 function screw(g,x,y){g.fillStyle='#2a3138';g.beginPath();g.arc(x,y,3,0,7);g.fill();g.strokeStyle='#0a0d11';g.lineWidth=1;g.beginPath();g.moveTo(x-2,y);g.lineTo(x+2,y);g.stroke();}

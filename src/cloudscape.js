@@ -22,6 +22,7 @@ const O = Object.assign({
   autoexp: true,        // автоэкспозиция «глаза»
   shake: true,          // тряска картинки от турбулентности и молний
   mask: false,          // рисовать карту глубины/покрытия облаков для 3D-композитинга (getMaskCanvases)
+  cloudBudget: 1,       // доля облаков в сцене; меньше — быстрее, но небо беднее
   sunAngles: null       // (hour) => {el, az} в радианах; null — формула демо
 }, opts || {});
 
@@ -427,8 +428,9 @@ function makeCirrus(){
           r:rand(2600,5200), fadeIn:0, imp:(Math.random()*3)|0};
 }
 function targetCloudCount(){
-  return Math.round(75+1080*cfg.density);
+  return Math.round((75+1080*cfg.density)*O.cloudBudget);
 }
+function setCloudBudget(v){ O.cloudBudget=clamp(+v||1,.15,1.5); }
 function replenish(){
   if(O.sea){
     for(let i=groundObjs.length-1;i>=0;i--){
@@ -1463,7 +1465,7 @@ if(O.sea){ for(let i=0;i<240;i++) groundObjs.push(makeGroundObj()); }
   for(let i=0;i<9;i++){ const c=makeCirrus(); c.fadeIn=1; cirrus.push(c); }
 }
 
-return { resize, setCamera, setWeather, setSpeed, update, render, dispose, getMaskCanvases, getHorizonColor, getFogLevel, getVeilColor };
+return { resize, setCamera, setWeather, setSpeed, setCloudBudget, update, render, dispose, getMaskCanvases, getHorizonColor, getFogLevel, getVeilColor };
 }
 
 /*
@@ -1484,9 +1486,11 @@ return { resize, setCamera, setWeather, setSpeed, update, render, dispose, getMa
  * @param {boolean} [opts.scrims=true] — верхняя/нижняя затемняющие полосы.
  * @param {boolean} [opts.autoexp=true] — автоэкспозиция «глаза».
  * @param {boolean} [opts.shake=true] — тряска картинки от турбулентности и молний.
+ * @param {number} [opts.cloudBudget=1] — доля облаков в сцене (меньше — быстрее, небо беднее).
  * @param {Function} [opts.sunAngles] — (hour) => {el, az} в радианах; null — формула демо.
  * @returns {{
  *   resize(width:number, height:number, dpr:number):void,
+ *   setCloudBudget(value:number):void,
  *   setCamera(cam:{x:number,y:number,z:number,yaw:number,pitch:number,roll:number}):void,
  *   setWeather(w:{hour?:number,glow?:number,density?:number,cloudScale?:number,deck?:number,haze?:number,storm?:boolean,stormRate?:number,turb?:number,fov?:number,wind?:number,windZ?:number}):void,
  *   setSpeed(unitsPerSecond:number):void,
