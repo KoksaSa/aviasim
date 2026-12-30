@@ -1,3 +1,4 @@
+import {madeiraHeight,madeiraSurfaceHeight} from './madeira.js';
 import * as THREE from 'three';
 import {$,D2R,clamp,lerp,V3,C_DAY,C_SET,C_NIGHT,WEATHER,CLOUDSCAPE} from './config.js';
 import {S,isMountain,inFlight,MT_Y,MT_LEN,MT_WIDTH} from './state.js';
@@ -132,6 +133,7 @@ if(w1>=-1e-3&&w2>=-1e-3&&w3>=-1e-3){const y=w1*ay+w2*by+w3*cy,k=gj*N+gi;if(y>dat
 return {data,N,cell,R};}
 function mountainGround(loc){
 let h=MT_Y;
+if(S?.field==='lpma')return h+madeiraHeight(loc);
 if(S?.field==='mwh'||!MT_PEAK_MAPS)return h;
 for(const mp of MT_PEAK_MAPS){
 const dx=loc.x-mp.x,dz=loc.z-mp.z;
@@ -141,6 +143,10 @@ if(gi<0||gi>=mp.N||gj<0||gj>=mp.N)continue;
 const y=mp.data[gj*mp.N+gi];
 if(y>-1e8){const wy=MT_Y-3+y;if(wy>h)h=wy;}}
 return h;}
+/* Ground height for resting visuals: on Madeira it follows the rendered triangles and runway deck. */
+function mountainGroundSurface(loc){
+if(S?.field==='lpma')return MT_Y+madeiraSurfaceHeight(loc);
+return mountainGround(loc);}
 
 function updateWeatherFX(dt){
 /* Local precipitation: rain/snow falls from the cloud deck downwards. Above the deck the
@@ -471,4 +477,4 @@ renderer.shadowMap.needsUpdate=true;syncPanel();}
 
 export function initEnvironment(){applyEnvironment();}
 
-export {mountainGroup,MT_PEAKS,mountainGround,runwayAngle,mist,clouds,rainLines,snowPoints,updateWeatherFX,applyWeatherPreset,randomWeather,applyEnvironment};
+export {mountainGroup,MT_PEAKS,mountainGround,mountainGroundSurface,runwayAngle,mist,clouds,rainLines,snowPoints,updateWeatherFX,applyWeatherPreset,randomWeather,applyEnvironment};

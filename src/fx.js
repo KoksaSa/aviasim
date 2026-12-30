@@ -3,7 +3,7 @@ import {V3} from './config.js';
 import {S,isMountain} from './state.js';
 import {scene,sprite,seaHeight} from './render.js';
 import {jet} from './aircraft.js';
-import {mountainGround} from './environment.js';
+import {mountainGroundSurface} from './environment.js';
 import {wToCarrier,DECK_Y} from './carrier.js';
 
 export const P_POOL=[];
@@ -14,6 +14,35 @@ const p=P_POOL[pIdx++%P_POOL.length];p.s.visible=true;p.s.position.copy(pos);p.v
 p.s.material.color.set(color);p.s.material.blending=add?THREE.AdditiveBlending:THREE.NormalBlending;
 p.s.scale.setScalar(size);p.life=life;p.max=life;p.grav=grav;p.grow=grow;p.base=base;p.s.material.opacity=base;return p;}
 export const WRECKAGE=[];
+const _wreckM=new THREE.Matrix4(),_wreckP=V3();
+/* Sample the actual geometry of a wreck piece (in its group-local frame) and a compact set of
+   extreme points around it, so it can rest on the terrain without sinking into it. */
+function wreckSamples(g){
+const pts=[],v=new THREE.Vector3();
+g.updateMatrixWorld(true);
+g.traverse(m=>{
+if(!m.isMesh||!m.geometry||!m.geometry.attributes||!m.geometry.attributes.position)return;
+const pa=m.geometry.attributes.position,step=Math.max(1,Math.floor(pa.count/160));
+for(let i=0;i<pa.count;i+=step){v.fromBufferAttribute(pa,i).applyMatrix4(m.matrixWorld);pts.push(v.x,v.y,v.z);}
+/* Large flat panels (wings, stabilisers) have only corner vertices; add interior contacts so a
+   terrain bump cannot poke through the middle of a wing that spans several terrain cells. */
+const idx=m.geometry.index,triCount=idx?Math.floor(idx.length/3):Math.floor(pa.count/3),tstep=Math.max(1,Math.floor(triCount/600));
+const va=new THREE.Vector3(),vb=new THREE.Vector3(),vc=new THREE.Vector3();
+for(let t=0;t<triCount;t+=tstep){
+const ia=idx?idx.getX(t*3):t*3,ib=idx?idx.getX(t*3+1):t*3+1,ic=idx?idx.getX(t*3+2):t*3+2;
+va.fromBufferAttribute(pa,ia).applyMatrix4(m.matrixWorld);vb.fromBufferAttribute(pa,ib).applyMatrix4(m.matrixWorld);vc.fromBufferAttribute(pa,ic).applyMatrix4(m.matrixWorld);
+const dab=va.distanceTo(vb),dbc=vb.distanceTo(vc),dca=vc.distanceTo(va);
+if(Math.max(dab,dbc,dca)<2.5)continue;
+v.copy(va).add(vb).add(vc).multiplyScalar(1/3);pts.push(v.x,v.y,v.z);
+if(dab>2.5){v.copy(va).add(vb).multiplyScalar(.5);pts.push(v.x,v.y,v.z);}
+if(dbc>2.5){v.copy(vb).add(vc).multiplyScalar(.5);pts.push(v.x,v.y,v.z);}
+if(dca>2.5){v.copy(vc).add(va).multiplyScalar(.5);pts.push(v.x,v.y,v.z);}
+}
+});
+let radius=0;
+for(let i=0;i<pts.length;i+=3)radius=Math.max(radius,Math.hypot(pts[i],pts[i+1],pts[i+2]));
+return {pts:new Float32Array(pts),radius};
+}
 /* The wreck is built from the aircraft's own parts: broken fuselage, wings, tail, engines and gear. */
 function spawnWreckage(pos,water=false){
 const q=jet.g.quaternion;
@@ -37,13 +66,15 @@ const spread={nose:[0,-9],body:[0,0],tail:[0,9],wingL:[-9,1],wingR:[9,1]};
 const add=(list,out,rest,fire)=>{if(!list.length)return;
 const g=new THREE.Group();list.forEach(o=>g.add(o));g.updateMatrixWorld(true);
 const mid=new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3());list.forEach(o=>o.position.sub(mid));
+const sample=wreckSamples(g);
 g.position.copy(mid).applyQuaternion(q).add(pos);g.quaternion.copy(q);scene.add(g);
 const vel=S.vel.clone().multiplyScalar(.16);vel.y=7+Math.random()*9;
 vel.add(V3(out[0]+(Math.random()-.5)*7,0,out[1]+(Math.random()-.5)*7).applyQuaternion(q));
 const yaw=new THREE.Euler().setFromQuaternion(q,'YXZ').y+(Math.random()-.5)*1.4;
 WRECKAGE.push({mesh:g,vel,spin:V3((Math.random()-.5)*2.5,(Math.random()-.5)*2.5,(Math.random()-.5)*3),life:Infinity,max:Infinity,
-flat:new THREE.Quaternion().setFromEuler(new THREE.Euler((Math.random()-.5)*.25,yaw,(Math.random()-.5)*.5,'YXZ')),
-rest:water?-.2:rest,fire:fire&&!water,smokeTimer:Math.random()*.3,fireTimer:0});};
+flat:new THREE.Quaternion().setFromEuler(new THREE.Euler((Math.random()-.5)*.12,yaw,(Math.random()-.5)*.16,'YXZ')),
+pts:sample.pts,radius:sample.radius,
+rest:water?-.2:rest,water,fire:fire&&!water,smokeTimer:Math.random()*.3,fireTimer:0});};
 add(parts.nose,spread.nose,1.3,false);add(parts.body,spread.body,1.4,true);add(parts.tail,spread.tail,1.2,true);
 add(parts.wingL,spread.wingL,.4,true);add(parts.wingR,spread.wingR,.4,false);
 loose.forEach((l,i)=>add(l,[(i%2?1:-1)*(8+Math.random()*9),(Math.random()-.5)*16],.9,i<2));
@@ -83,9 +114,36 @@ function updateParticles(dt){for(const p of P_POOL){if(p.life<=0)continue;p.life
 p.vel.y-=p.grav*dt;p.s.position.addScaledVector(p.vel,dt);p.s.material.opacity=p.base*(p.life/p.max);p.s.scale.addScalar(p.grow*dt);}
 for(let i=WRECKAGE.length-1;i>=0;i--){const d=WRECKAGE[i];d.life-=dt;if(d.life<=0){scene.remove(d.mesh);d.mesh.geometry.dispose();d.mesh.material.dispose();WRECKAGE.splice(i,1);continue;}
 d.vel.y-=23*dt;d.mesh.position.addScaledVector(d.vel,dt);d.mesh.rotation.x+=d.spin.x*dt;d.mesh.rotation.y+=d.spin.y*dt;d.mesh.rotation.z+=d.spin.z*dt;
-const local=wToCarrier(d.mesh.position);
-const floor=isMountain()?mountainGround(local):Math.abs(local.x)<36&&Math.abs(local.z)<165&&d.mesh.position.y>DECK_Y-4?DECK_Y:seaHeight(d.mesh.position.x,d.mesh.position.z,S.time,S.sea);
-if(d.mesh.position.y<floor+d.rest){d.mesh.position.y=floor+d.rest;d.vel.multiplyScalar(Math.exp(-5*dt));d.vel.y=Math.max(0,d.vel.y);d.spin.multiplyScalar(Math.exp(-9*dt));d.mesh.quaternion.slerp(d.flat,1-Math.exp(-4*dt));}
+const pos=d.mesh.position,e=_wreckM.makeRotationFromQuaternion(d.mesh.quaternion).elements,pts=d.pts;
+let minDy=Infinity;
+for(let k=0;k<pts.length;k+=3){const dy=e[1]*pts[k]+e[5]*pts[k+1]+e[9]*pts[k+2];if(dy<minDy)minDy=dy;}
+let hit=false,floorY;
+if(isMountain()){
+const centerLoc=wToCarrier(pos),centerG=mountainGroundSurface(centerLoc);
+if(d.water){
+/* Sea crashes keep their old partially-submerged floating pose. */
+floorY=centerG+d.rest;if(pos.y<floorY)hit=true;
+}else if(pos.y+minDy<centerG+d.radius*2+2){
+/* Rest every sampled vertex on the terrain under its own footprint: wings and tail on a
+   slope are supported by the uphill side instead of sinking into the mesh. */
+let need=-Infinity;
+for(let k=0;k<pts.length;k+=3){
+const px=pts[k],py=pts[k+1],pz=pts[k+2];
+const dx=e[0]*px+e[4]*py+e[8]*pz,dz=e[2]*px+e[6]*py+e[10]*pz,dy=e[1]*px+e[5]*py+e[9]*pz;
+const loc=wToCarrier(_wreckP.set(pos.x+dx,0,pos.z+dz));
+const req=mountainGroundSurface(loc)-dy;if(req>need)need=req;}
+if(pos.y<need+.03){hit=true;floorY=need+.03;}}
+}else{
+const local=wToCarrier(pos);
+const onDeck=Math.abs(local.x)<36&&Math.abs(local.z)<165&&pos.y>DECK_Y-4;
+if(onDeck){
+floorY=DECK_Y-minDy+.04;
+if(pos.y<floorY)hit=true;
+}else{
+floorY=seaHeight(pos.x,pos.z,S.time,S.sea)+d.rest;
+if(pos.y<floorY)hit=true;
+}}
+if(hit){d.mesh.position.y=floorY;d.vel.multiplyScalar(Math.exp(-5*dt));d.vel.y=Math.max(0,d.vel.y);d.spin.multiplyScalar(Math.exp(-9*dt));d.mesh.quaternion.slerp(d.flat,1-Math.exp(-4*dt));}
 if(d.fire){d.fireTimer-=dt;if(d.fireTimer<=0){d.fireTimer=.07+Math.random()*.06;
 spawnP(d.mesh.position.clone().add(V3((Math.random()-.5)*3,.3,(Math.random()-.5)*3)),V3((Math.random()-.5)*1.5,2+Math.random()*3,(Math.random()-.5)*1.5),[0xffd06a,0xff8a26,0xe8541c][Math.floor(Math.random()*3)],1.6+Math.random()*2.2,.35+Math.random()*.35,-3,1.5,.85);}
 d.smokeTimer-=dt;if(d.smokeTimer<=0){d.smokeTimer=.28+Math.random()*.2;
