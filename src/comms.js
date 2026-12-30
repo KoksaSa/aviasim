@@ -231,8 +231,25 @@ const gn=AC.createGain();gn.gain.setValueAtTime(g,t);gn.gain.exponentialRampToVa
 s.connect(f);f.connect(gn);gn.connect(master);s.start(t);s.stop(t+dur+.05);}
 const sndTouch=()=>{noiseBurst(.25,500,140,.45);blip(60,.3,'sine',.4);};
 const sndTrap=()=>{noiseBurst(.4,300,90,.6);blip(55,.4,'sine',.5);};
-const sndGear=()=>{noiseBurst(.48,360,95,.36,'lowpass',1.2);toneSweep(74,112,.46,'triangle',.11);};
-const sndFlaps=()=>{noiseBurst(.055,1900,900,.20,'bandpass',2);blip(92,.09,'sine',.15,.01);};
+const SWITCH_DELAY=.14;
+/* Radio-style switch keying for gear and flaps: a tactile click, then a short channel-noise hiss. */
+const sndSwitchChannel=()=>{
+noiseBurst(.018,3200,1700,.30,'bandpass',2.4);
+noiseBurst(.12,1800,1050,.16,'bandpass',.9,.006);
+noiseBurst(.05,2800,1700,.065,'highpass',.7,.018);};
+/* Gear: click/channel noise first, then the hydraulic motor run and lock clunk, both extending and retracting. */
+const sndGear=(down=true,when=SWITCH_DELAY)=>{
+if(down){
+noiseBurst(.50,360,95,.36,'lowpass',1.2,when);toneSweep(74,112,.46,'triangle',.11,when);
+noiseBurst(.07,760,320,.22,'lowpass',1.4,when+.45);}
+else{
+noiseBurst(.44,420,120,.32,'lowpass',1.2,when);toneSweep(104,78,.42,'triangle',.10,when);
+noiseBurst(.065,860,360,.19,'lowpass',1.4,when+.42);}};
+/* Flaps: click/channel noise first, then the electric flap motor run (rising pitch out, falling pitch up). */
+const sndFlaps=(down=true,when=SWITCH_DELAY)=>{
+const f0=down?180:250,f1=down?270:165;
+noiseBurst(.36,560,280,.20,'bandpass',1.2,when);toneSweep(f0,f1,.35,'triangle',.085,when);
+noiseBurst(.05,1700,700,.11,'bandpass',1.8,when+.35);};
 const sndYoke=()=>{noiseBurst(.055,1900,900,.42,'bandpass',2);blip(92,.09,'sine',.31,.01);};
 /* One short blast for aircraft destruction; no separate defeat tone. */
 const sndExplosion=()=>{
@@ -289,6 +306,7 @@ return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
 function radio(speaker,ru,en,cls){
 if(!RADIO.on||!inFlight())return;
 if(S.field==='mwh'){ru=ru.replace(/два шесть/g,'три два правая').replace(/горн(ый|ого) аэродром(а)?/gi,'Мозес-Лейк');en=en.replace(/runway 26/gi,'runway 32R');}
+if(S.field==='lpma'){ru=ru.replace(/два шесть/g,'ноль пять').replace(/горн(ый|ого) аэродром(а)?/gi,'Мадейра');en=en.replace(/runway 26/gi,'runway 05');}
 if(RADIO.queue.length>6)RADIO.queue.splice(0,RADIO.queue.length-6);
 RADIO.queue.push({speaker,ru,en,cls:cls||'atc'});pumpRadio();}
 function appendLine(item){
@@ -424,4 +442,4 @@ addEventListener('pointerdown',()=>{if(AC&&AC.state==='suspended')AC.resume();},
 $('sndBtn').addEventListener('click',toggleMute);
 }
 
-export {initAudio,toggleMute,updateAudio,blip,noiseBurst,sndTouch,sndTrap,sndGear,sndFlaps,sndYoke,sndSwitch,sndExplosion,sndSplash,sndGood,sndWave,sndG,RADIO,stopSpeech,setFreq,radio,radioLogic,flash,waveT,flashWave,calloutLogic,say};
+export {initAudio,toggleMute,updateAudio,blip,noiseBurst,sndTouch,sndTrap,sndGear,sndFlaps,sndYoke,sndSwitch,sndSwitchChannel,sndExplosion,sndSplash,sndGood,sndWave,sndG,RADIO,stopSpeech,setFreq,radio,radioLogic,flash,waveT,flashWave,calloutLogic,say};

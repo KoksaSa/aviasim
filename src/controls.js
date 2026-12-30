@@ -3,7 +3,7 @@ import {S,isMountain,inFlight} from './state.js';
 import {renderer,composer,bloom,gradePass,resizeRefl,skyUni} from './render.js';
 import {helo,freighter,gulls,aimW,axWorld,axRight} from './carrier.js';
 import {jet} from './aircraft.js';
-import {say,radio,sndWave,sndGear,sndFlaps,sndYoke,sndSwitch,flashWave,stopSpeech,RADIO,setFreq} from './comms.js';
+import {say,radio,sndWave,sndGear,sndFlaps,sndYoke,sndSwitch,sndSwitchChannel,flashWave,stopSpeech,RADIO,setFreq} from './comms.js';
 
 const chipEls={},codeChip={};
 
@@ -109,10 +109,10 @@ function togglePanel(){S.panelOn=!S.panelOn;document.body.classList.toggle('pane
 /* Gear indication is honest: while the legs are still moving the chip and panel say "выпускаются/убираются",
    and "выпущены" appears only when the gear is actually locked down (gearPos > .9). */
 let gearReport={pending:0,auto:false};
-function setGearState(on,auto=false){if(S.gear===on)return false;S.gear=on;sndSwitch();if(on)sndGear();
+function setGearState(on,auto=false){if(S.gear===on)return false;S.gear=on;sndSwitchChannel();sndGear(on);
 gearReport.pending=on?1:-1;gearReport.auto=auto;
 say((auto?'Автопилот: ':'')+(on?'шасси выпускаются':'шасси убираются'),on?'good':undefined);syncPanel();return true;}
-function setFlapsState(n,auto=false){n=clamp(Math.round(n),0,2);if(S.flaps===n)return false;const prev=S.flaps;S.flaps=n;sndSwitch();if(n>prev)sndFlaps();say((auto?'Автопилот: ':'')+'закрылки — '+['убраны','положение ПОЛ.','посадочные'][n]);syncPanel();return true;}
+function setFlapsState(n,auto=false){n=clamp(Math.round(n),0,2);if(S.flaps===n)return false;const prev=S.flaps;S.flaps=n;sndSwitchChannel();sndFlaps(n>prev);say((auto?'Автопилот: ':'')+'закрылки — '+['убраны','положение ПОЛ.','посадочные'][n]);syncPanel();return true;}
 function setHookState(on,auto=false){if(S.hook===on)return false;S.hook=on;sndSwitch();say((auto?'Автопилот: ':'')+(on?'посадочный крюк выпущен':'крюк убран'),on?'good':'warn');syncPanel();return true;}
 function setSpdBrkState(on,auto=false){if(S.spdBrk===on)return false;S.spdBrk=on;sndSwitch();say((auto?'Автопилот: ':'')+(on?'воздушный щиток выпущен':'щиток убран'));syncPanel();return true;}
 function toggleGear(){setGearState(!S.gear);}
@@ -230,8 +230,8 @@ $('visVal').textContent=S.visibility<1000?S.visibility+' м':(S.visibility/1000)
 $('turbVal').textContent=S.turbulence<.1?'НЕТ':S.turbulence<.35?'СЛАБАЯ':S.turbulence<.75?'УМЕРЕННАЯ':'СИЛЬНАЯ';
 $('wiperBtn').classList.toggle('on',S.wipers);$('antiIceBtn').classList.toggle('on',S.antiIce);
 const precipName=S.precip<.05?'':S.precipKind==='snow'?' SN':' RA';
-$('metar').querySelector('b').textContent=isMountain()?(S.field?'METAR KMWH • RWY 32R':'METAR ГОРНЫЙ • RWY 26'):'METAR CVN-76';
-$('metarText').textContent=(isMountain()?(S.field?'KMWH':'MTN26'):'CVN76')+' '+String(Math.round(S.hour*100)).padStart(4,'0')+'Z '+String(S.windDir).padStart(3,'0')+String(Math.round(S.wind*1.94384)).padStart(2,'0')+'KT '+Math.round(S.visibility)+'M'+precipName+' '+S.temp+'°C Q'+S.qnh;
+$('metar').querySelector('b').textContent=isMountain()?(S.field?(S.field==='lpma'?'METAR LPMA • RWY 05':'METAR KMWH • RWY 32R'):'METAR ГОРНЫЙ • RWY 26'):'METAR CVN-76';
+$('metarText').textContent=(isMountain()?(S.field?S.field==='lpma'?'LPMA':'KMWH':'MTN26'):'CVN76')+' '+String(Math.round(S.hour*100)).padStart(4,'0')+'Z '+String(S.windDir).padStart(3,'0')+String(Math.round(S.wind*1.94384)).padStart(2,'0')+'KT '+Math.round(S.visibility)+'M'+precipName+' '+S.temp+'°C Q'+S.qnh;
 [['gear',gearOut],['flap',S.flaps>0],['hook',hookOut],['at',S.at],['ap',S.ap],['brk',S.spdBrk],['wheel',S.brakes],['eng',S.engOut!==0]].forEach(([id,on])=>{const el=chipEls[id];if(el)el.classList.toggle('on',!!on);});
 $('radio').classList.toggle('idle',!S.started||S.crashed||S.resultShown);}
 
