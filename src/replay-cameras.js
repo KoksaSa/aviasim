@@ -6,7 +6,7 @@ import {carrier,wires,DECK_Y,axPerp,axLoc,C_A,axRight,updateCarrierFrame,wToCarr
 import {jet,blob} from './aircraft.js';
 import {touchSmoke,splash,explosion,spawnWreckage} from './fx.js';
 import {setCam} from './controls.js';
-import {RADIO,stopSpeech,flash,sndExplosion,sndSplash,sndTouch,sndTrap,resetWave} from './comms.js';
+import {RADIO,stopSpeech,flash,sndExplosion,sndSplash,sndTouch,sndTrap,sndCrashWhistle,resetCrashWhistle,resetWave} from './comms.js';
 import {showResult} from './result.js';
 
 function recordReplayFrame(force=false){
@@ -23,6 +23,16 @@ function replayShot(frame,pos,side,sign){
 const d=frame.v.clone();if(d.lengthSq()<.1)d.set(0,0,-1).applyQuaternion(frame.q);d.normalize();
 side.set(-d.z,0,d.x);if(side.lengthSq()<.01)side.copy(axRight);else side.normalize();side.multiplyScalar(sign);
 pos.copy(frame.p).addScaledVector(d,78).addScaledVector(side,62).add(V3(0,14,0));pos.y=Math.max(3,pos.y);}
+/* Crash replay opens from a black screen: a quiet high whistle sounds for four seconds while the
+   black overlay fades out over the replay that is already running underneath. */
+const CRASH_FADE_SEC=4;
+let crashFadeT=0;
+function setCrashFade(v){
+const el=$('crashFade');if(el)el.style.opacity=v>0?String(v):'0';
+}
+function resetCrashFade(){
+crashFadeT=0;setCrashFade(0);resetCrashWhistle();
+}
 function beginReplay(ok){
 recordReplayFrame(true);
 if(REPLAY.frames.length<2){showResult(ok);return;}
@@ -37,9 +47,15 @@ GFX.grey=GFX.black=GFX.red=GFX.blur=0;$('gVeil').style.opacity=0;$('ck').style.f
 RADIO.queue.length=0;stopSpeech();$('ticker').innerHTML='';$('callout').classList.remove('show');
 resetWave();
 setCam('flyby');jet.g.visible=true;blob.visible=false;S.camLook.copy(first.p);
-document.body.classList.add('replay');}
+document.body.classList.add('replay');
+if(!ok){crashFadeT=CRASH_FADE_SEC;setCrashFade(1);sndCrashWhistle(CRASH_FADE_SEC);}
+else resetCrashFade();}
 function updateReplay(dt){
 if(!REPLAY.active||S.paused)return;
+if(crashFadeT>0){
+crashFadeT=Math.max(0,crashFadeT-dt);
+setCrashFade(crashFadeT/CRASH_FADE_SEC);
+}
 /* slow motion through the touchdown */
 const tt=REPLAY.ok&&REPLAY.touch?REPLAY.frames[0].t+REPLAY.elapsed-REPLAY.touch.t:9;
 REPLAY.elapsed+=dt*(tt>-1.2&&tt<.9?.45:1);
@@ -60,7 +76,7 @@ if(REPLAY.elapsed>=REPLAY.duration&&!REPLAY.impact){REPLAY.impact=true;
 if(!REPLAY.ok){jet.g.visible=false;blob.visible=false;flash('#ff4757',.4);
 if(S.crashKind==='water'){spawnWreckage(S.pos,true);splash(S.pos);sndSplash();}else{explosion(S.pos,true);sndExplosion();}}}
 if(REPLAY.elapsed>=REPLAY.duration+(REPLAY.ok?.9:5)){
-REPLAY.active=false;document.body.classList.remove('replay');
+REPLAY.active=false;document.body.classList.remove('replay');resetCrashFade();
 const end=REPLAY.final;S.pos.copy(end.p);S.quat.copy(end.q);S.vel.copy(end.v);carrier.pos.copy(end.c);
 S.camPos.copy(camera.position);S.flybyInit=true;updateCarrierFrame();
 wires.forEach(w=>{w.mesh.visible=true;w.line.visible=false;});
@@ -136,4 +152,4 @@ camera.fov=lerp(camera.fov,fov,1-Math.exp(-5*dt));
 camera.updateProjectionMatrix();camera.updateMatrixWorld();}
 
 
-export {recordReplayFrame,beginReplay,updateReplay,updateCameras};
+export {recordReplayFrame,beginReplay,updateReplay,updateCameras,resetCrashFade};

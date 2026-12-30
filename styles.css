@@ -24,6 +24,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 @keyframes grain{0%{transform:translate(0,0)}33%{transform:translate(-25px,18px)}66%{transform:translate(20px,-22px)}100%{transform:translate(0,0)}}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;background:#fff}
 #gVeil{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0}
+#crashFade{position:fixed;inset:0;pointer-events:none;z-index:55;opacity:0;background:#000;will-change:opacity}
 body.replay #topbar,body.replay #keyrail,body.replay #panelToggle,body.replay #leftStack,body.replay #quickBar,body.replay #radio,body.replay #panel,body.replay #mapWrap{display:none}
 body.replay::before,body.replay::after{content:"";position:fixed;left:0;right:0;height:7vh;background:#02050a;z-index:18;pointer-events:none}
 body.replay::before{top:0}body.replay::after{bottom:0}

@@ -13,7 +13,7 @@ import {vibratePhone} from './phone-link.js';
 import {RADIO,flash,flashWave,initAudio,radio,say,setFreq,sndG,sndGood,sndTouch,sndTrap,sndWave,stopSpeech} from './comms.js';
 import {blob,jet} from './aircraft.js';
 import {P_POOL,WRECKAGE,spawnP,touchSmoke} from './fx.js';
-import {beginReplay,recordReplayFrame} from './replay-cameras.js';
+import {beginReplay,recordReplayFrame,resetCrashFade} from './replay-cameras.js';
 import {clearContrail} from './contrail.js';
 
 function surfaceUnder(){const loc=wToCarrier(S.pos);
@@ -101,7 +101,7 @@ S.vel.copy(va).add(w0);S.omega.set(0,0,0);
 S.throttle=S.diff==='real'?.35:APPR_TRIM;S.apThrI=S.throttle;S.gear=true;S.flaps=2;}
 
 function resetFlight(mode,missionId=null){
-REPLAY.active=false;REPLAY.frames.length=0;REPLAY.lastSample=-Infinity;document.body.classList.remove('replay');
+REPLAY.active=false;REPLAY.frames.length=0;REPLAY.lastSample=-Infinity;document.body.classList.remove('replay');resetCrashFade();
 resetYokeAudio();resetAutopilotConfig();phoneStallLatched=false;phoneDangerLatched=false;clearContrail();
 resetTakeoff();resetFailure();S.reverse=false;
 const mtn=mode==='takeoff'||mode==='mountain'||mode==='mountain-short'||mode==='mountain-long'||mode==='mountain-above';

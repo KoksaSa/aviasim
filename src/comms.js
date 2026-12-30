@@ -278,6 +278,33 @@ noiseBurst(.15,1800,1050,.15,'bandpass',.9);
 noiseBurst(.06,2800,1700,.06,'highpass',.7,.012);
 };
 const sndG=()=>{blip(180,.5,'sine',.10);noiseBurst(.5,600,180,.10);};
+/* Quiet high-pitched whistle for the blackout before a crash replay: soft attack, steady tone, smooth tail. */
+let crashWhistle=null;
+function stopCrashWhistle(){
+if(!crashWhistle)return;
+const w=crashWhistle;crashWhistle=null;
+try{w.o.stop();}catch(e){}
+try{w.o.disconnect();}catch(e){}
+try{w.g.disconnect();}catch(e){}
+}
+function sndCrashWhistle(dur=4){
+if(!AC)return;
+try{
+stopCrashWhistle();
+const t=AC.currentTime;
+const o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(3150,t);
+const g=AC.createGain();
+const tail=Math.min(1.1,Math.max(.25,dur*.28));
+g.gain.setValueAtTime(.0001,t);
+g.gain.exponentialRampToValueAtTime(.034,t+.14);
+g.gain.setValueAtTime(.034,t+Math.max(.16,dur-tail));
+g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+o.connect(g);g.connect(master);
+crashWhistle={o,g};
+o.onended=()=>{if(crashWhistle&&crashWhistle.o===o)crashWhistle=null;};
+o.start(t);o.stop(t+dur+.03);
+}catch(e){}}
+function resetCrashWhistle(){stopCrashWhistle();}
 
 /* ---------- RADIO ---------- */
 const RADIO={on:true,voice:true,queue:[],busy:false,timer:null,pumpTimer:null,voices:{},freq:'APPROACH',ruOK:true,seq:0};
@@ -544,4 +571,4 @@ addEventListener('pointerdown',()=>{if(AC&&AC.state==='suspended')AC.resume();},
 $('sndBtn').addEventListener('click',toggleMute);
 }
 
-export {initAudio,toggleMute,updateAudio,blip,noiseBurst,sndTouch,sndTrap,sndGear,sndFlaps,sndYoke,sndSwitch,sndSwitchChannel,sndExplosion,sndSplash,sndGood,sndWave,sndG,RADIO,stopSpeech,setFreq,radio,radioLogic,flash,waveT,flashWave,calloutLogic,say};
+export {initAudio,toggleMute,updateAudio,blip,noiseBurst,sndTouch,sndTrap,sndGear,sndFlaps,sndYoke,sndSwitch,sndSwitchChannel,sndExplosion,sndSplash,sndGood,sndWave,sndG,sndCrashWhistle,resetCrashWhistle,RADIO,stopSpeech,setFreq,radio,radioLogic,flash,waveT,flashWave,calloutLogic,say};
