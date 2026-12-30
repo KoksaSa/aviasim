@@ -33,8 +33,8 @@ const ar=Math.abs(yokeAudioRoll),ap=Math.abs(yokeAudioPitch),amount=Math.max(ar,
 if(amount>=.9)extreme=ar>=ap?(yokeAudioRoll<0?1:2):(yokeAudioPitch<0?3:4);
 if(extreme&&extreme!==yokeAudioExtreme){yokeAudioExtreme=extreme;sndYoke();}
 else if(yokeAudioExtreme&&amount<=.1){yokeAudioExtreme=0;sndYoke();}}
-function openKeys(){$('keysModal').classList.add('show');if(S.started&&!S.paused)togglePause();}
-function closeKeys(){$('keysModal').classList.remove('show');if(S.paused)togglePause();}
+function openKeys(){if(!S.started||S.paused)sndSwitch();$('keysModal').classList.add('show');if(S.started&&!S.paused)togglePause();}
+function closeKeys(){$('keysModal').classList.remove('show');if(S.paused)togglePause();else sndSwitch();}
 function pulseChips(){
 CHIPS.forEach(c=>chipEls[c.id].classList.remove('pulse'));
 if(!S.started||S.paused||S.crashed||S.onDeck||S.trapped)return;
@@ -105,7 +105,7 @@ thrEl.addEventListener('pointerup',()=>thrTouch=false);thrEl.addEventListener('p
 function setTouchThr(e){const r=thrEl.getBoundingClientRect();S.throttle=clamp(1-(e.clientY-r.top)/r.height,0,1);S.apThrI=S.throttle;if(S.at)S.at=false;syncPanel();}
 }
 
-function togglePanel(){S.panelOn=!S.panelOn;document.body.classList.toggle('paneloff',!S.panelOn);syncPanel();}
+function togglePanel(){sndSwitch();S.panelOn=!S.panelOn;document.body.classList.toggle('paneloff',!S.panelOn);syncPanel();}
 /* Gear indication is honest: while the legs are still moving the chip and panel say "выпускаются/убираются",
    and "выпущены" appears only when the gear is actually locked down (gearPos > .9). */
 let gearReport={pending:0,auto:false};
@@ -113,25 +113,27 @@ function setGearState(on,auto=false){if(S.gear===on)return false;S.gear=on;sndSw
 gearReport.pending=on?1:-1;gearReport.auto=auto;
 say((auto?'Автопилот: ':'')+(on?'шасси выпускаются':'шасси убираются'),on?'good':undefined);syncPanel();return true;}
 function setFlapsState(n,auto=false){n=clamp(Math.round(n),0,2);if(S.flaps===n)return false;const prev=S.flaps;S.flaps=n;sndSwitchChannel();sndFlaps(n>prev);say((auto?'Автопилот: ':'')+'закрылки — '+['убраны','положение ПОЛ.','посадочные'][n]);syncPanel();return true;}
-function setHookState(on,auto=false){if(S.hook===on)return false;S.hook=on;sndSwitch();say((auto?'Автопилот: ':'')+(on?'посадочный крюк выпущен':'крюк убран'),on?'good':'warn');syncPanel();return true;}
-function setSpdBrkState(on,auto=false){if(S.spdBrk===on)return false;S.spdBrk=on;sndSwitch();say((auto?'Автопилот: ':'')+(on?'воздушный щиток выпущен':'щиток убран'));syncPanel();return true;}
+function setHookState(on,auto=false){if(S.hook===on)return false;S.hook=on;sndSwitchChannel();say((auto?'Автопилот: ':'')+(on?'посадочный крюк выпущен':'крюк убран'),on?'good':'warn');syncPanel();return true;}
+function setSpdBrkState(on,auto=false){if(S.spdBrk===on)return false;S.spdBrk=on;sndSwitchChannel();say((auto?'Автопилот: ':'')+(on?'воздушный щиток выпущен':'щиток убран'));syncPanel();return true;}
 function toggleGear(){setGearState(!S.gear);}
 function cycleFlaps(){setFlapsState((S.flaps+1)%3);}
 function toggleHook(){setHookState(!S.hook);}
 function toggleSpdBrk(){setSpdBrkState(!S.spdBrk);}
 /* Engine shutdown: side 1 = left, 2 = right. Pressing the same key again restores the engine. */
 function toggleEngine(side){
+sndSwitchChannel();
 S.engOut^=side; /* bit 1 = left, bit 2 = right, so both can be shut down */
 const nm=side===1?'ЛЕВЫЙ':'ПРАВЫЙ';
 if(!(S.engOut&side))say('Двигатель '+nm+' запущен','good');
 else if(S.engOut===3)say('ОБА ДВИГАТЕЛЯ ОСТАНОВЛЕНЫ. Скорость 160, ищите место для посадки','warn');
 else say('Двигатель '+nm+' остановлен — жмите педаль '+(side===1?'E (правую)':'Q (левую)'),'warn');
 syncPanel();}
-function toggleAT(){S.at=!S.at;say(S.at?'A/T включена — автотяга держит 121 узел':'A/T выключена',S.at?'good':undefined);syncPanel();}
+function toggleAT(){sndSwitchChannel();S.at=!S.at;say(S.at?'A/T включена — автотяга держит 121 узел':'A/T выключена',S.at?'good':undefined);syncPanel();}
 function disconnectAP(reason){
 if(!S.ap&&S.apMode==='OFF')return false;
 S.ap=false;S.apMode='OFF';say(reason||'Автопилот отключён');syncPanel();return true;}
 function toggleAP(){
+sndSwitchChannel();
 if(S.onDeck||S.trapped||S.crashed){say('Автопилот недоступен на земле','warn');return;}
 if(!S.ap){S.ap=true;S.apMode=S.goAround?'GA':'ARM';S.apThrI=clamp(S.throttle,.1,.9);
 say('Автопилот включён — '+(AP_MODE_RU[S.apMode]||S.apMode),'good');}
@@ -164,8 +166,8 @@ document.body.classList.toggle('cockpit',c==='cockpit');
 $('ck').style.display=c==='cockpit'?'block':'none';
 jet.g.visible=c!=='cockpit';jet.fus.visible=c!=='wing';
 if(c!=='cockpit')S.lookYaw=0;}
-function cycleCam(){const a=['cockpit','chase','wing','lso','flyby'];setCam(a[(a.indexOf(S.cam)+1)%a.length]);say('Камера: '+$('camSel').selectedOptions[0].text);}
-function togglePause(){if(!S.started||S.crashed||S.resultShown)return;S.paused=!S.paused;$('pauseOv').classList.toggle('show',S.paused);if(S.paused)stopSpeech();}
+function cycleCam(){const a=['cockpit','chase','wing','lso','flyby'];sndSwitch();setCam(a[(a.indexOf(S.cam)+1)%a.length]);say('Камера: '+$('camSel').selectedOptions[0].text);}
+function togglePause(){if(!S.started||S.crashed||S.resultShown)return;sndSwitch();S.paused=!S.paused;$('pauseOv').classList.toggle('show',S.paused);if(S.paused)stopSpeech();}
 function goAround(){if(S.onDeck||S.trapped||S.crashed)return;S.goAround=true;S.throttle=1;S.apThrI=1;S.at=false;resetAutopilotConfig();
 if(S.ap){S.apMode='GA';say('Автопилот: уход на второй круг','warn');}
 if(S.flaps===2)S.flaps=1;
@@ -236,7 +238,7 @@ $('metarText').textContent=(isMountain()?(S.field?S.field==='lpma'?'LPMA':'KMWH'
 $('radio').classList.toggle('idle',!S.started||S.crashed||S.resultShown);}
 
 function pttCall(){
-if(!inFlight())return;
+if(!inFlight())return;sndSwitch();
 const btn=$('pttBtn');btn.classList.add('busy');setTimeout(()=>btn.classList.remove('busy'),900);
 flashChip('ptt');
 const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
@@ -256,7 +258,7 @@ radio('ПОСАДКА','Двести семнадцатый, принял, но 
 else{setFreq('LSO');
 radio('ПОСАДКА','Двести семнадцатый, шарик принял. Ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов. Палуба свободна, разрешаю посадку.','217, Roger ball, deck is clear, cleared to land.','lso');
 radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, шарик, остаток четыре и два.','217, Sea-Liner, ball, 4.2.','pilot');}}
-function toggleRadio(){RADIO.on=!RADIO.on;document.body.classList.toggle('radiooff',!RADIO.on);
+function toggleRadio(){sndSwitch();RADIO.on=!RADIO.on;document.body.classList.toggle('radiooff',!RADIO.on);
 if(!RADIO.on){stopSpeech();RADIO.queue.length=0;}
 syncPanel();say('Радиообмен '+(RADIO.on?'включён':'выключен'));}
 export {flashChip,openKeys,closeKeys,pulseChips,pttCall,toggleRadio,readControls,resetYokeAudio,resetAutopilotConfig,autopilotConfig,togglePanel,toggleGear,cycleFlaps,toggleHook,toggleSpdBrk,toggleAT,toggleAP,toggleEngine,disconnectAP,setCam,cycleCam,togglePause,goAround,applyQuality,applyDetails,syncPanel};

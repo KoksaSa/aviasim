@@ -4,7 +4,7 @@ import {S} from './state.js';
 import {camera,composer,oceanUni,renderer,resizeRefl} from './render.js';
 import {applyEnvironment,applyWeatherPreset,randomWeather} from './environment.js';
 import {applyDetails,applyQuality,cycleCam,cycleFlaps,goAround,openKeys,pttCall,setCam,syncPanel,toggleAT,toggleAP,toggleEngine,toggleGear,toggleHook,togglePanel,togglePause,toggleRadio,toggleSpdBrk} from './controls.js';
-import {RADIO,radio,say,sndFlaps,sndSwitchChannel,stopSpeech,toggleMute} from './comms.js';
+import {RADIO,radio,say,sndFlaps,sndSwitch,sndSwitchChannel,stopSpeech,toggleMute} from './comms.js';
 import {exportReport} from './result.js';
 import {resetFlight,restartFlight,restartSameWeather,startMission} from './flight.js';
 import {resizeHUD} from './hud.js';
@@ -18,16 +18,17 @@ addEventListener('keydown',e=>{
 if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','F1'].includes(e.code))e.preventDefault();
 if(e.repeat)return;S.keys[e.code]=true;
 if(e.code==='F1'){openKeys();return;}
-if(e.code==='KeyK'){S.railOn=!S.railOn;document.body.classList.toggle('railoff',!S.railOn);syncPanel();return;}
+if(e.code==='KeyK'){sndSwitch();S.railOn=!S.railOn;document.body.classList.toggle('railoff',!S.railOn);syncPanel();return;}
 if(e.code==='KeyL'){togglePanel();return;}
 if(!S.started)return;
 switch(e.code){
-case 'KeyG':toggleGear();break;case 'KeyF':cycleFlaps();break;case 'KeyH':toggleHook();break;case 'KeyT':toggleAT();break;case 'KeyJ':if((S.takeoff&&S.takeoff.phase==='roll')||(S.onDeck&&isMountain())){S.reverse=!S.reverse;S.throttle=S.reverse?.7:0;S.apThrI=S.throttle;S.at=false;say(S.reverse?'Реверс включён':'Реверс выключен');}break;case 'Comma':S.baro=Math.max(960,S.baro-1);break;case 'Period':S.baro=Math.min(1050,S.baro+1);break;case 'KeyZ':toggleAP();break;
+case 'KeyG':toggleGear();break;case 'KeyF':cycleFlaps();break;case 'KeyH':toggleHook();break;case 'KeyT':toggleAT();break;case 'KeyJ':sndSwitchChannel();if((S.takeoff&&S.takeoff.phase==='roll')||(S.onDeck&&isMountain())){S.reverse=!S.reverse;S.throttle=S.reverse?.7:0;S.apThrI=S.throttle;S.at=false;say(S.reverse?'Реверс включён':'Реверс выключен');}break;case 'Comma':sndSwitch();S.baro=Math.max(960,S.baro-1);break;case 'Period':sndSwitch();S.baro=Math.min(1050,S.baro+1);break;case 'KeyZ':toggleAP();break;
 case 'KeyB':toggleSpdBrk();break;
 case 'KeyN':toggleEngine(1);break;case 'KeyX':toggleEngine(2);break;
 case 'KeyV':pttCall();break;
-case 'KeyC':cycleCam();break;case 'KeyP':togglePause();break;case 'KeyR':restartFlight();break;case 'KeyM':toggleMute();break;
-case 'Digit1':setCam('cockpit');break;case 'Digit2':setCam('chase');break;case 'Digit3':setCam('wing');break;case 'Digit4':setCam('lso');break;case 'Digit5':setCam('flyby');break;}});
+case 'BracketLeft':case 'BracketRight':if(S.diff==='real')sndSwitch();break;
+case 'KeyC':cycleCam();break;case 'KeyP':togglePause();break;case 'KeyR':sndSwitch();restartFlight();break;case 'KeyM':{const was=S.muted;toggleMute();if(was)sndSwitch();}break;
+case 'Digit1':sndSwitch();setCam('cockpit');break;case 'Digit2':sndSwitch();setCam('chase');break;case 'Digit3':sndSwitch();setCam('wing');break;case 'Digit4':sndSwitch();setCam('lso');break;case 'Digit5':sndSwitch();setCam('flyby');break;}});
 addEventListener('keyup',e=>{S.keys[e.code]=false;});
 addEventListener('blur',()=>{S.keys={};});
 }

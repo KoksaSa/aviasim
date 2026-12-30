@@ -1,6 +1,7 @@
 /* Before take-off and before landing checklists: items tick themselves from the aircraft state. Key Y hides. */
 import {S,inFlight,isMountain,baroSet} from './state.js';
 import {aimW,axWorld} from './carrier.js';
+import {sndSwitch} from './comms.js';
 
 let box=null,hidden=false,lastTime=0,prevH=null,takeoffDone=null,missed=[];
 const qnhOk=()=>baroSet()===S.qnh;
@@ -45,5 +46,5 @@ missed=LANDING().filter(([n,ok])=>!ok&&/Спойлеры|Давление/.test(
 prevH=h;
 if(!hidden&&!S.goAround&&d>0&&d<7000&&h<2000)render('ПЕРЕД ПОСАДКОЙ',LANDING());else if(box)box.style.display='none';}
 
-addEventListener('keydown',e=>{if(e.code==='KeyY'&&!e.repeat&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){hidden=!hidden;if(box)box.style.display='none';}});
+addEventListener('keydown',e=>{if(e.code==='KeyY'&&!e.repeat&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){sndSwitch();hidden=!hidden;if(box)box.style.display='none';}});
 setInterval(()=>{if(!S.paused)tick();},250);

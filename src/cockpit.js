@@ -2,7 +2,7 @@ import {$,R2D,clamp,V3,G,hdgDir,FUEL_CAP} from './config.js';
 import {GFX,S,isMountain,panelShake} from './state.js';
 import {course} from './carrier.js';
 import {skyUni} from './render.js';
-import {RADIO} from './comms.js';
+import {RADIO,sndSwitch} from './comms.js';
 import {eiC,mcpC,ndC,pfdC,stbC} from './instruments.js';
 import {mbErr,mbLive} from './hud.js';
 
@@ -206,7 +206,7 @@ g.strokeStyle='rgba(130,160,180,.35)';g.lineWidth=1*sc;g.beginPath();g.arc(b.x,p
 }
 g.lineCap='butt';g.restore();}
 let pfdZoom=false;
-addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))pfdZoom=!pfdZoom;});
+addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){sndSwitch();pfdZoom=!pfdZoom;}});
 function drawCockpit(frameDt=1/60){
 const g=cg2,W=CW,H=CH;if(W<1||H<1)return;g.clearRect(0,0,W,H);
 const shk=panelShake();
