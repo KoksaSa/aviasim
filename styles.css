@@ -352,10 +352,10 @@ body.touch.cockpit #stick,body.touch.cockpit #touchThr,body.touch.cockpit #touch
 body.final #keyrail{display:none}
 body.final #radio{opacity:.55}
 
-/* cockpit: the map is the last block of the instrument row */
-body.cockpit:not(.touch) #mapWrap{left:var(--map-x,auto);top:var(--map-y,auto);right:auto;bottom:auto;width:var(--map-s,186px);height:var(--map-s,186px);padding:6px;box-sizing:border-box;clip-path:none;border-radius:7px;display:flex;flex-direction:column}
-body.cockpit:not(.touch) #mapWrap h4{margin-bottom:4px;white-space:nowrap;overflow:hidden}
-body.cockpit:not(.touch) #map{width:100%;height:auto;flex:1;min-height:0;object-fit:cover}
+/* cockpit: the map replaces the right-hand systems display on the reference panel */
+body.cockpit:not(.touch) #mapWrap{left:var(--map-x,auto);top:var(--map-y,auto);right:auto;bottom:auto;width:var(--map-w,186px);height:var(--map-h,186px);padding:0;box-sizing:border-box;clip-path:none;border-radius:0;background:none;border:none;backdrop-filter:none;display:block;overflow:hidden}
+body.cockpit:not(.touch) #mapWrap h4{display:none}
+body.cockpit:not(.touch) #map{width:100%;height:100%;display:block;object-fit:fill}
 body.cockpit.replay #mapWrap{display:none}
 
 /* start screen */

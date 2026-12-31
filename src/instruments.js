@@ -10,7 +10,7 @@ export let pfdC,pfdG,ndC,ndG,eiC,eiG,mcpC,mcpG,stbC,stbG;
 export function initInstruments(){
 pfdC=document.createElement('canvas');pfdC.width=pfdC.height=512;pfdG=pfdC.getContext('2d');
 ndC=document.createElement('canvas');ndC.width=ndC.height=512;ndG=ndC.getContext('2d');
-eiC=document.createElement('canvas');eiC.width=512;eiC.height=384;eiG=eiC.getContext('2d');
+eiC=document.createElement('canvas');eiC.width=512;eiC.height=584;eiG=eiC.getContext('2d');
 mcpC=document.createElement('canvas');mcpC.width=1024;mcpC.height=96;mcpG=mcpC.getContext('2d');
 stbC=document.createElement('canvas');stbC.width=stbC.height=256;stbG=stbC.getContext('2d');
 }
@@ -163,44 +163,74 @@ g.fillStyle='#8fb8cf';g.textAlign='center';g.fillText('MAP • 4 NM • QNH '+S.
 const gl=g.createLinearGradient(0,0,512,512);gl.addColorStop(0,'rgba(255,255,255,.06)');gl.addColorStop(.4,'rgba(255,255,255,0)');
 g.fillStyle=gl;g.fillRect(0,0,512,512);}
 function drawEICAS(){
-const g=eiG;g.clearRect(0,0,512,384);g.fillStyle='#080a0e';g.fillRect(0,0,512,384);
-g.fillStyle='rgba(94,200,255,.06)';g.fillRect(0,0,512,2);
-g.strokeStyle='rgba(94,200,255,.09)';g.lineWidth=1;g.beginPath();g.moveTo(18,190);g.lineTo(494,190);g.stroke();
+const g=eiG,W=512,H=584;g.clearRect(0,0,W,H);g.fillStyle='#080a0e';g.fillRect(0,0,W,H);
+/* Portrait centre display: the same engine/system data as before, re-laid out for the tall screen. */
+g.save();g.strokeStyle='rgba(94,200,255,.055)';g.lineWidth=1;
+for(let y=32;y<H;y+=32){g.beginPath();g.moveTo(8,y+.5);g.lineTo(W-8,y+.5);g.stroke();}
+g.restore();
+g.fillStyle='rgba(94,200,255,.06)';g.fillRect(0,0,W,2);
 const n1=S.n1,n1Cmd=20+S.throttle*80;
-[130,330].forEach((cx,i)=>{
-const out=!!(S.engOut&(i+1));
-g.strokeStyle='#3a4a58';g.lineWidth=6;g.beginPath();g.arc(cx,110,62,Math.PI*.75,Math.PI*2.25);g.stroke();
+g.fillStyle='#8fb8cf';g.font='bold 15px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('EICAS • ДВИГАТЕЛИ',22,27);
+g.fillStyle='#5ec8ff';g.textAlign='right';g.fillText('N1 %',490,27);
+/* engines */
+[128,384].forEach((cx,i)=>{
+const out=!!(S.engOut&(i+1)),cy=120,r=62;
+g.fillStyle=out?'#ff4757':'#8fb8cf';g.font='bold 16px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('ENG '+(i+1),cx,48);
+g.strokeStyle='#22303c';g.lineWidth=10;g.beginPath();g.arc(cx,cy,r,Math.PI*.75,Math.PI*2.25);g.stroke();
 if(out){
 /* Stopped engine: red OUT in place of the N1 reading, no arc, no EGT. */
-g.fillStyle='#ff4757';g.font='bold 30px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('OUT',cx,118);
-g.fillStyle='#ff6b7a';g.font='13px "Share Tech Mono",monospace';g.fillText('N1 0.0%',cx,150);
-g.font='14px "Share Tech Mono",monospace';g.fillText('EGT —',cx,176);
+g.strokeStyle='#3a4a58';g.lineWidth=2;g.beginPath();g.arc(cx,cy,r-9,Math.PI*.75,Math.PI*2.25);g.stroke();
+g.fillStyle='#ff4757';g.font='bold 42px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('OUT',cx,cy+12);
+g.fillStyle='#ff6b7a';g.font='16px "Share Tech Mono",monospace';g.fillText('N1 0.0%',cx,cy+40);
+g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.fillText('EGT —',cx,cy+64);
 }else{
-g.strokeStyle=n1>95?'#ffb347':'#3ddc84';g.beginPath();g.arc(cx,110,62,Math.PI*.75,Math.PI*.75+n1/100*Math.PI*1.5);g.stroke();
-const ca=Math.PI*.75+n1Cmd/100*Math.PI*1.5;g.strokeStyle='#5ec8ff';g.lineWidth=3;g.beginPath();g.moveTo(cx+Math.cos(ca)*55,110+Math.sin(ca)*55);g.lineTo(cx+Math.cos(ca)*70,110+Math.sin(ca)*70);g.stroke();
-g.fillStyle='#e6f4fb';g.font='bold 30px "Share Tech Mono",monospace';g.textAlign='center';g.fillText(n1.toFixed(1),cx,118);
-g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.fillText('N1 %',cx,150);
-g.fillStyle=S.egt>750?'#ffb347':'#e6f4fb';g.font='14px "Share Tech Mono",monospace';g.fillText('EGT '+Math.round(S.egt)+'°C',cx,176);}
-g.fillStyle=out?'#ff4757':'#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.fillText('ENG '+(i+1),cx,40);});
-g.fillStyle='#ffb347';g.font='bold 14px "Share Tech Mono",monospace';g.textAlign='center';g.fillText('РАСХОД '+S.fuelFlow.toFixed(2)+' КГ/С',256,196);
-g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.textAlign='left';
-/* This bar is the flap position. It used to read FLAPS / UP-HALF-FULL in English, which was easy to mistake for a fuel tank (half on the 8 km approach, full after landing flaps). */
-g.fillText('ЗАКРЫЛКИ',30,210);g.fillStyle='#1c3a52';g.fillRect(30,222,180,14);
-g.fillStyle='#3ddc84';g.fillRect(30,222,180*S.flapPos/2,14);
-g.fillStyle='#e6f4fb';g.font='bold 16px "Share Tech Mono",monospace';g.fillText(['УБР','ПОЛ.','ПОСАД.'][S.flaps],220,234);
-g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.fillText('GEAR',30,260);
-[S.gearPos>.9,S.gearPos>.9,S.gearPos>.9].forEach((dn,i)=>{g.fillStyle=dn?'#3ddc84':'#3a4a58';g.beginPath();g.arc(90+i*36,256,9,0,7);g.fill();});
-g.fillStyle='#8fb8cf';g.fillText('HOOK',30,284);
-g.fillStyle=S.hookPos>.9?'#3ddc84':'#3a4a58';g.fillText(S.hookPos>.9?'DOWN':'UP',90,284);
-g.fillStyle='#8fb8cf';g.fillText('SPEEDBRK',30,308);
-g.fillStyle=S.spdBrk?'#ffb347':'#3a4a58';g.fillText(S.spdBrk?'DEPLOYED':'RETRACT',140,308);
-g.fillStyle='#8fb8cf';g.fillText('A/T',30,332);
-g.fillStyle=S.at?'#3ddc84':'#3a4a58';g.fillText(S.at?'ARM':'OFF',90,332);
-g.fillStyle='#8fb8cf';g.fillText('АП',30,356);
-g.fillStyle=S.ap?'#3ddc84':'#3a4a58';g.fillText(S.ap?(AP_MODE_RU[S.apMode]||S.apMode):'OFF',90,356);
+g.strokeStyle=n1>95?'#ffb347':'#3ddc84';g.lineWidth=10;g.beginPath();g.arc(cx,cy,r,Math.PI*.75,Math.PI*.75+clamp(n1,0,100)/100*Math.PI*1.5);g.stroke();
+const ca=Math.PI*.75+clamp(n1Cmd,0,100)/100*Math.PI*1.5;g.strokeStyle='#5ec8ff';g.lineWidth=4;g.beginPath();g.moveTo(cx+Math.cos(ca)*(r-8),cy+Math.sin(ca)*(r-8));g.lineTo(cx+Math.cos(ca)*(r+14),cy+Math.sin(ca)*(r+14));g.stroke();
+g.strokeStyle='rgba(143,184,207,.55)';g.lineWidth=2;
+for(let k=0;k<=4;k++){const a=Math.PI*.75+k/4*Math.PI*1.5;g.beginPath();g.moveTo(cx+Math.cos(a)*(r-3),cy+Math.sin(a)*(r-3));g.lineTo(cx+Math.cos(a)*(r-13),cy+Math.sin(a)*(r-13));g.stroke();}
+g.fillStyle='#e6f4fb';g.font='bold 38px "Share Tech Mono",monospace';g.textAlign='center';g.fillText(n1.toFixed(1),cx,cy+10);
+g.fillStyle='#8fb8cf';g.font='14px "Share Tech Mono",monospace';g.fillText('N1',cx,cy+30);
+g.fillStyle=S.egt>750?'#ffb347':'#e6f4fb';g.font='16px "Share Tech Mono",monospace';g.fillText('EGT '+Math.round(S.egt)+'°C',cx,cy+58);}
+});
+g.strokeStyle='rgba(94,200,255,.14)';g.lineWidth=1;g.beginPath();g.moveTo(18,216);g.lineTo(494,216);g.stroke();
+/* Prominent fuel block: large remaining quantity, bar, burned and flow. */
+const fuelFrac=clamp(S.fuel/FUEL_CAP,0,1),fuelLow=fuelFrac<.15;
+g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('ТОПЛИВО',22,246);
+g.fillStyle=fuelLow?'#ff4757':'#3ddc84';g.font='bold 30px "Share Tech Mono",monospace';g.textAlign='right';g.fillText(Math.round(S.fuel)+' КГ',490,250);
+g.fillStyle='#12283a';g.fillRect(22,262,468,14);
+g.fillStyle=fuelLow?'#ff4757':'#3ddc84';g.fillRect(22,262,468*fuelFrac,14);
+g.strokeStyle='#3a4a58';g.lineWidth=1;g.strokeRect(22,262,468,14);
+g.fillStyle='#e6f4fb';g.font='bold 15px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('ИЗРАСХОД. '+Math.round(S.fuelUsed)+' КГ',22,304);
+g.textAlign='right';g.fillText('РАСХОД '+S.fuelFlow.toFixed(2)+' КГ/С',490,304);
+g.strokeStyle='rgba(94,200,255,.14)';g.beginPath();g.moveTo(18,322);g.lineTo(494,322);g.stroke();
+/* configuration + systems, two columns */
+const rowY=[356,388,420,452];
+g.textAlign='left';
+g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.fillText('ЗАКРЫЛКИ',22,rowY[0]);
+g.fillStyle='#1c3a52';g.fillRect(136,rowY[0]-13,82,14);
+g.fillStyle='#3ddc84';g.fillRect(136,rowY[0]-13,82*S.flapPos/2,14);
+g.fillStyle='#e6f4fb';g.font='bold 15px "Share Tech Mono",monospace';g.fillText(['УБР','ПОЛ.','ПОСАД.'][S.flaps],226,rowY[0]);
+g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.fillText('GEAR',22,rowY[1]);
+[S.gearPos>.9,S.gearPos>.9,S.gearPos>.9].forEach((dn,i)=>{g.fillStyle=dn?'#3ddc84':'#3a4a58';g.beginPath();g.arc(148+i*36,rowY[1]-5,9,0,7);g.fill();});
+g.fillStyle='#8fb8cf';g.fillText('HOOK',22,rowY[2]);
+g.fillStyle=S.hookPos>.9?'#3ddc84':'#3a4a58';g.font='bold 15px "Share Tech Mono",monospace';g.fillText(S.hookPos>.9?'DOWN':'UP',136,rowY[2]);
+g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.fillText('СПОЙЛЕРЫ',22,rowY[3]);
+g.fillStyle=S.spdBrk?'#ffb347':'#3a4a58';g.font='bold 15px "Share Tech Mono",monospace';g.fillText(S.spdBrk?'ВЫПУЩЕН':'УБРАН',136,rowY[3]);
+const rx=272;
+g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.fillText('А/T',rx,rowY[0]);
+g.fillStyle=S.at?'#3ddc84':'#3a4a58';g.font='bold 15px "Share Tech Mono",monospace';g.fillText(S.at?'ARM':'OFF',rx+76,rowY[0]);
+g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.fillText('АП',rx,rowY[1]);
+g.fillStyle=S.ap?'#3ddc84':'#3a4a58';g.font='bold 15px "Share Tech Mono",monospace';g.fillText(S.ap?(AP_MODE_RU[S.apMode]||S.apMode):'OFF',rx+76,rowY[1]);
+g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.fillText('ANTI-ICE',rx,rowY[2]);
+g.fillStyle=S.antiIce?'#5ec8ff':'#3a4a58';g.font='bold 15px "Share Tech Mono",monospace';g.fillText(S.antiIce?'ON':'OFF',rx+100,rowY[2]);
+g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.fillText('COM',rx,rowY[3]);
+g.fillStyle=RADIO.on&&inFlight()?'#5ec8ff':'#3a4a58';g.font='bold 15px "Share Tech Mono",monospace';g.fillText(RADIO.on&&inFlight()?'RU':'IDLE',rx+76,rowY[3]);
+g.strokeStyle='rgba(94,200,255,.14)';g.lineWidth=1;g.beginPath();g.moveTo(18,478);g.lineTo(494,478);g.stroke();
 /* G bar */
-const gx0=300,gy0=214,gw=176,gh=16;
-g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('НАГРУЗКА  G',gx0,206);
+const gx0=22,gy0=528,gw=468,gh=16;
+g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('НАГРУЗКА  G',22,510);
+g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.fillText('MAX '+S.maxG.toFixed(1)+'  MIN '+(S.minG<9?S.minG:0).toFixed(1),162,510);
+g.fillStyle=S.gSm>4.6?'#ff4757':S.gSm>3?'#ffb347':S.gSm<-1?'#ff6b7a':'#3ddc84';g.font='bold 22px "Share Tech Mono",monospace';g.textAlign='right';g.fillText(S.gSm.toFixed(2)+' g',490,512);
 g.fillStyle='#12283a';g.fillRect(gx0,gy0,gw,gh);
 const map=v=>gx0+clamp((v+3)/10,0,1)*gw;
 g.fillStyle='rgba(61,220,132,.22)';g.fillRect(map(-1),gy0,map(3)-map(-1),gh);
@@ -209,28 +239,13 @@ g.fillStyle='rgba(255,71,87,.28)';g.fillRect(map(4.6),gy0,gw-(map(4.6)-gx0),gh);
 g.fillStyle='rgba(255,107,122,.25)';g.fillRect(gx0,gy0,map(-1)-gx0,gh);
 g.strokeStyle='#3a4a58';g.lineWidth=1;g.strokeRect(gx0,gy0,gw,gh);
 [-2,0,1,3,5,6].forEach(v=>{const x=map(v);g.strokeStyle='#4f7690';g.beginPath();g.moveTo(x,gy0+gh);g.lineTo(x,gy0+gh+4);g.stroke();
-g.fillStyle='#6f97ad';g.font='9px "Share Tech Mono",monospace';g.textAlign='center';g.fillText(String(v),x,gy0+gh+14);});
+g.fillStyle='#6f97ad';g.font='11px "Share Tech Mono",monospace';g.textAlign='center';g.fillText(String(v),x,gy0+gh+16);});
 const nx=map(S.gSm);
-g.fillStyle=S.gSm>4.6?'#ff4757':S.gSm>3?'#ffb347':S.gSm<-1?'#ff6b7a':'#3ddc84';
-g.fillRect(nx-2,gy0-3,4,gh+6);
-g.font='bold 17px "Share Tech Mono",monospace';g.textAlign='right';g.fillText(S.gSm.toFixed(2)+' g',gx0+gw,gy0+gh+30);
-g.fillStyle='#8fb8cf';g.font='11px "Share Tech Mono",monospace';g.textAlign='left';
-g.fillText('MAX '+S.maxG.toFixed(1)+'  MIN '+(S.minG<9?S.minG:0).toFixed(1),gx0,gy0+gh+30);
-g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='left';
-g.fillText('AOA '+(S.aoa*R2D).toFixed(1)+'°  '+(S.beta*R2D).toFixed(1)+'° SLIP',300,278);
-/* Prominent fuel block: large remaining quantity, bar, burned and flow. */
-const fuelFrac=clamp(S.fuel/FUEL_CAP,0,1),fuelLow=fuelFrac<.15;
-g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('ТОПЛИВО',300,301);
-g.fillStyle=fuelLow?'#ff4757':'#3ddc84';g.font='bold 21px "Share Tech Mono",monospace';g.textAlign='right';g.fillText(Math.round(S.fuel)+' КГ',476,304);
-g.fillStyle='#12283a';g.fillRect(300,310,176,9);
-g.fillStyle=fuelLow?'#ff4757':'#3ddc84';g.fillRect(300,310,176*fuelFrac,9);
-g.strokeStyle='#3a4a58';g.lineWidth=1;g.strokeRect(300,310,176,9);
-g.fillStyle='#e6f4fb';g.font='bold 13px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('ИЗРАСХОД. '+Math.round(S.fuelUsed)+' КГ',300,336);
-g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='right';g.fillText('QNH '+baroSet(),476,336);
-g.fillStyle=S.antiIce?'#5ec8ff':'#3a4a58';g.fillText('ANTI-ICE '+(S.antiIce?'ON':'OFF'),300,358);
-g.fillStyle=RADIO.on&&inFlight()?'#5ec8ff':'#3a4a58';g.fillText('COM '+(RADIO.on&&inFlight()?'RU':'IDLE'),406,358);
-const gl=g.createLinearGradient(0,0,512,384);gl.addColorStop(0,'rgba(255,255,255,.06)');gl.addColorStop(.4,'rgba(255,255,255,0)');
-g.fillStyle=gl;g.fillRect(0,0,512,384);}
+g.fillStyle=S.gSm>4.6?'#ff4757':S.gSm>3?'#ffb347':S.gSm<-1?'#ff6b7a':'#3ddc84';g.fillRect(nx-2,gy0-3,4,gh+6);
+g.fillStyle='#8fb8cf';g.font='12px "Share Tech Mono",monospace';g.textAlign='left';g.fillText('AOA '+(S.aoa*R2D).toFixed(1)+'°  '+(S.beta*R2D).toFixed(1)+'° SLIP',22,568);
+g.textAlign='right';g.fillText('QNH '+baroSet(),490,568);
+const gl=g.createLinearGradient(0,0,512,H);gl.addColorStop(0,'rgba(255,255,255,.06)');gl.addColorStop(.4,'rgba(255,255,255,0)');
+g.fillStyle=gl;g.fillRect(0,0,512,H);}
 function drawMCP(){
 const g=mcpG;g.clearRect(0,0,1024,96);g.fillStyle='#15191f';g.fillRect(0,0,1024,96);
 const mcpShade=g.createLinearGradient(0,0,0,96);mcpShade.addColorStop(0,'rgba(94,200,255,.12)');mcpShade.addColorStop(.45,'rgba(94,200,255,0)');mcpShade.addColorStop(1,'rgba(0,0,0,.24)');g.fillStyle=mcpShade;g.fillRect(0,0,1024,96);
