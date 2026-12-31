@@ -23,15 +23,17 @@ function replayShot(frame,pos,side,sign){
 const d=frame.v.clone();if(d.lengthSq()<.1)d.set(0,0,-1).applyQuaternion(frame.q);d.normalize();
 side.set(-d.z,0,d.x);if(side.lengthSq()<.01)side.copy(axRight);else side.normalize();side.multiplyScalar(sign);
 pos.copy(frame.p).addScaledVector(d,78).addScaledVector(side,62).add(V3(0,14,0));pos.y=Math.max(3,pos.y);}
-/* Crash replay opens from a black screen: a quiet high whistle sounds for four seconds while the
-   black overlay fades out over the replay that is already running underneath. */
+/* Crash replay opens from a black screen: the black overlay is shown first and held for a short
+   beat, then a quiet high whistle sounds for four seconds while the overlay fades out over the
+   replay that is already running underneath. */
 const CRASH_FADE_SEC=4;
-let crashFadeT=0;
+const CRASH_BLACK_HOLD_SEC=.5;
+let crashFadeT=0,crashHoldT=0,crashWhistleArmed=false;
 function setCrashFade(v){
 const el=$('crashFade');if(el)el.style.opacity=v>0?String(v):'0';
 }
 function resetCrashFade(){
-crashFadeT=0;setCrashFade(0);resetCrashWhistle();
+crashFadeT=0;crashHoldT=0;crashWhistleArmed=false;setCrashFade(0);resetCrashWhistle();
 }
 function beginReplay(ok){
 recordReplayFrame(true);
@@ -48,11 +50,14 @@ RADIO.queue.length=0;stopSpeech();$('ticker').innerHTML='';$('callout').classLis
 resetWave();
 setCam('flyby');jet.g.visible=true;blob.visible=false;S.camLook.copy(first.p);
 document.body.classList.add('replay');
-if(!ok){crashFadeT=CRASH_FADE_SEC;setCrashFade(1);sndCrashWhistle(CRASH_FADE_SEC);}
+if(!ok){crashFadeT=CRASH_FADE_SEC;crashHoldT=CRASH_BLACK_HOLD_SEC;crashWhistleArmed=true;setCrashFade(1);}
 else resetCrashFade();}
 function updateReplay(dt){
 if(!REPLAY.active||S.paused)return;
-if(crashFadeT>0){
+if(crashHoldT>0){
+crashHoldT=Math.max(0,crashHoldT-dt);
+if(crashHoldT===0&&crashWhistleArmed){crashWhistleArmed=false;sndCrashWhistle(CRASH_FADE_SEC);}
+}else if(crashFadeT>0){
 crashFadeT=Math.max(0,crashFadeT-dt);
 setCrashFade(crashFadeT/CRASH_FADE_SEC);
 }
