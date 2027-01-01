@@ -447,6 +447,161 @@ g.drawImage(img,r.x,r.y,r.w,r.h);
 g.restore();
 g.save();g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=Math.max(1,r.w*.008);g.beginPath();g.roundRect(r.x+.5,r.y+.5,r.w-1,r.h-1,Math.max(1.5,r.w*.018));g.stroke();g.restore();
 }
+/* Upper cockpit structure: windshield pillars (left, right) and the central overhead post with its
+   small standby heading display, as in a classic airliner cockpit. Drawn over the glass/weather but
+   behind the glareshield panel picture, so the lower ends vanish behind the panel silhouette.
+   No wipers are added here: wiper blades remain the separate weather option (S.wipers). */
+function canopyMix(a,b,t){return a+(b-a)*t;}
+function silhouetteYAt(ix){
+ const S0=PANEL_SILHOUETTE;
+ if(ix<=S0[0][0])return S0[0][1];
+ for(let i=1;i<S0.length;i++){if(ix<=S0[i][0]){const a=S0[i-1],b=S0[i];return a[1]+(b[1]-a[1])*(ix-a[0])/((b[0]-a[0])||1);}}
+ return S0[S0.length-1][1];
+}
+function drawCanopyPost(g,W,p,def,night,sc){
+ const yTop=-4;
+ const tl={x:def.top[0]*W,y:yTop},tr={x:def.top[1]*W,y:yTop};
+ const bl={x:def.bottom[0]*W},br={x:def.bottom[1]*W};
+ const srcMid=(def.top[0]+def.top[1]+def.bottom[0]+def.bottom[1])/4*1916;
+ const silY=silhouetteYAt(srcMid);
+ const visY=p.py+silY*p.sy;
+ const bottomY=p.py+(silY+88)*p.sy;
+ bl.y=bottomY;br.y=bottomY;
+ const dk=(r,g,b,a)=>{const k=1-night*.58;return 'rgba('+Math.round(r*k)+','+Math.round(g*k+night*5)+','+Math.round(b*k+night*11)+','+(a===undefined?1:a)+')';};
+ const edgeY=y=>{const k=(y-yTop)/(bottomY-yTop);return {y,l:canopyMix(tl.x,bl.x,k),r:canopyMix(tr.x,br.x,k)};};
+ const path=()=>{g.beginPath();g.moveTo(tl.x,tl.y);g.lineTo(tr.x,tr.y);g.lineTo(br.x,br.y);g.lineTo(bl.x,bl.y);g.closePath();};
+ const band=(y0,y1,t0,t1)=>{const a=edgeY(y0),b=edgeY(y1);g.beginPath();
+  g.moveTo(canopyMix(a.l,a.r,t0),a.y);g.lineTo(canopyMix(a.l,a.r,t1),a.y);
+  g.lineTo(canopyMix(b.l,b.r,t1),b.y);g.lineTo(canopyMix(b.l,b.r,t0),b.y);g.closePath();};
+ const eG=edgeY(visY*.58);
+ const grad=g.createLinearGradient(eG.l,0,eG.r,0);
+ grad.addColorStop(0,dk(5,8,11,.94));
+ grad.addColorStop(.07,dk(22,26,30));
+ grad.addColorStop(.22,dk(55,60,64));
+ grad.addColorStop(.43,dk(86,89,88));
+ grad.addColorStop(.58,dk(113,111,105));
+ grad.addColorStop(.66,dk(136,128,116));
+ grad.addColorStop(.76,dk(80,82,82));
+ grad.addColorStop(.91,dk(28,33,38));
+ grad.addColorStop(1,dk(5,8,11,.96));
+ g.save();
+ g.shadowColor='rgba(0,0,0,'+(.55-night*.12).toFixed(2)+')';g.shadowBlur=16*sc;g.shadowOffsetX=4*sc;g.shadowOffsetY=3*sc;
+ path();g.fillStyle=grad;g.fill();
+ g.restore();
+ /* Recessed face channel, beveled edges and a soft warm ridge highlight. */
+ g.save();path();g.clip();
+ band(yTop,visY+40,def.channel[0],def.channel[1]);g.fillStyle='rgba(4,7,10,.34)';g.fill();
+ band(yTop,visY+40,def.channel[0],def.channel[0]+.055);g.fillStyle='rgba(3,6,9,.42)';g.fill();
+ band(yTop,visY+40,def.channel[1]-.04,def.channel[1]);g.fillStyle=dk(172,180,180,.20);g.fill();
+ band(yTop,visY+40,.62,.70);g.fillStyle=dk(214,190,158,.20);g.fill();
+ band(yTop,visY+40,0,.05);g.fillStyle='rgba(0,3,6,.56)';g.fill();
+ band(yTop,visY+40,.95,1);g.fillStyle='rgba(0,3,6,.55)';g.fill();
+ for(const t of def.seams){
+  const y=visY*t,e=edgeY(y);
+  g.strokeStyle=dk(0,0,0,.50);g.lineWidth=1.25*sc;g.beginPath();g.moveTo(e.l+1,e.y);g.lineTo(e.r-1,e.y);g.stroke();
+  g.strokeStyle=dk(192,184,170,.24);g.lineWidth=.7*sc;g.beginPath();g.moveTo(e.l+1.5,e.y+1.3*sc);g.lineTo(e.r-1.5,e.y+1.3*sc);g.stroke();
+ }
+ /* Rivets/screws along the edges between seams. */
+ const rivets=[.10,.27,.45,.65,.84];
+ for(const f of rivets)for(const t of [def.channel[0]-.09,def.channel[1]+.09]){
+  if(t<.04||t>.96)continue;const e=edgeY(visY*f),x=canopyMix(e.l,e.r,t),y=e.y+5*sc;
+  g.fillStyle=dk(9,12,15,.75);g.beginPath();g.arc(x,y,1.5*sc,0,7);g.fill();
+  g.strokeStyle=dk(175,170,160,.30);g.lineWidth=.6*sc;g.beginPath();g.arc(x-.3*sc,y-.3*sc,1.3*sc,Math.PI*.9,Math.PI*1.8);g.stroke();
+ }
+ /* Latch lever (speedbrake/flap style) on the left post and hinge slots on the others. */
+ if(def.latch){
+  const [f0,f1,t0,t1]=def.latch;
+  band(visY*f0,visY*f1,t0,t1);g.fillStyle=dk(13,17,20,.96);g.fill();
+  g.strokeStyle=dk(170,165,152,.42);g.lineWidth=.9*sc;g.stroke();
+  const my=visY*(f0+f1)*.5,e2=edgeY(my),mx=canopyMix(e2.l,e2.r,(t0+t1)*.5);
+  g.fillStyle=dk(95,96,90,.85);g.beginPath();g.arc(mx,e2.y,2.4*sc,0,7);g.fill();
+  g.fillStyle=dk(12,15,18,.9);g.beginPath();g.arc(mx,e2.y,1.1*sc,0,7);g.fill();
+ }else{
+  band(visY*.47,visY*.55,.34,.62);g.fillStyle=dk(11,15,18,.88);g.fill();
+  g.strokeStyle=dk(150,145,132,.32);g.lineWidth=.8*sc;g.stroke();
+  const mi=canopyMix(visY*.47,visY*.55,.5)*0;
+  const mx=edgeY((visY*.47+visY*.55)*.5);
+  g.fillStyle=dk(88,90,86,.72);g.beginPath();g.arc(canopyMix(mx.l,mx.r,.48),mx.y,1.9*sc,0,7);g.fill();
+ }
+ g.restore();
+ /* Edge strokes: dark outer rim, cool inner highlight and warm sunlit lip. */
+ path();g.strokeStyle=dk(3,6,9,.90);g.lineWidth=1.5*sc;g.stroke();
+ g.beginPath();g.moveTo(tr.x,tr.y);g.lineTo(br.x,br.y);
+ g.strokeStyle=dk(218,188,150,.72*(def.light??.8));g.lineWidth=1.6*sc;g.stroke();
+ g.beginPath();g.moveTo(tl.x+2.2*sc,tl.y);g.lineTo(bl.x+2.2*sc,bl.y);
+ g.strokeStyle=dk(164,190,208,.30);g.lineWidth=1.0*sc;g.stroke();
+ /* Base collar blending the post into the glareshield. */
+ const cy0=visY-24*sc,cy1=visY+26*sc,e0=edgeY(cy0),e1=edgeY(cy1),pad0=(e0.r-e0.l)*.09,pad1=(e1.r-e1.l)*.18;
+ g.beginPath();g.moveTo(e0.l-pad0,cy0);g.lineTo(e0.r+pad0,cy0);g.lineTo(e1.r+pad1,cy1);g.lineTo(e1.l-pad1,cy1);g.closePath();
+ const cgr=g.createLinearGradient(e0.l-pad0,0,e0.r+pad0,0);
+ cgr.addColorStop(0,dk(7,10,13,.96));cgr.addColorStop(.45,dk(66,70,72,.96));cgr.addColorStop(.72,dk(122,118,108,.94));cgr.addColorStop(1,dk(18,22,26,.96));
+ g.fillStyle=cgr;g.fill();g.strokeStyle=dk(0,0,0,.65);g.lineWidth=1*sc;g.stroke();
+ g.beginPath();g.moveTo(e0.l-pad0+2*sc,cy0+1.8*sc);g.lineTo(e0.r+pad0-2*sc,cy0+1.8*sc);
+ g.strokeStyle=dk(200,190,174,.35);g.lineWidth=.8*sc;g.stroke();
+}
+function drawCanopyBox(g,W,p,night,sc){
+ const panelTop=p.py+53*p.sy;
+ const bw=Math.min(W*.084,panelTop*.62),bh=bw*.78;
+ const x=.622*W,y=panelTop*.145;
+ const dk=(r,g,b,a)=>{const k=1-night*.52;return 'rgba('+Math.round(r*k)+','+Math.round(g*k+night*8)+','+Math.round(b*k+night*14)+','+(a===undefined?1:a)+')';};
+ /* Bracket tying the overhead unit to the central post. */
+ g.beginPath();g.moveTo(.618*W,y+bh*.20);g.lineTo(x+bw*.55,y+bh*.12);g.lineTo(x+bw*.55,y+bh*.76);g.lineTo(.605*W,y+bh*.64);g.closePath();
+ g.fillStyle=dk(15,19,22,.96);g.fill();g.strokeStyle=dk(0,0,0,.6);g.lineWidth=1*sc;g.stroke();
+ g.save();
+ g.shadowColor='rgba(0,0,0,.5)';g.shadowBlur=12*sc;g.shadowOffsetX=3*sc;g.shadowOffsetY=4*sc;
+ rr(g,x,y,bw,bh,bw*.075);
+ let gr=g.createLinearGradient(0,y,0,y+bh);
+ gr.addColorStop(0,dk(60,63,64));gr.addColorStop(.12,dk(37,40,42));gr.addColorStop(.58,dk(22,25,28));gr.addColorStop(1,dk(9,12,15));
+ g.fillStyle=gr;g.fill();
+ g.restore();
+ rr(g,x,y,bw,bh,bw*.075);
+ gr=g.createLinearGradient(x,0,x+bw,0);
+ gr.addColorStop(0,dk(160,182,200,.10));gr.addColorStop(.6,dk(0,0,0,0));gr.addColorStop(1,dk(214,174,132,.18));
+ g.fillStyle=gr;g.fill();
+ g.strokeStyle=dk(150,152,148,.38);g.lineWidth=1.1*sc;g.stroke();
+ /* Recessed face plate and standby heading screen. */
+ const px=x+bw*.095,py=y+bh*.13,pw=bw*.81,ph=bh*.68;
+ rr(g,px,py,pw,ph,bw*.045);g.fillStyle='#050809';g.fill();
+ g.strokeStyle='rgba(0,0,0,.8)';g.lineWidth=1.4*sc;g.stroke();
+ const gpw=pw-4*sc,gph=ph-4*sc,gx=px+2*sc,gy=py+2*sc;
+ rr(g,gx,gy,gpw,gph,bw*.028);
+ const sgr=g.createLinearGradient(0,gy,0,gy+gph);
+ sgr.addColorStop(0,'#0d1718');sgr.addColorStop(.5,'#071011');sgr.addColorStop(1,'#040809');
+ g.fillStyle=sgr;g.fill();
+ g.strokeStyle='rgba(95,125,120,.28)';g.lineWidth=.7*sc;g.stroke();
+ /* Heading readout (magenta/white LED digits like a standby compass). */
+ const q=S.quat;let hdg=0;
+ if(q){const fx=-2*(q.x*q.z+q.w*q.y),fz=2*(q.x*q.x+q.y*q.y)-1;hdg=Math.round(((Math.atan2(fx,-fz)*180/Math.PI)+360)%360)%360;}
+ const hd=String(hdg).padStart(3,'0');
+ g.save();g.beginPath();rr(g,gx,gy,gpw,gph,bw*.028);g.clip();
+ g.fillStyle='rgba(160,210,180,.55)';g.font='bold '+Math.max(5,bh*.105)+'px "Share Tech Mono",monospace';g.textAlign='left';g.textBaseline='top';
+ g.fillText('HDG',gx+gpw*.11,gy+gph*.10);
+ g.textAlign='right';g.fillText('STBY',gx+gpw*.89,gy+gph*.10);
+ g.shadowColor='rgba(220,248,225,.85)';g.shadowBlur=5*sc;
+ g.fillStyle='#e2efe4';g.font='bold '+Math.max(8,bh*.34)+'px "Share Tech Mono",monospace';g.textAlign='center';g.textBaseline='middle';
+ g.fillText(hd,gx+gpw*.45,gy+gph*.57);
+ g.fillStyle='#a9d4b8';g.font='bold '+Math.max(6,bh*.14)+'px "Share Tech Mono",monospace';g.textAlign='right';
+ g.fillText('°',gx+gpw*.82,gy+gph*.48);
+ g.shadowBlur=0;
+ g.fillStyle='rgba(255,190,90,.85)';g.beginPath();g.arc(gx+gpw*.86,gy+gph*.72,1.3*sc,0,7);g.fill();
+ g.fillStyle='rgba(130,170,150,.32)';g.beginPath();g.moveTo(gx+gpw*.1,gy+gph*.86);g.lineTo(gx+gpw*.7,gy);g.lineTo(gx+gpw*.86,gy);g.lineTo(gx+gpw*.18,gy+gph*.86);g.closePath();g.fill();
+ g.restore();
+ /* Small bezel screws. */
+ for(const [sx,sy] of [[x+bw*.055,y+bh*.16],[x+bw*.945,y+bh*.16],[x+bw*.055,y+bh*.86],[x+bw*.945,y+bh*.86]]){
+  g.fillStyle=dk(12,15,17,.9);g.beginPath();g.arc(sx,sy,1.6*sc,0,7);g.fill();
+  g.strokeStyle='rgba(190,185,170,.32)';g.lineWidth=.7*sc;g.beginPath();g.arc(sx-.3*sc,sy-.3*sc,1.4*sc,Math.PI*.9,Math.PI*1.8);g.stroke();
+ }
+}
+function drawCanopyFrame(g,W,H,p,night){
+ const sc=clamp(Math.min(W,H)/900,.55,1.45);
+ const posts=[
+  {top:[.226,.271],bottom:[.284,.328],channel:[.25,.60],seams:[.15,.35,.56,.76,.92],latch:[.49,.62,.31,.64],light:.95},
+  {top:[.595,.637],bottom:[.566,.608],channel:[.34,.60],seams:[.18,.40,.63,.84,.95],latch:null,light:.88},
+  {top:[.925,1.015],bottom:[.884,.946],channel:[.30,.58],seams:[.22,.48,.72,.90],latch:null,light:.55}
+ ];
+ for(const def of posts)drawCanopyPost(g,W,p,def,night,sc);
+ drawCanopyBox(g,W,p,night,sc);
+}
 function drawCockpit(frameDt=1/60){
 const g=cg2,W=CW,H=CH;if(W<1||H<1)return;g.clearRect(0,0,W,H);
 const shk=panelShake();
@@ -482,6 +637,8 @@ g.moveTo(hx+8,hy+hh*2-14);g.lineTo(hx+8,hy+hh*2-8);g.lineTo(hx+14,hy+hh*2-8);g.m
 g.restore();}
 /* Rain, snow and wipers live on the windscreen; the panel is drawn over them below its silhouette. */
 drawGlassWeather(g,W,H,glassBottom,frameDt);
+/* Canopy pillars and central overhead post frame the windscreen; the panel picture covers their feet. */
+drawCanopyFrame(g,W,H,p,night);
 /* Reference panel picture with a subtle night tint, then the live instrument displays on top. */
 drawPanelImage(g,W,H,p,night);
 const pfdR=panelRect('pfd',p),ndR=panelRect('nd',p),eiR=panelRect('eicas',p),sysR=panelRect('sys',p);
