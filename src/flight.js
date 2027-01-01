@@ -107,7 +107,7 @@ resetTakeoff();resetFailure();S.reverse=false;
 const mtn=mode==='takeoff'||mode==='mountain'||mode==='mountain-short'||mode==='mountain-long'||mode==='mountain-above';
 setScenario(mtn?'mountain':'carrier');S.mode=mode;S.mission=missionId;S.missionCaptured=false;S.interceptDist=0;S.started=true;S.paused=false;S.crashed=false;S.onDeck=false;S.trapped=false;S.trapWire=-1;S.touch=null;S.resultShown=false;S.finished=false;
 S.bounces=0;S.runout=0;S.doneT=0;S.runwayYaw=0;S.runwaySlip=0;S.gsSamples=0;S.gsSum=0;resetDebrief();S.maxG=0;S.minG=9;S.maxBank=0;S.callouts={};S.goAround=false;S.circuit=null;
-S.omega.set(0,0,0);S.brakes=false;S.spdBrk=false;S.engOut=0;S.stall=false;S.shake=0;S.lookYaw=0;S.trapCamDone=false;S.prevLocal=null;
+S.omega.set(0,0,0);S.brakes=false;S.spdBrk=false;S.spdBrkLever=0;S.spdBrkPos=0;S.spdBrkArmFault=false;S.flapLeverPos=S.flaps;S.engOut=0;S.stall=false;S.shake=0;S.lookYaw=0;S.trapCamDone=false;S.prevLocal=null;
 S.gSm=1;S.gx=0;S.locT=0;S.gState='';
 /* A/T is ON by default in every mission; the autopilot (AP) is a separate system and stays OFF until Z. */
 S.at=S.diff!=='real';S.trim=null;S.baro=1013;S.ap=false;S.apMode='OFF';
@@ -168,7 +168,7 @@ radio('КРУГ','Двести семнадцатый, снижайтесь и �
 radio('ЭКИПАЖ','Снижаюсь три тысячи, сто восемьдесят, давление '+S.qnh+', двести семнадцатый.','Descend three thousand, 180, 217.','pilot');
 }
 if(missionId&&missionId!=='mountain-above'&&missionId!=='carrier-above')setupMission(missionId);
-S.gearPos=S.gear?1:0;S.flapPos=S.flaps;S.hookPos=S.hook?1:0;
+S.gearPos=S.gear?1:0;S.flapPos=S.flaps;S.flapLeverPos=S.flaps;S.spdBrkPos=S.spdBrkLever||0;S.hookPos=S.hook?1:0;
 S.n1=20+S.throttle*80;S.egt=350+S.n1*3.4;S.fuelUsed=0;S.fuelFlow=0;S.vsSm=S.vel.y;S.radAlt=radioAltitude();
 S.camPos.copy(S.pos).add(V3(30,10,40));S.flybyInit=false;
 $('briefing').classList.remove('show');$('result').classList.remove('show');$('pauseOv').classList.remove('show');

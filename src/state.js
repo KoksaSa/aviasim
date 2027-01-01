@@ -18,7 +18,7 @@ export function initState(){
  S={
  mode:'long',started:false,paused:false,crashed:false,crashReason:'',crashKind:'',
  pos:V3(),vel:V3(),quat:new THREE.Quaternion(),omega:V3(),
- throttle:.3,gear:false,gearPos:0,flaps:0,flapPos:0,hook:false,hookPos:0,spdBrk:false,brakes:false,brakesTouch:false,joyBrake:false,engOut:0,
+ throttle:.3,gear:false,gearPos:0,flaps:0,flapPos:0,flapLeverPos:0,hook:false,hookPos:0,spdBrk:false,spdBrkLever:0,spdBrkPos:0,spdBrkArmFault:false,brakes:false,brakesTouch:false,joyBrake:false,engOut:0,
  at:true,ap:false,apMode:'OFF',diff:'arcade',invert:false,
  cam:'cockpit',hudOn:true,railOn:true,panelOn:!document.body.classList.contains('paneloff'),
  quality:'high',sea:1,foam:1,flare:.85,haze:1,details:true,gOn:true,gAmt:1.5,lookYaw:0,lookDown:6,
@@ -44,6 +44,9 @@ export const airDensity=()=>RHO*288.15/(273.15+(Number.isFinite(S.temp)?S.temp:1
 export const baroSet=()=>S.diff==='real'?S.baro:S.qnh;
 export const pressureAltFt=()=>S.pos.y*3.28084+(baroSet()-S.qnh)*27;
 export function inFlight(){return S.started&&!S.crashed&&!S.resultShown;}
+/* Speedbrake lever can be armed unless the system is explicitly faulted or both engines are out
+   (no hydraulic/electric power to pressurise the ground-spoiler arming circuit). */
+export function spdBrkFaulted(){return !!S.spdBrkArmFault||S.engOut===3;}
 /* Small 2D panel vibration while rolling on the mountain runway. Amplitude is linear in speed and exactly zero at rest,
    paused, crashed or outside the runway; both the cockpit canvas and HUD canvas use this same offset so the glass stays aligned. */
 export function panelShake(){

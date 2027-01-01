@@ -180,7 +180,10 @@ function updateVisuals(dt){
 if(!REPLAY.active){
 S.gearPos=lerp(S.gearPos,S.gear?1:0,1-Math.exp(-1.8*dt));
 S.flapPos=lerp(S.flapPos,S.flaps,1-Math.exp(-2*dt));
-S.hookPos=lerp(S.hookPos,S.hook?1:0,1-Math.exp(-2.5*dt));}
+S.hookPos=lerp(S.hookPos,S.hook?1:0,1-Math.exp(-2.5*dt));
+/* Cockpit lever positions follow the selected detents smoothly (the flap surfaces lag behind via flapPos). */
+S.flapLeverPos=lerp(S.flapLeverPos??S.flaps,S.flaps,1-Math.exp(-9*dt));
+S.spdBrkPos=lerp(S.spdBrkPos??S.spdBrkLever??0,S.spdBrkLever??0,1-Math.exp(-9*dt));}
 jet.g.position.copy(S.pos);jet.g.quaternion.copy(S.quat);
 const gp=S.gearPos;
 jet.gearN.rotation.x=(1-gp)*-1.5;jet.gearN.visible=gp>.02;

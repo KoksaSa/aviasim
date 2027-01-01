@@ -1,5 +1,5 @@
 import {$,clamp,V3,G,hdgDir} from './config.js';
-import {S,panelShake} from './state.js';
+import {S,panelShake,spdBrkFaulted} from './state.js';
 import {skyUni} from './render.js';
 import {sndSwitch} from './comms.js';
 import {eiC,ndC,pfdC} from './instruments.js';
@@ -224,12 +224,37 @@ let yokeWheelImg=null,yokeWheelReady=false,yokeColumnImg=null,yokeColumnReady=fa
 const LEVER_IMG={x:1254,y:246,w:114,h:172};
 const LEVER_PIVOT_Y=416,LEVER_CX=1310.5,LEVER_SQUASH=.62,LEVER_WIDEN=.05;
 const LEVER_HIT={x0:1250,x1:1372,y0:238,y1:424};
+/* Speedbrake lever (left of pedestal, UP/ARM/EXTENDED detents) and flaps lever (right of pedestal,
+   UP/15/30 detents). Their static pictures were inpainted out of the panel photo; these transparent
+   sprites slide vertically along the gate with smooth S.spdBrkPos / S.flapLeverPos. */
+const SB_SPR={x:1190,y:244,w:48,h:106},SB_DY=[0,40,72];
+const FL_SPR={x:1382,y:286,w:42,h:74},FL_DY=[0,59,112];
+const SB_HIT={x0:1186,x1:1246,y0:240,y1:428};
+const FL_HIT={x0:1372,x1:1428,y0:282,y1:478};
+const TOGA_BTN=[{x:1279,y:455},{x:1333,y:455}],TOGA_R=27;
+const togaPress=[false,false];
 let panelImg=null,panelReady=false,leverImg=null,leverReady=false;
+let spdBrkImg=null,spdBrkReady=false,flapsImg=null,flapsReady=false;
 function leverPose(){
 const t=clamp(S.throttle||0,0,1);
 return {ky:LEVER_SQUASH+(1-LEVER_SQUASH)*t,kx:1+LEVER_WIDEN*(1-t)};
 }
+function detentY(t,dy){t=clamp(t,0,2);return t<=1?dy[0]+(dy[1]-dy[0])*t:dy[1]+(dy[2]-dy[1])*(t-1);}
 function drawLevers(g,p){
+g.save();g.translate(0,p.py);g.scale(p.sx,p.sy);
+if(spdBrkReady){
+ const t=clamp(S.spdBrkPos??S.spdBrkLever??0,0,2);
+ g.drawImage(spdBrkImg,SB_SPR.x,SB_SPR.y+detentY(t,SB_DY),SB_SPR.w,SB_SPR.h);
+}
+if(flapsReady){
+ const t=clamp(S.flapLeverPos??S.flaps??0,0,2);
+ g.drawImage(flapsImg,FL_SPR.x,FL_SPR.y+detentY(t,FL_DY),FL_SPR.w,FL_SPR.h);
+}
+/* TO/GA pushbuttons sit below the thrust levers; darken the pressed one (they carry no lamps). */
+for(let i=0;i<2;i++)if(togaPress[i]){const b=TOGA_BTN[i];
+ g.fillStyle='rgba(0,0,0,.38)';g.beginPath();g.arc(b.x,b.y,TOGA_R-6,0,7);g.fill();
+ g.strokeStyle='rgba(190,210,225,.28)';g.lineWidth=1.4;g.beginPath();g.arc(b.x-1,b.y-1,TOGA_R-2,Math.PI*.9,Math.PI*1.8);g.stroke();}
+g.restore();
 if(!leverReady)return;
 const {ky,kx}=leverPose();
 g.save();
@@ -239,13 +264,23 @@ g.translate(-LEVER_CX,-LEVER_PIVOT_Y);
 g.drawImage(leverImg,LEVER_IMG.x,LEVER_IMG.y,LEVER_IMG.w,LEVER_IMG.h);
 g.restore();
 }
-export function cockpitLeverHit(x,y){
-if(S.cam!=='cockpit'||CW<1||CH<1)return false;
-const p=panelGeom(CW,CH),pose=leverPose();
-const top=LEVER_PIVOT_Y-(LEVER_PIVOT_Y-LEVER_IMG.y)*pose.ky-10;
-const ix=x/p.sx,iy=(y-p.py)/p.sy;
-return ix>=LEVER_HIT.x0&&ix<=LEVER_HIT.x1&&iy>=top&&iy<=LEVER_HIT.y1;
+/* Hit test in source-image coordinates. Returns the control under (x,y) for dragging/clicking. */
+export function cockpitControlAt(x,y){
+if(S.cam!=='cockpit'||CW<1||CH<1)return null;
+const p=panelGeom(CW,CH),ix=x/p.sx,iy=(y-p.py)/p.sy;
+for(let i=0;i<2;i++){const b=TOGA_BTN[i];if(Math.hypot(ix-b.x,iy-b.y)<=TOGA_R)return {id:'toga',index:i,ix,iy};}
+const pose=leverPose(),top=LEVER_PIVOT_Y-(LEVER_PIVOT_Y-LEVER_IMG.y)*pose.ky-10;
+if(ix>=LEVER_HIT.x0&&ix<=LEVER_HIT.x1&&iy>=top&&iy<=LEVER_HIT.y1)return {id:'throttle',ix,iy};
+if(ix>=SB_HIT.x0&&ix<=SB_HIT.x1&&iy>=SB_HIT.y0&&iy<=SB_HIT.y1)return {id:'speedbrake',ix,iy};
+if(ix>=FL_HIT.x0&&ix<=FL_HIT.x1&&iy>=FL_HIT.y0&&iy<=FL_HIT.y1)return {id:'flaps',ix,iy};
+return null;
 }
+export function cockpitSourcePos(x,y){
+if(S.cam!=='cockpit'||CW<1||CH<1)return null;
+const p=panelGeom(CW,CH);return {ix:x/p.sx,iy:(y-p.py)/p.sy};
+}
+export function cockpitLeverHit(x,y){const h=cockpitControlAt(x,y);return !!h&&h.id==='throttle';}
+export function setCockpitTogaPress(index,on){if(index>=0&&index<2)togaPress[index]=!!on;}
 /* Cockpit annunciator lights. The reference picture has only painted lamps, so the landing-gear
    annunciator row is redrawn live (green = locked down, amber = in transit, dark = up) and a master
    annunciator panel is mounted on the blank plate between the ND and EICAS screens. */
@@ -260,14 +295,18 @@ export function annunciatorState(){
  const gearDown=!!S.gear&&gp>=.9,gearUp=!S.gear&&gp<=.1,gearMoving=!gearDown&&!gearUp;
  const hookDown=!!S.hook&&hp>=.9,hookUp=!S.hook&&hp<=.1,hookMoving=!hookDown&&!hookUp;
  const flapMoving=Math.abs(clamp(S.flapPos||0,0,2)-(S.flaps||0))>.05;
- const flaps=[0,1,2].map(i=>S.flaps===i?(flapMoving?'amber':'green'):null);
+ /* Flaps extended lamps: green at the reached detent; amber while the surfaces are still travelling. */
+ const flaps=[null,S.flaps===1?(flapMoving?'amber':'green'):null,S.flaps===2?(flapMoving?'amber':'green'):null];
+ const lever=S.spdBrkLever||0,fault=spdBrkFaulted();
+ const armed=lever===1&&!fault,doNotArm=lever===1&&fault,extended=!!S.spdBrk;
  const ap=!S.ap?null:(S.apMode==='ARM'?'amber':'green');
  const warn=S.stall?'red':(S.overspeed?'amber':null);
  return {
   gear:{down:gearDown,moving:gearMoving,color:gearDown?'green':gearMoving?'amber':null},
   flaps,
+  transit:flapMoving,
+  speedbrake:{armed,doNotArm,extended},
   lamps:[
-   {id:'spdBrk',label:'ЩИТОК',color:S.spdBrk?'amber':null},
    {id:'at',label:'A/T',color:S.at?'green':null},
    {id:'ap',label:'АВТОПИЛОТ',color:ap},
    {id:'hook',label:'КРЮК',color:hookDown?'green':hookMoving?'amber':null},
@@ -304,7 +343,11 @@ function drawLamp(g,x,y,w,h,label,color,night,fs){
   g.strokeStyle='rgba(130,150,168,.16)';g.lineWidth=.5;g.stroke();
   g.fillStyle='#6c7c89';
  }
- g.font='bold '+fs+'px "Share Tech Mono",monospace';g.textAlign='center';g.textBaseline='middle';
+ /* Shrink long captions so every label stays inside its lens. */
+ let f=fs;g.font='bold '+f+'px "Share Tech Mono",monospace';
+ const maxW=w-4.5;
+ while(f>5.2&&g.measureText(label).width>maxW){f-=.35;g.font='bold '+f+'px "Share Tech Mono",monospace';}
+ g.textAlign='center';g.textBaseline='middle';
  g.fillText(label,x+w/2,y+h/2+.4);
  g.restore();
 }
@@ -319,8 +362,9 @@ function drawAnnunciators(g,p,night){
   const labels=['НОС','ЛЕВ','ПР'],lw=(gw-6-4)/3;
   for(let i=0;i<3;i++)drawLamp(g,gx+2+i*(lw+2),gy+3,lw,gh-6,labels[i],st.gear.color,night,8);
   g.restore();}
- /* master annunciator panel on the blank plate between ND and EICAS */
- {const x0=696,y0=320,w=134,h=192,px=x0+4,py=y0+4,pw=w-8,ph=h-8;
+ /* Master annunciator panel on the plate between ND and EICAS: dedicated speedbrake lights,
+    LE flaps transit, green flap position lamps, then the remaining system lamps. */
+ {const x0=696,y0=320,w=150,h=192,px=x0+4,py=y0+4,pw=w-8,ph=h-8;
   g.save();g.beginPath();g.roundRect(x0,y0,w,h,4);
   let gr=g.createLinearGradient(x0,y0,x0,y0+h);
   gr.addColorStop(0,'#252d36');gr.addColorStop(.5,'#1a2128');gr.addColorStop(1,'#12181e');
@@ -336,15 +380,25 @@ function drawAnnunciators(g,p,night){
   gr.addColorStop(0,'rgba(150,190,220,.08)');gr.addColorStop(.45,'rgba(150,190,220,0)');
   g.fillStyle=gr;g.fillRect(px,py,pw,ph);g.restore();
   g.font='bold 8px "Share Tech Mono",monospace';g.textAlign='center';g.textBaseline='middle';
-  g.fillStyle='#8ea3b5';g.fillText('СИГНАЛИЗАЦИЯ',x0+w/2,py+8);
-  g.font='7px "Share Tech Mono",monospace';g.fillStyle='#6f8496';g.fillText('ЗАКРЫЛКИ',x0+w/2,py+19);
-  const fy=py+25,fh=19,fgap=2,fw=(pw-4-fgap*2)/3,fl=['УБР','ПОЛ','ПОСАД'];
-  for(let i=0;i<3;i++)drawLamp(g,px+2+i*(fw+fgap),fy,fw,fh,fl[i],st.flaps[i],night,8.5);
-  const gy0=fy+fh+5,gpad=2,ggap=3,cw=(pw-gpad*2-ggap)/2,rows=5;
-  const ch=(py+ph-3-gy0-ggap*(rows-1))/rows;
+  g.fillStyle='#8ea3b5';g.fillText('ANNUNCIATOR',x0+w/2,py+8);
+  const sb=st.speedbrake;
+  const rows=[
+   {id:'sbArmed',label:'SPEEDBRAKE ARMED',color:sb.armed?'green':null},
+   {id:'sbDoNotArm',label:'SPEEDBRAKE DO NOT ARM',color:sb.doNotArm?'amber':null},
+   {id:'sbExtended',label:'SPEEDBRAKES EXTENDED',color:sb.extended?'amber':null},
+   {id:'leTransit',label:'LE FLAPS TRANSIT',color:st.transit?'amber':null}
+  ];
+  let y=py+15;const rh=16.5,rgap=2;
+  for(const L of rows){drawLamp(g,px+2,y,pw-4,rh,L.label,L.color,night,9.5);y+=rh+rgap;}
+  y+=1;
+  const fgap=2,fw=(pw-4-fgap*2)/3,fl=['FLAP UP','FLAP 15','FLAP 30'];
+  for(let i=0;i<3;i++)drawLamp(g,px+2+i*(fw+fgap),y,fw,17,fl[i],st.flaps[i],night,8.2);
+  y+=17+4;
+  const gpad=2,ggap=2,cw=(pw-gpad*2-ggap)/2,rowsN=Math.ceil(st.lamps.length/2);
+  const avail=py+ph-2-y,ch=(avail-ggap*(rowsN-1))/rowsN;
   for(let i=0;i<st.lamps.length;i++){
    const L=st.lamps[i],col=i%2,row=(i/2)|0;
-   drawLamp(g,px+gpad+col*(cw+ggap),gy0+row*(ch+ggap),cw,ch,L.label,L.color,night,8);
+   drawLamp(g,px+gpad+col*(cw+ggap),y+row*(ch+ggap),cw,ch,L.label,L.color,night,7.8);
   }
   g.restore();}
  g.restore();
@@ -451,6 +505,8 @@ ckC=$('ck');cg2=ckC.getContext('2d');
 resizeCK();
 panelImg=new Image();panelImg.decoding='async';panelImg.onload=()=>{panelReady=true;};panelImg.src='assets/cockpit-panel.jpg';
 leverImg=new Image();leverImg.decoding='async';leverImg.onload=()=>{leverReady=true;};leverImg.src='assets/cockpit-levers.png';
+ spdBrkImg=new Image();spdBrkImg.decoding='async';spdBrkImg.onload=()=>{spdBrkReady=true;};spdBrkImg.src='assets/cockpit-speedbrake.png';
+ flapsImg=new Image();flapsImg.decoding='async';flapsImg.onload=()=>{flapsReady=true;};flapsImg.src='assets/cockpit-flaps.png';
 yokeWheelImg=new Image();yokeWheelImg.decoding='async';yokeWheelImg.onload=()=>{yokeWheelReady=true;};yokeWheelImg.src='assets/cockpit-yoke-wheel.png';
 yokeColumnImg=new Image();yokeColumnImg.decoding='async';yokeColumnImg.onload=()=>{yokeColumnReady=true;};yokeColumnImg.src='assets/cockpit-yoke-column.png';
 for(let i=0;i<26;i++)DUST.push({x:Math.random(),y:Math.random(),r:.6+Math.random()*1.8,a:.02+Math.random()*.05});
