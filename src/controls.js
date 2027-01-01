@@ -4,6 +4,7 @@ import {renderer,composer,bloom,gradePass,resizeRefl,skyUni} from './render.js';
 import {helo,freighter,gulls,aimW,axWorld,axRight} from './carrier.js';
 import {jet} from './aircraft.js';
 import {say,radio,sndWave,sndGear,sndFlaps,sndYoke,sndSwitch,sndSwitchChannel,flashWave,stopSpeech,RADIO,setFreq} from './comms.js';
+import {cockpitLeverHit} from './cockpit.js';
 
 const chipEls={},codeChip={};
 
@@ -78,17 +79,43 @@ if(S.ap&&(Math.abs(pitch)>.05||Math.abs(roll)>.05||Math.abs(yaw)>.05))disconnect
 if(S.onDeck||S.trapped)resetYokeAudio();else updateYokeAudio(pitch,roll,dt);
 return {pitch,roll,yaw:clamp(yaw,-1,1)};}
 
+function manualThrottle(v,announce){
+S.throttle=clamp(v,0,1);S.apThrI=S.throttle;
+if(S.at){S.at=false;if(announce)say('A/T отключена — ручная тяга');}
+syncPanel();
+}
 export function initInput(){
 const glC=$('gl');
-glC.addEventListener('pointerdown',e=>{if(!S.started)return;S.drag.active=true;S.drag.ox=e.clientX;S.drag.oy=e.clientY;glC.setPointerCapture(e.pointerId);});
-glC.addEventListener('pointermove',e=>{if(!S.drag.active)return;
+let leverDrag=null;
+const leverRange=()=>Math.max(110,Math.min(260,innerHeight*.28));
+glC.addEventListener('pointerdown',e=>{
+if(!S.started||leverDrag)return;
+/* The two thrust handles on the cockpit pedestal: drag vertically to set manual thrust. */
+if(cockpitLeverHit(e.clientX,e.clientY)){
+e.preventDefault();
+leverDrag={id:e.pointerId,y:e.clientY,start:S.throttle};
+try{glC.setPointerCapture(e.pointerId);}catch(_){}
+glC.style.cursor='ns-resize';return;}
+S.drag.active=true;S.drag.ox=e.clientX;S.drag.oy=e.clientY;try{glC.setPointerCapture(e.pointerId);}catch(_){}});
+glC.addEventListener('pointermove',e=>{
+if(leverDrag){if(e.pointerId!==leverDrag.id)return;
+manualThrottle(leverDrag.start+(leverDrag.y-e.clientY)/leverRange(),true);return;}
+if(!S.drag.active){
+if(S.started&&cockpitLeverHit(e.clientX,e.clientY))glC.style.cursor='ns-resize';
+else if(glC.style.cursor==='ns-resize')glC.style.cursor='';
+return;}
 if(S.cam==='cockpit'){S.lookYaw=clamp(S.lookYaw-(e.clientX-S.drag.ox)*.0035,-1.15,1.15);
 S.drag.ox=e.clientX;S.drag.oy=e.clientY;
 }else{S.stick.active=true;S.stick.x=clamp((e.clientX-S.drag.ox)/80,-1,1);S.stick.y=clamp(-(e.clientY-S.drag.oy)/80,-1,1);}});
-const dragEnd=()=>{S.drag.active=false;S.stick.active=false;S.stick.x=0;S.stick.y=0;};
+const dragEnd=e=>{
+if(leverDrag&&(!e||e.pointerId===leverDrag.id)){
+if(e&&glC.hasPointerCapture(e.pointerId))glC.releasePointerCapture(e.pointerId);
+leverDrag=null;glC.style.cursor='';return;}
+S.drag.active=false;S.stick.active=false;S.stick.x=0;S.stick.y=0;};
 glC.addEventListener('pointerup',dragEnd);glC.addEventListener('pointercancel',dragEnd);
+glC.addEventListener('pointerleave',()=>{if(!leverDrag&&glC.style.cursor==='ns-resize')glC.style.cursor='';});
 glC.addEventListener('wheel',e=>{if(!S.started)return;e.preventDefault();
-S.throttle=clamp(S.throttle-Math.sign(e.deltaY)*.05,0,1);S.apThrI=S.throttle;if(S.at){S.at=false;say('A/T отключена — ручная тяга');}syncPanel();},{passive:false});
+manualThrottle(S.throttle-Math.sign(e.deltaY)*.05,true);},{passive:false});
 const stickEl=$('stick'),knob=$('knob');
 stickEl.addEventListener('pointerdown',e=>{stickEl.setPointerCapture(e.pointerId);touchStick(e);});
 stickEl.addEventListener('pointermove',e=>{if(e.buttons||e.pressure>0)touchStick(e);});
@@ -165,6 +192,7 @@ if(apCfgQueue.length){apCfgQueue[0].t-=dt;if(apCfgQueue[0].t<=0)apCfgQueue.shift
 function setCam(c){S.cam=c;$('camSel').value=c;$('qCam').value=c;S.flybyInit=false;
 document.body.classList.toggle('cockpit',c==='cockpit');
 $('ck').style.display=c==='cockpit'?'block':'none';
+$('gl').style.cursor='';
 jet.g.visible=c!=='cockpit';jet.fus.visible=c!=='wing';
 if(c!=='cockpit')S.lookYaw=0;}
 function cycleCam(){const a=['cockpit','chase','wing','lso','flyby'];sndSwitch();setCam(a[(a.indexOf(S.cam)+1)%a.length]);say('Камера: '+$('camSel').selectedOptions[0].text);}

@@ -206,16 +206,167 @@ addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&!/INPUT|SELECT|TEX
 
 /* Reference cockpit panel (assets/cockpit-panel.jpg, 1916x536). It is drawn bottom-anchored across the
    full screen width, with a cut-out above the glareshield silhouette so the 3D view shows there.
-   Only the four main displays stay live: PFD, ND and EICAS canvases are composited into their screen
-   rectangles (the reference control wheel is masked out so it stays in front), and the DOM approach map
-   sits over the right-hand systems display. Everything else on the panel is the static picture. */
+   The four main displays stay live (PFD, ND, EICAS canvases and the DOM approach map over the right-hand
+   systems display); the control wheel and thrust levers are transparent sprites animated over the picture. */
 const PANEL_IMG_W=1916,PANEL_IMG_H=536;
 const PANEL_SILHOUETTE=[[0,195],[50,176],[100,158],[150,141],[200,126],[250,112],[300,98],[350,85],[400,72],[450,60],[470,54],[500,53],[1400,53],[1450,59],[1500,72],[1550,84],[1600,97],[1650,111],[1700,125],[1750,141],[1800,157],[1850,174],[1900,193],[1916,196]];
 const PANEL_SCREENS={pfd:[241,251,206,235],nd:[489,251,206,235],eicas:[849,251,206,235],sys:[1455,251,208,235]};
-/* Parts of the PFD/ND covered by the reference control wheel. Source-image coordinates. */
-const MASK_PFD=[[331,379],[322,384],[314,387],[308,390],[304,394],[298,400],[293,408],[290,416],[288,424],[286,432],[284,444],[284,452],[282,460],[276,468],[266,476],[257,482],[253,486],[408,486],[404,480],[396,474],[387,468],[381,460],[380,452],[379,444],[378,434],[378,426],[376,418],[373,411],[368,404],[362,398],[354,391],[345,386],[338,382]];
-const MASK_ND=[[476,320],[486,320],[488,350],[488,372],[491,384],[494,396],[496,410],[497,425],[497,442],[496,455],[494,466],[491,477],[489,486],[476,486]];
-let panelImg=null,panelReady=false;
+/* Control wheel: the reference picture had a static wheel, so the background behind it is cleaned and the
+   wheel is drawn as two sprites: the horns/crossbar rotate about the hub and move with pitch, while the central
+   column overlay stays upright in front (the wheel slides behind it). Inputs match the flight controls: keys,
+   mouse/touch stick, phone gyro and joystick; on deck/trapped the wheel is neutral. Source-image coordinates. */
+const YOKE_WHEEL={x:160,y:332,w:342,h:192},YOKE_COLUMN={x:284,y:381,w:88,h:143};
+const YOKE_PIVOT_X=324,YOKE_PIVOT_Y=403;
+let yokeWheelImg=null,yokeWheelReady=false,yokeColumnImg=null,yokeColumnReady=false,yokeRoll=0,yokePitch=0;
+/* Thrust levers: the reference picture has the static handles removed; the pair is a transparent sprite moved
+   by S.throttle. Source-image coordinates: at throttle 1 the sprite sits at the forward (TOGA) stop, and at idle
+   it swings down and slightly wider toward the pilot, staying anchored at the pedestal slot. */
+const LEVER_IMG={x:1254,y:246,w:114,h:172};
+const LEVER_PIVOT_Y=416,LEVER_CX=1310.5,LEVER_SQUASH=.62,LEVER_WIDEN=.05;
+const LEVER_HIT={x0:1250,x1:1372,y0:238,y1:424};
+let panelImg=null,panelReady=false,leverImg=null,leverReady=false;
+function leverPose(){
+const t=clamp(S.throttle||0,0,1);
+return {ky:LEVER_SQUASH+(1-LEVER_SQUASH)*t,kx:1+LEVER_WIDEN*(1-t)};
+}
+function drawLevers(g,p){
+if(!leverReady)return;
+const {ky,kx}=leverPose();
+g.save();
+g.translate(p.sx*LEVER_CX,p.py+p.sy*LEVER_PIVOT_Y);
+g.scale(p.sx*kx,p.sy*ky);
+g.translate(-LEVER_CX,-LEVER_PIVOT_Y);
+g.drawImage(leverImg,LEVER_IMG.x,LEVER_IMG.y,LEVER_IMG.w,LEVER_IMG.h);
+g.restore();
+}
+export function cockpitLeverHit(x,y){
+if(S.cam!=='cockpit'||CW<1||CH<1)return false;
+const p=panelGeom(CW,CH),pose=leverPose();
+const top=LEVER_PIVOT_Y-(LEVER_PIVOT_Y-LEVER_IMG.y)*pose.ky-10;
+const ix=x/p.sx,iy=(y-p.py)/p.sy;
+return ix>=LEVER_HIT.x0&&ix<=LEVER_HIT.x1&&iy>=top&&iy<=LEVER_HIT.y1;
+}
+/* Cockpit annunciator lights. The reference picture has only painted lamps, so the landing-gear
+   annunciator row is redrawn live (green = locked down, amber = in transit, dark = up) and a master
+   annunciator panel is mounted on the blank plate between the ND and EICAS screens. */
+const LAMP_PAL={
+ green:{hi:'#d6ffe6',mid:'#38e085',lo:'#0b8a42',glow:'rgba(55,225,135,.95)',ink:'#04210f'},
+ amber:{hi:'#fff2c8',mid:'#ffb52e',lo:'#bf6904',glow:'rgba(255,180,45,.95)',ink:'#2a1600'},
+ red:{hi:'#ffd6da',mid:'#ff4b5c',lo:'#ad1022',glow:'rgba(255,70,90,.95)',ink:'#2a0307'},
+ blue:{hi:'#dcf6ff',mid:'#4fcbff',lo:'#0b70b6',glow:'rgba(80,200,255,.95)',ink:'#04202e'}
+};
+export function annunciatorState(){
+ const gp=clamp(S.gearPos||0,0,1),hp=clamp(S.hookPos||0,0,1);
+ const gearDown=!!S.gear&&gp>=.9,gearUp=!S.gear&&gp<=.1,gearMoving=!gearDown&&!gearUp;
+ const hookDown=!!S.hook&&hp>=.9,hookUp=!S.hook&&hp<=.1,hookMoving=!hookDown&&!hookUp;
+ const flapMoving=Math.abs(clamp(S.flapPos||0,0,2)-(S.flaps||0))>.05;
+ const flaps=[0,1,2].map(i=>S.flaps===i?(flapMoving?'amber':'green'):null);
+ const ap=!S.ap?null:(S.apMode==='ARM'?'amber':'green');
+ const warn=S.stall?'red':(S.overspeed?'amber':null);
+ return {
+  gear:{down:gearDown,moving:gearMoving,color:gearDown?'green':gearMoving?'amber':null},
+  flaps,
+  lamps:[
+   {id:'spdBrk',label:'ЩИТОК',color:S.spdBrk?'amber':null},
+   {id:'at',label:'A/T',color:S.at?'green':null},
+   {id:'ap',label:'АВТОПИЛОТ',color:ap},
+   {id:'hook',label:'КРЮК',color:hookDown?'green':hookMoving?'amber':null},
+   {id:'brake',label:'ТОРМОЗ',color:S.brakes?'green':null},
+   {id:'antiIce',label:'ОБЛЕДЕН.',color:S.antiIce?'blue':null},
+   {id:'engL',label:'ДВИГ Л',color:(S.engOut&1)?'red':null},
+   {id:'engR',label:'ДВИГ ПР',color:(S.engOut&2)?'red':null},
+   {id:'reverse',label:'РЕВЕРС',color:S.reverse?'amber':null},
+   {id:'warn',label:'ВНИМАНИЕ',color:warn}
+  ]
+ };
+}
+function drawLamp(g,x,y,w,h,label,color,night,fs){
+ const pal=color?LAMP_PAL[color]:null;
+ g.save();
+ g.beginPath();g.roundRect(x,y,w,h,2);g.fillStyle='#080b0f';g.fill();
+ g.strokeStyle='#2d3741';g.lineWidth=.7;g.stroke();
+ const ix=x+1.3,iy=y+1.3,iw=w-2.6,ih=h-2.6;
+ g.beginPath();g.roundRect(ix,iy,iw,ih,1.5);
+ if(pal){
+  g.save();g.shadowColor=pal.glow;g.shadowBlur=4+night*7;
+  const gr=g.createLinearGradient(0,iy,0,iy+ih);
+  gr.addColorStop(0,pal.hi);gr.addColorStop(.48,pal.mid);gr.addColorStop(1,pal.lo);
+  g.fillStyle=gr;g.fill();g.fill();
+  g.restore();
+  const gl=g.createLinearGradient(0,iy,0,iy+ih*.5);
+  gl.addColorStop(0,'rgba(255,255,255,.40)');gl.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gl;g.beginPath();g.roundRect(ix+1,iy+.6,iw-2,ih*.46,1.2);g.fill();
+  g.fillStyle=pal.ink;
+ }else{
+  const gr=g.createLinearGradient(0,iy,0,iy+ih);
+  gr.addColorStop(0,'#141b22');gr.addColorStop(1,'#090d11');
+  g.fillStyle=gr;g.fill();
+  g.strokeStyle='rgba(130,150,168,.16)';g.lineWidth=.5;g.stroke();
+  g.fillStyle='#6c7c89';
+ }
+ g.font='bold '+fs+'px "Share Tech Mono",monospace';g.textAlign='center';g.textBaseline='middle';
+ g.fillText(label,x+w/2,y+h/2+.4);
+ g.restore();
+}
+function drawAnnunciators(g,p,night){
+ const st=annunciatorState();
+ g.save();g.translate(0,p.py);g.scale(p.sx,p.sy);
+ /* landing-gear annunciator row over the painted lamps */
+ {const gx=1085,gy=256,gw=96,gh=34;
+  g.save();g.beginPath();g.roundRect(gx,gy,gw,gh,2.2);
+  const bg=g.createLinearGradient(0,gy,0,gy+gh);bg.addColorStop(0,'#20272e');bg.addColorStop(1,'#12181d');
+  g.fillStyle=bg;g.fill();g.strokeStyle='#3a444e';g.lineWidth=.8;g.stroke();
+  const labels=['НОС','ЛЕВ','ПР'],lw=(gw-6-4)/3;
+  for(let i=0;i<3;i++)drawLamp(g,gx+2+i*(lw+2),gy+3,lw,gh-6,labels[i],st.gear.color,night,8);
+  g.restore();}
+ /* master annunciator panel on the blank plate between ND and EICAS */
+ {const x0=696,y0=320,w=134,h=192,px=x0+4,py=y0+4,pw=w-8,ph=h-8;
+  g.save();g.beginPath();g.roundRect(x0,y0,w,h,4);
+  let gr=g.createLinearGradient(x0,y0,x0,y0+h);
+  gr.addColorStop(0,'#252d36');gr.addColorStop(.5,'#1a2128');gr.addColorStop(1,'#12181e');
+  g.fillStyle=gr;g.fill();g.strokeStyle='#3e4954';g.lineWidth=1;g.stroke();
+  for(const [sx,sy] of [[x0+2.4,y0+2.4],[x0+w-2.4,y0+2.4],[x0+2.4,y0+h-2.4],[x0+w-2.4,y0+h-2.4]]){
+   g.beginPath();g.arc(sx,sy,.9,0,7);g.fillStyle='#0a0e13';g.fill();g.strokeStyle='#46525e';g.lineWidth=.5;g.stroke();}
+  g.beginPath();g.roundRect(px,py,pw,ph,2.5);
+  gr=g.createLinearGradient(0,py,0,py+ph);
+  gr.addColorStop(0,'#0b1117');gr.addColorStop(1,'#070a0e');
+  g.fillStyle=gr;g.fill();g.strokeStyle='#2b3640';g.lineWidth=.7;g.stroke();
+  g.save();g.beginPath();g.roundRect(px,py,pw,ph,2.5);g.clip();
+  gr=g.createLinearGradient(px,py,px+pw,py+ph*.6);
+  gr.addColorStop(0,'rgba(150,190,220,.08)');gr.addColorStop(.45,'rgba(150,190,220,0)');
+  g.fillStyle=gr;g.fillRect(px,py,pw,ph);g.restore();
+  g.font='bold 8px "Share Tech Mono",monospace';g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle='#8ea3b5';g.fillText('СИГНАЛИЗАЦИЯ',x0+w/2,py+8);
+  g.font='7px "Share Tech Mono",monospace';g.fillStyle='#6f8496';g.fillText('ЗАКРЫЛКИ',x0+w/2,py+19);
+  const fy=py+25,fh=19,fgap=2,fw=(pw-4-fgap*2)/3,fl=['УБР','ПОЛ','ПОСАД'];
+  for(let i=0;i<3;i++)drawLamp(g,px+2+i*(fw+fgap),fy,fw,fh,fl[i],st.flaps[i],night,8.5);
+  const gy0=fy+fh+5,gpad=2,ggap=3,cw=(pw-gpad*2-ggap)/2,rows=5;
+  const ch=(py+ph-3-gy0-ggap*(rows-1))/rows;
+  for(let i=0;i<st.lamps.length;i++){
+   const L=st.lamps[i],col=i%2,row=(i/2)|0;
+   drawLamp(g,px+gpad+col*(cw+ggap),gy0+row*(ch+ggap),cw,ch,L.label,L.color,night,8);
+  }
+  g.restore();}
+ g.restore();
+}
+function updateYoke(dt){
+const grounded=S.onDeck||S.trapped;
+const rollIn=grounded?0:clamp(((S.keys['KeyA']||S.keys['ArrowLeft'])?-1:0)+((S.keys['KeyD']||S.keys['ArrowRight'])?1:0)+S.stick.x+S.phone.roll+S.joy.roll,-1,1);
+const pitchIn=grounded?0:clamp(((S.keys['KeyW']||S.keys['ArrowUp'])?1:0)+((S.keys['KeyS']||S.keys['ArrowDown'])?-1:0)+S.stick.y+S.phone.pitch+S.joy.pitch,-1,1);
+const follow=1-Math.exp(-7*Math.min(dt||1/60,.1));
+if(grounded){yokeRoll=0;yokePitch=0;}else{yokeRoll+=(rollIn-yokeRoll)*follow;yokePitch+=(pitchIn-yokePitch)*follow;}
+}
+function drawYoke(g,H,p,night,dt){
+updateYoke(dt);
+if(!yokeWheelReady&&!yokeColumnReady)return;
+const dy=yokePitch*H*.014;
+g.save();
+g.translate(0,p.py);g.scale(p.sx,p.sy);
+if(night>.02)g.filter='brightness('+(1-night*.30).toFixed(3)+')';
+if(yokeWheelReady){g.save();g.translate(0,dy/p.sy);g.translate(YOKE_PIVOT_X,YOKE_PIVOT_Y);g.rotate(yokeRoll*.5);g.translate(-YOKE_PIVOT_X,-YOKE_PIVOT_Y);g.drawImage(yokeWheelImg,YOKE_WHEEL.x,YOKE_WHEEL.y,YOKE_WHEEL.w,YOKE_WHEEL.h);g.restore();}
+if(yokeColumnReady)g.drawImage(yokeColumnImg,YOKE_COLUMN.x,YOKE_COLUMN.y,YOKE_COLUMN.w,YOKE_COLUMN.h);
+g.restore();
+}
 function panelGeom(W,H){
 const sx=W/PANEL_IMG_W,sy=Math.min(sx,.80*H/PANEL_IMG_H);
 return {sx,sy,py:H-PANEL_IMG_H*sy};
@@ -230,15 +381,14 @@ const s=PANEL_SCREENS[name];return {x:s[0]*p.sx,y:p.py+s[1]*p.sy,w:s[2]*p.sx,h:s
 }
 function drawPanelImage(g,W,H,p,night){
 g.save();panelPath(g,p,W,H);g.clip();
-if(panelReady)g.drawImage(panelImg,0,p.py,W,PANEL_IMG_H*p.sy);
+if(panelReady){g.drawImage(panelImg,0,p.py,W,PANEL_IMG_H*p.sy);drawLevers(g,p);}
 else{g.fillStyle='#10151b';g.fillRect(0,p.py,W,PANEL_IMG_H*p.sy);}
 if(night>.02){g.fillStyle='rgba(6,10,20,'+(night*.34).toFixed(3)+')';g.fillRect(0,p.py,W,PANEL_IMG_H*p.sy);}
 g.restore();
 }
-function drawLiveScreen(g,img,r,p,mask){
+function drawLiveScreen(g,img,r){
 g.save();g.beginPath();g.roundRect(r.x,r.y,r.w,r.h,Math.max(1.5,r.w*.018));
-if(mask){for(let i=0;i<mask.length;i++){const m=mask[i],x=m[0]*p.sx,y=p.py+m[1]*p.sy;if(i)g.lineTo(x,y);else g.moveTo(x,y);}g.closePath();}
-g.clip('evenodd');
+g.clip();
 g.drawImage(img,r.x,r.y,r.w,r.h);
 g.restore();
 g.save();g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=Math.max(1,r.w*.008);g.beginPath();g.roundRect(r.x+.5,r.y+.5,r.w-1,r.h-1,Math.max(1.5,r.w*.018));g.stroke();g.restore();
@@ -281,9 +431,11 @@ drawGlassWeather(g,W,H,glassBottom,frameDt);
 /* Reference panel picture with a subtle night tint, then the live instrument displays on top. */
 drawPanelImage(g,W,H,p,night);
 const pfdR=panelRect('pfd',p),ndR=panelRect('nd',p),eiR=panelRect('eicas',p),sysR=panelRect('sys',p);
-drawLiveScreen(g,pfdC,pfdR,p,MASK_PFD);
-drawLiveScreen(g,ndC,ndR,p,MASK_ND);
-drawLiveScreen(g,eiC,eiR,p,null);
+drawLiveScreen(g,pfdC,pfdR);
+drawLiveScreen(g,ndC,ndR);
+drawLiveScreen(g,eiC,eiR);
+drawAnnunciators(g,p,night);
+drawYoke(g,H,p,night,frameDt);
 /* the approach map is a DOM block: place it over the right-hand systems display (see styles.css) */
 const bs=document.body.style;[['--map-x',sysR.x],['--map-y',sysR.y],['--map-w',sysR.w],['--map-h',sysR.h]].forEach(([k,v])=>{const px=Math.round(v*100)/100+'px';if(bs.getPropertyValue(k)!==px)bs.setProperty(k,px);});
 /* enlarged PFD on demand (key I) */
@@ -298,6 +450,9 @@ export function initCockpit(){
 ckC=$('ck');cg2=ckC.getContext('2d');
 resizeCK();
 panelImg=new Image();panelImg.decoding='async';panelImg.onload=()=>{panelReady=true;};panelImg.src='assets/cockpit-panel.jpg';
+leverImg=new Image();leverImg.decoding='async';leverImg.onload=()=>{leverReady=true;};leverImg.src='assets/cockpit-levers.png';
+yokeWheelImg=new Image();yokeWheelImg.decoding='async';yokeWheelImg.onload=()=>{yokeWheelReady=true;};yokeWheelImg.src='assets/cockpit-yoke-wheel.png';
+yokeColumnImg=new Image();yokeColumnImg.decoding='async';yokeColumnImg.onload=()=>{yokeColumnReady=true;};yokeColumnImg.src='assets/cockpit-yoke-column.png';
 for(let i=0;i<26;i++)DUST.push({x:Math.random(),y:Math.random(),r:.6+Math.random()*1.8,a:.02+Math.random()*.05});
 glassDropSpr=makeGlassDropSprite();
 for(let i=0;i<120;i++){const d={runner:i%3===0};placeGlassDrop(d,true);GLASS_DROPS.push(d);}
