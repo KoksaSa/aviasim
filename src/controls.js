@@ -1,10 +1,10 @@
 import {$,clamp,R2D,CHIPS,KEY_GROUPS,CLOUDSCAPE,AP_MODE_RU,V3} from './config.js';
-import {S,isMountain,inFlight} from './state.js';
+import {S,isMountain,inFlight,spdBrkFaulted} from './state.js';
 import {renderer,composer,bloom,gradePass,resizeRefl,skyUni} from './render.js';
 import {helo,freighter,gulls,aimW,axWorld,axRight} from './carrier.js';
 import {jet} from './aircraft.js';
 import {say,radio,sndWave,sndGear,sndFlaps,sndYoke,sndSwitch,sndSwitchChannel,flashWave,stopSpeech,RADIO,setFreq} from './comms.js';
-import {cockpitLeverHit} from './cockpit.js';
+import {cockpitControlAt,cockpitSourcePos,setCockpitTogaPress} from './cockpit.js';
 
 const chipEls={},codeChip={};
 
@@ -86,34 +86,57 @@ syncPanel();
 }
 export function initInput(){
 const glC=$('gl');
-let leverDrag=null;
+let ctrlDrag=null,dragMoved=0;
 const leverRange=()=>Math.max(110,Math.min(260,innerHeight*.28));
+const cursorFor=hit=>!hit?'':hit.id==='toga'?'pointer':'ns-resize';
+const clearTogaPress=()=>{setCockpitTogaPress(0,false);setCockpitTogaPress(1,false);};
+const isLeverCursor=c=>c==='ns-resize'||c==='pointer';
 glC.addEventListener('pointerdown',e=>{
-if(!S.started||leverDrag)return;
-/* The two thrust handles on the cockpit pedestal: drag vertically to set manual thrust. */
-if(cockpitLeverHit(e.clientX,e.clientY)){
-e.preventDefault();
-leverDrag={id:e.pointerId,y:e.clientY,start:S.throttle};
-try{glC.setPointerCapture(e.pointerId);}catch(_){}
-glC.style.cursor='ns-resize';return;}
+if(!S.started||ctrlDrag)return;
+/* Cockpit pedestal controls: thrust handles and the speedbrake/flaps levers drag vertically;
+   the two TO/GA pushbuttons are pressed with a click (or tap). */
+const hit=cockpitControlAt(e.clientX,e.clientY);
+if(hit){
+ e.preventDefault();
+ if(hit.id==='toga'){setCockpitTogaPress(hit.index,true);goAround();ctrlDrag={id:'toga',index:hit.index,pointerId:e.pointerId};}
+ else if(hit.id==='throttle')ctrlDrag={id:'throttle',pointerId:e.pointerId,y:e.clientY,start:S.throttle};
+ else if(hit.id==='speedbrake'){ctrlDrag={id:'speedbrake',pointerId:e.pointerId,startIy:hit.iy,startPos:S.spdBrkLever||0};dragMoved=0;}
+ else if(hit.id==='flaps'){ctrlDrag={id:'flaps',pointerId:e.pointerId,startIy:hit.iy,startPos:S.flaps||0};dragMoved=0;}
+ try{glC.setPointerCapture(e.pointerId);}catch(_){}
+ glC.style.cursor=cursorFor(hit);return;}
 S.drag.active=true;S.drag.ox=e.clientX;S.drag.oy=e.clientY;try{glC.setPointerCapture(e.pointerId);}catch(_){}});
 glC.addEventListener('pointermove',e=>{
-if(leverDrag){if(e.pointerId!==leverDrag.id)return;
-manualThrottle(leverDrag.start+(leverDrag.y-e.clientY)/leverRange(),true);return;}
+if(ctrlDrag){if(e.pointerId!==ctrlDrag.pointerId)return;
+ if(ctrlDrag.id==='throttle'){manualThrottle(ctrlDrag.start+(ctrlDrag.y-e.clientY)/leverRange(),true);return;}
+ if(ctrlDrag.id==='toga')return;
+ const sp=cockpitSourcePos(e.clientX,e.clientY);if(!sp)return;
+ const dy=sp.iy-ctrlDrag.startIy;dragMoved=Math.max(dragMoved,Math.abs(dy));
+ if(ctrlDrag.id==='speedbrake'){
+  const mode=clamp(Math.round(ctrlDrag.startPos+dy/36),0,2);
+  if(mode!==(S.spdBrkLever||0))setSpdBrkMode(mode);
+ }else{
+  const mode=clamp(Math.round(ctrlDrag.startPos+dy/56),0,2);
+  if(mode!==(S.flaps||0))setFlapsState(mode,false,true);
+ }
+ return;}
 if(!S.drag.active){
-if(S.started&&cockpitLeverHit(e.clientX,e.clientY))glC.style.cursor='ns-resize';
-else if(glC.style.cursor==='ns-resize')glC.style.cursor='';
-return;}
+ if(S.started){const hit=cockpitControlAt(e.clientX,e.clientY),cur=cursorFor(hit);
+  if(cur)glC.style.cursor=cur;else if(isLeverCursor(glC.style.cursor))glC.style.cursor='';}
+ else if(isLeverCursor(glC.style.cursor))glC.style.cursor='';
+ return;}
 if(S.cam==='cockpit'){S.lookYaw=clamp(S.lookYaw-(e.clientX-S.drag.ox)*.0035,-1.15,1.15);
 S.drag.ox=e.clientX;S.drag.oy=e.clientY;
 }else{S.stick.active=true;S.stick.x=clamp((e.clientX-S.drag.ox)/80,-1,1);S.stick.y=clamp(-(e.clientY-S.drag.oy)/80,-1,1);}});
 const dragEnd=e=>{
-if(leverDrag&&(!e||e.pointerId===leverDrag.id)){
-if(e&&glC.hasPointerCapture(e.pointerId))glC.releasePointerCapture(e.pointerId);
-leverDrag=null;glC.style.cursor='';return;}
+if(ctrlDrag&&(!e||e.pointerId===ctrlDrag.pointerId)){
+ if(ctrlDrag.id==='toga')clearTogaPress();
+ else if(ctrlDrag.id==='speedbrake'&&dragMoved<4)toggleSpdBrk();
+ else if(ctrlDrag.id==='flaps'&&dragMoved<4)cycleFlaps();
+ if(e&&glC.hasPointerCapture(e.pointerId))glC.releasePointerCapture(e.pointerId);
+ ctrlDrag=null;glC.style.cursor='';return;}
 S.drag.active=false;S.stick.active=false;S.stick.x=0;S.stick.y=0;};
 glC.addEventListener('pointerup',dragEnd);glC.addEventListener('pointercancel',dragEnd);
-glC.addEventListener('pointerleave',()=>{if(!leverDrag&&glC.style.cursor==='ns-resize')glC.style.cursor='';});
+glC.addEventListener('pointerleave',()=>{if(!ctrlDrag&&isLeverCursor(glC.style.cursor))glC.style.cursor='';});
 glC.addEventListener('wheel',e=>{if(!S.started)return;e.preventDefault();
 manualThrottle(S.throttle-Math.sign(e.deltaY)*.05,true);},{passive:false});
 const stickEl=$('stick'),knob=$('knob');
@@ -140,13 +163,40 @@ let gearReport={pending:0,auto:false};
 function setGearState(on,auto=false){if(S.gear===on)return false;S.gear=on;sndSwitchChannel();sndGear(on);
 gearReport.pending=on?1:-1;gearReport.auto=auto;
 say((auto?'Автопилот: ':'')+(on?'шасси выпускаются':'шасси убираются'),on?'good':undefined);syncPanel();return true;}
-function setFlapsState(n,auto=false){n=clamp(Math.round(n),0,2);if(S.flaps===n)return false;const prev=S.flaps;S.flaps=n;sndSwitchChannel();sndFlaps(n>prev);say((auto?'Автопилот: ':'')+'закрылки — '+['убраны','положение ПОЛ.','посадочные'][n]);syncPanel();return true;}
+function setFlapsState(n,auto=false,quiet=false){n=clamp(Math.round(n),0,2);if(S.flaps===n)return false;const prev=S.flaps;S.flaps=n;sndSwitchChannel();sndFlaps(n>prev);if(!quiet)say((auto?'Автопилот: ':'')+'закрылки — '+['убраны','положение ПОЛ.','посадочные'][n]);syncPanel();return true;}
 function setHookState(on,auto=false){if(S.hook===on)return false;S.hook=on;sndSwitchChannel();say((auto?'Автопилот: ':'')+(on?'посадочный крюк выпущен':'крюк убран'),on?'good':'warn');syncPanel();return true;}
-function setSpdBrkState(on,auto=false){if(S.spdBrk===on)return false;S.spdBrk=on;sndSwitchChannel();say((auto?'Автопилот: ':'')+(on?'воздушный щиток выпущен':'щиток убран'));syncPanel();return true;}
+/* Speedbrake lever: 0 = DOWN, 1 = ARM (armed), 2 = EXTENDED (spoilers out). S.spdBrk remains the
+   physical "spoilers extended" flag used by flight physics; only the lever's ARM detent leaves it false.
+   In ARM the green ARMED lamp lights, or the amber DO NOT ARM lamp if the system is faulted. */
+function setSpdBrkMode(mode,auto=false,quiet=false){
+ mode=clamp(Math.round(mode),0,2);
+ const prevLever=safeLever(),prevBrk=!!S.spdBrk;
+ S.spdBrkLever=mode;S.spdBrk=mode===2;
+ if(prevLever===mode&&prevBrk===S.spdBrk)return false;
+ sndSwitchChannel();
+ if(!quiet){
+  const fault=spdBrkFaulted();
+  let msg=(auto?'Автопилот: ':'');
+  if(mode===0)msg+='щиток убран';
+  else if(mode===1)msg+=fault?'спойлеры: система неисправна, взвести нельзя':'спойлеры взведены (ARM)';
+  else msg+='воздушный щиток выпущен';
+  say(msg,mode===1&&fault?'warn':undefined);
+ }
+ syncPanel();return true;
+}
+function safeLever(){const v=S.spdBrkLever;return Number.isFinite(v)?v:0;}
+/* Legacy boolean entry used by the autopilot config; retracting also clears a directly-forced S.spdBrk. */
+function setSpdBrkState(on,auto=false){
+ if(on)return setSpdBrkMode(2,auto);
+ const was=!!S.spdBrk,lever=safeLever();
+ if(!was&&lever===0)return false;
+ S.spdBrk=false;S.spdBrkLever=0;
+ sndSwitchChannel();say((auto?'Автопилот: ':'')+(was?'щиток убран':'спойлеры убраны'));syncPanel();return true;
+}
 function toggleGear(){setGearState(!S.gear);}
 function cycleFlaps(){setFlapsState((S.flaps+1)%3);}
 function toggleHook(){setHookState(!S.hook);}
-function toggleSpdBrk(){setSpdBrkState(!S.spdBrk);}
+function toggleSpdBrk(){const lever=safeLever();setSpdBrkMode(S.spdBrk||lever===2?0:lever===0?1:2);}
 /* Engine shutdown: side 1 = left, 2 = right. Pressing the same key again restores the engine. */
 function toggleEngine(side){
 sndSwitchChannel();
@@ -198,8 +248,9 @@ if(c!=='cockpit')S.lookYaw=0;}
 function cycleCam(){const a=['cockpit','chase','wing','lso','flyby'];sndSwitch();setCam(a[(a.indexOf(S.cam)+1)%a.length]);say('Камера: '+$('camSel').selectedOptions[0].text);}
 function togglePause(){if(!S.started||S.crashed||S.resultShown)return;sndSwitch();S.paused=!S.paused;$('pauseOv').classList.toggle('show',S.paused);if(S.paused)stopSpeech();}
 function goAround(){if(S.onDeck||S.trapped||S.crashed)return;S.goAround=true;S.throttle=1;S.apThrI=1;S.at=false;resetAutopilotConfig();
+if(S.spdBrk||safeLever()===2){S.spdBrk=false;S.spdBrkLever=0;}
 if(S.ap){S.apMode='GA';say('Автопилот: уход на второй круг','warn');}
-if(S.flaps===2)S.flaps=1;
+if(S.flaps===2)setFlapsState(1,false,true);
 radio('ЭКИПАЖ','Двести семнадцатый, ухожу на второй круг, набираю высоту.','217, going around, climbing.','pilot');
 radio(isMountain()?'ВЫШКА':'ПОСАДКА','Двести семнадцатый, понял, набирайте '+(isMountain()&&!S.field?'четыре тысячи триста':'тысяча двести')+' футов, заходите по кругу.','217, climb and join the pattern.','atc');
 sndWave();flashWave();syncPanel();}
@@ -234,7 +285,9 @@ const apModeTxt=AP_MODE_RU[S.apMode]||S.apMode||'ОТКЛ';
 $('apModeVal').textContent=apModeTxt;$('apModeVal').classList.toggle('live',S.ap);
 if(gearReport.pending===1&&S.gear&&S.gearPos>=.9){gearReport.pending=0;say((gearReport.auto?'Автопилот: ':'')+'шасси выпущены','good');}
 else if(gearReport.pending===-1&&!S.gear&&S.gearPos<=.1){gearReport.pending=0;say((gearReport.auto?'Автопилот: ':'')+'шасси убраны');}
-$('spdBrkBtn').classList.toggle('on',S.spdBrk);$('spdBrkBtn').classList.toggle('amber',S.spdBrk);
+const sbLever=safeLever(),sbOn=!!S.spdBrk||sbLever===1;
+$('spdBrkBtn').classList.toggle('on',sbOn);$('spdBrkBtn').classList.toggle('amber',!!S.spdBrk||(sbLever===1&&spdBrkFaulted()));
+$('spdBrkBtn').textContent='СПОЙЛЕР B'+(sbLever===1?(spdBrkFaulted()?' • НЕВЗВОД':' • ARM'):S.spdBrk?' • ВЫП':'');
 $('brkBtn').classList.toggle('on',S.brakes);$('brkBtn').classList.toggle('red',S.brakes);
 [['engLBtn',!!(S.engOut&1)],['engRBtn',!!(S.engOut&2)]].forEach(([id,on])=>{const el=$(id);if(el){el.classList.toggle('on',on);el.classList.toggle('red',on);}});
 $('invBtn').classList.toggle('on',S.invert);$('invBtn').classList.toggle('amber',S.invert);
@@ -259,7 +312,7 @@ $('wiperBtn').classList.toggle('on',S.wipers);$('antiIceBtn').classList.toggle('
 const precipName=S.precip<.05?'':S.precipKind==='snow'?' SN':' RA';
 $('metar').querySelector('b').textContent=isMountain()?(S.field?(S.field==='lpma'?'METAR LPMA • RWY 05':'METAR KMWH • RWY 32R'):'METAR ГОРНЫЙ • RWY 26'):'METAR CVN-76';
 $('metarText').textContent=(isMountain()?(S.field?S.field==='lpma'?'LPMA':'KMWH':'MTN26'):'CVN76')+' '+String(Math.round(S.hour*100)).padStart(4,'0')+'Z '+String(S.windDir).padStart(3,'0')+String(Math.round(S.wind*1.94384)).padStart(2,'0')+'KT '+Math.round(S.visibility)+'M'+precipName+' '+S.temp+'°C Q'+S.qnh;
-[['gear',gearOut],['flap',S.flaps>0],['hook',hookOut],['at',S.at],['ap',S.ap],['brk',S.spdBrk],['wheel',S.brakes],['eng',S.engOut!==0]].forEach(([id,on])=>{const el=chipEls[id];if(el)el.classList.toggle('on',!!on);});
+[['gear',gearOut],['flap',S.flaps>0],['hook',hookOut],['at',S.at],['ap',S.ap],['brk',sbOn],['wheel',S.brakes],['eng',S.engOut!==0]].forEach(([id,on])=>{const el=chipEls[id];if(el)el.classList.toggle('on',!!on);});
 $('radio').classList.toggle('idle',!S.started||S.crashed||S.resultShown);}
 
 function pttCall(){
@@ -294,4 +347,4 @@ radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, 
 function toggleRadio(){sndSwitch();RADIO.on=!RADIO.on;document.body.classList.toggle('radiooff',!RADIO.on);
 if(!RADIO.on){stopSpeech();RADIO.queue.length=0;}
 syncPanel();say('Радиообмен '+(RADIO.on?'включён':'выключен'));}
-export {flashChip,openKeys,closeKeys,pulseChips,pttCall,toggleRadio,readControls,resetYokeAudio,resetAutopilotConfig,autopilotConfig,togglePanel,toggleGear,cycleFlaps,toggleHook,toggleSpdBrk,toggleAT,toggleAP,toggleEngine,disconnectAP,setCam,cycleCam,togglePause,goAround,applyQuality,applyDetails,syncPanel};
+export {flashChip,openKeys,closeKeys,pulseChips,pttCall,toggleRadio,readControls,resetYokeAudio,resetAutopilotConfig,autopilotConfig,togglePanel,toggleGear,cycleFlaps,toggleHook,toggleSpdBrk,setSpdBrkMode,setFlapsState,toggleAT,toggleAP,toggleEngine,disconnectAP,setCam,cycleCam,togglePause,goAround,applyQuality,applyDetails,syncPanel};

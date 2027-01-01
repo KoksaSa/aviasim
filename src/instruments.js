@@ -1,5 +1,5 @@
 import {AP_MODE_RU,CL0,CLA,D2R,FUEL_CAP,G,R2D,RHO,WING,clamp,dirHdg,lerp,wrap180} from './config.js';
-import {MT_LEN,MT_WIDTH,S,inFlight,isMountain,massNow,pressureAltFt,baroSet} from './state.js';
+import {MT_LEN,MT_WIDTH,S,inFlight,isMountain,massNow,pressureAltFt,baroSet,spdBrkFaulted} from './state.js';
 import {C_A,C_B,aimW,axLoc,axPerp,axRight,axWorld,carrier,course} from './carrier.js';
 import {MT_PEAKS} from './environment.js';
 import {RADIO} from './comms.js';
@@ -111,10 +111,19 @@ for(let i=-2;i<=2;i++){g.strokeStyle='#8fb8cf';g.beginPath();g.arc(394,cy+i*36,2
 const lx=cx-clamp(toAim.dot(axRight),-40,40)*2.4;
 g.fillStyle='#ff4fd8';g.beginPath();g.moveTo(lx,404);g.lineTo(lx-7,412);g.lineTo(lx+7,412);g.closePath();g.fill();
 for(let i=-2;i<=2;i++){g.strokeStyle='#8fb8cf';g.beginPath();g.arc(cx+i*40,408,2,0,7);g.stroke();}}
-g.font='bold 15px "Share Tech Mono",monospace';g.textAlign='left';
-g.fillStyle=S.at?'#3ddc84':'#8fb8cf';g.fillText(S.at?'SPD':'—',30,30);
-g.fillStyle=S.ap?'#3ddc84':'#8fb8cf';g.textAlign='center';g.fillText(S.ap?'AP '+S.apMode:'HDG',cx,30);
-g.fillStyle=gsOn?'#3ddc84':'#8fb8cf';g.textAlign='right';g.fillText(gsOn?'G/S':'VNAV',482,30);
+g.font='bold 15px "Share Tech Mono",monospace';
+if(S.goAround){
+ /* Go-around FMA modes: green TO/GA (thrust) and GA lit on the main flight display. */
+ g.save();g.shadowColor='rgba(61,220,132,.95)';g.shadowBlur=9;g.fillStyle='#5dff9f';
+ g.textAlign='left';g.fillText('TO/GA',30,30);
+ g.textAlign='center';g.fillText('GA',cx,30);
+ g.restore();
+ g.fillStyle=gsOn?'#3ddc84':'#8fb8cf';g.textAlign='right';g.fillText(gsOn?'G/S':'VNAV',482,30);
+}else{
+ g.textAlign='left';g.fillStyle=S.at?'#3ddc84':'#8fb8cf';g.fillText(S.at?'SPD':'—',30,30);
+ g.fillStyle=S.ap?'#3ddc84':'#8fb8cf';g.textAlign='center';g.fillText(S.ap?'AP '+S.apMode:'HDG',cx,30);
+ g.fillStyle=gsOn?'#3ddc84':'#8fb8cf';g.textAlign='right';g.fillText(gsOn?'G/S':'VNAV',482,30);
+}
 g.fillStyle='#8fb8cf';g.font='13px "Share Tech Mono",monospace';g.textAlign='left';
 g.fillText('FLP '+['UP','HALF','FULL'][S.flaps],30,52);
 const gearMoving=S.gearPos>.05&&S.gearPos<.95,hookMoving=S.hookPos>.05&&S.hookPos<.95;
@@ -215,7 +224,9 @@ g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.fillText('GEAR
 g.fillStyle='#8fb8cf';g.fillText('HOOK',22,rowY[2]);
 g.fillStyle=S.hookPos>.9?'#3ddc84':'#3a4a58';g.font='bold 15px "Share Tech Mono",monospace';g.fillText(S.hookPos>.9?'DOWN':'UP',136,rowY[2]);
 g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.fillText('СПОЙЛЕРЫ',22,rowY[3]);
-g.fillStyle=S.spdBrk?'#ffb347':'#3a4a58';g.font='bold 15px "Share Tech Mono",monospace';g.fillText(S.spdBrk?'ВЫПУЩЕН':'УБРАН',136,rowY[3]);
+const sbFault=spdBrkFaulted(),sbArm=S.spdBrkLever===1&&!sbFault;
+g.fillStyle=S.spdBrk?'#ffb347':S.spdBrkLever===1?(sbArm?'#3ddc84':'#ffb347'):'#3a4a58';g.font='bold 15px "Share Tech Mono",monospace';
+g.fillText(S.spdBrk?'ВЫПУЩЕН':S.spdBrkLever===1?(sbArm?'ВЗВЕДЕН':'НЕВЗВОД'):'УБРАН',136,rowY[3]);
 const rx=272;
 g.fillStyle='#8fb8cf';g.font='15px "Share Tech Mono",monospace';g.fillText('А/T',rx,rowY[0]);
 g.fillStyle=S.at?'#3ddc84':'#3a4a58';g.font='bold 15px "Share Tech Mono",monospace';g.fillText(S.at?'ARM':'OFF',rx+76,rowY[0]);
