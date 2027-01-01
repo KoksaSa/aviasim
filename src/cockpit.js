@@ -447,10 +447,10 @@ g.drawImage(img,r.x,r.y,r.w,r.h);
 g.restore();
 g.save();g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=Math.max(1,r.w*.008);g.beginPath();g.roundRect(r.x+.5,r.y+.5,r.w-1,r.h-1,Math.max(1.5,r.w*.018));g.stroke();g.restore();
 }
-/* Upper cockpit structure: windshield pillars (left, right) and the central overhead post with its
-   small standby heading display, as in a classic airliner cockpit. Drawn over the glass/weather but
-   behind the glareshield panel picture, so the lower ends vanish behind the panel silhouette.
-   No wipers are added here: wiper blades remain the separate weather option (S.wipers). */
+/* Upper cockpit structure: two slim windshield pillars (left and centre); the right side stays open
+   glass and there is no overhead box. Drawn over the glass/weather but behind the glareshield panel
+   picture, so the lower ends vanish behind the panel silhouette. No wipers are added here: wiper
+   blades remain the separate weather option (S.wipers). */
 function canopyMix(a,b,t){return a+(b-a)*t;}
 function silhouetteYAt(ix){
  const S0=PANEL_SILHOUETTE;
@@ -505,8 +505,8 @@ function drawCanopyPost(g,W,p,def,night,sc){
  const rivets=[.10,.27,.45,.65,.84];
  for(const f of rivets)for(const t of [def.channel[0]-.09,def.channel[1]+.09]){
   if(t<.04||t>.96)continue;const e=edgeY(visY*f),x=canopyMix(e.l,e.r,t),y=e.y+5*sc;
-  g.fillStyle=dk(9,12,15,.75);g.beginPath();g.arc(x,y,1.5*sc,0,7);g.fill();
-  g.strokeStyle=dk(175,170,160,.30);g.lineWidth=.6*sc;g.beginPath();g.arc(x-.3*sc,y-.3*sc,1.3*sc,Math.PI*.9,Math.PI*1.8);g.stroke();
+  g.fillStyle=dk(9,12,15,.75);g.beginPath();g.arc(x,y,1.1*sc,0,7);g.fill();
+  g.strokeStyle=dk(175,170,160,.30);g.lineWidth=.55*sc;g.beginPath();g.arc(x-.25*sc,y-.25*sc,1.0*sc,Math.PI*.9,Math.PI*1.8);g.stroke();
  }
  /* Latch lever (speedbrake/flap style) on the left post and hinge slots on the others. */
  if(def.latch){
@@ -539,68 +539,13 @@ function drawCanopyPost(g,W,p,def,night,sc){
  g.beginPath();g.moveTo(e0.l-pad0+2*sc,cy0+1.8*sc);g.lineTo(e0.r+pad0-2*sc,cy0+1.8*sc);
  g.strokeStyle=dk(200,190,174,.35);g.lineWidth=.8*sc;g.stroke();
 }
-function drawCanopyBox(g,W,p,night,sc){
- const panelTop=p.py+53*p.sy;
- const bw=Math.min(W*.084,panelTop*.62),bh=bw*.78;
- const x=.622*W,y=panelTop*.145;
- const dk=(r,g,b,a)=>{const k=1-night*.52;return 'rgba('+Math.round(r*k)+','+Math.round(g*k+night*8)+','+Math.round(b*k+night*14)+','+(a===undefined?1:a)+')';};
- /* Bracket tying the overhead unit to the central post. */
- g.beginPath();g.moveTo(.618*W,y+bh*.20);g.lineTo(x+bw*.55,y+bh*.12);g.lineTo(x+bw*.55,y+bh*.76);g.lineTo(.605*W,y+bh*.64);g.closePath();
- g.fillStyle=dk(15,19,22,.96);g.fill();g.strokeStyle=dk(0,0,0,.6);g.lineWidth=1*sc;g.stroke();
- g.save();
- g.shadowColor='rgba(0,0,0,.5)';g.shadowBlur=12*sc;g.shadowOffsetX=3*sc;g.shadowOffsetY=4*sc;
- rr(g,x,y,bw,bh,bw*.075);
- let gr=g.createLinearGradient(0,y,0,y+bh);
- gr.addColorStop(0,dk(60,63,64));gr.addColorStop(.12,dk(37,40,42));gr.addColorStop(.58,dk(22,25,28));gr.addColorStop(1,dk(9,12,15));
- g.fillStyle=gr;g.fill();
- g.restore();
- rr(g,x,y,bw,bh,bw*.075);
- gr=g.createLinearGradient(x,0,x+bw,0);
- gr.addColorStop(0,dk(160,182,200,.10));gr.addColorStop(.6,dk(0,0,0,0));gr.addColorStop(1,dk(214,174,132,.18));
- g.fillStyle=gr;g.fill();
- g.strokeStyle=dk(150,152,148,.38);g.lineWidth=1.1*sc;g.stroke();
- /* Recessed face plate and standby heading screen. */
- const px=x+bw*.095,py=y+bh*.13,pw=bw*.81,ph=bh*.68;
- rr(g,px,py,pw,ph,bw*.045);g.fillStyle='#050809';g.fill();
- g.strokeStyle='rgba(0,0,0,.8)';g.lineWidth=1.4*sc;g.stroke();
- const gpw=pw-4*sc,gph=ph-4*sc,gx=px+2*sc,gy=py+2*sc;
- rr(g,gx,gy,gpw,gph,bw*.028);
- const sgr=g.createLinearGradient(0,gy,0,gy+gph);
- sgr.addColorStop(0,'#0d1718');sgr.addColorStop(.5,'#071011');sgr.addColorStop(1,'#040809');
- g.fillStyle=sgr;g.fill();
- g.strokeStyle='rgba(95,125,120,.28)';g.lineWidth=.7*sc;g.stroke();
- /* Heading readout (magenta/white LED digits like a standby compass). */
- const q=S.quat;let hdg=0;
- if(q){const fx=-2*(q.x*q.z+q.w*q.y),fz=2*(q.x*q.x+q.y*q.y)-1;hdg=Math.round(((Math.atan2(fx,-fz)*180/Math.PI)+360)%360)%360;}
- const hd=String(hdg).padStart(3,'0');
- g.save();g.beginPath();rr(g,gx,gy,gpw,gph,bw*.028);g.clip();
- g.fillStyle='rgba(160,210,180,.55)';g.font='bold '+Math.max(5,bh*.105)+'px "Share Tech Mono",monospace';g.textAlign='left';g.textBaseline='top';
- g.fillText('HDG',gx+gpw*.11,gy+gph*.10);
- g.textAlign='right';g.fillText('STBY',gx+gpw*.89,gy+gph*.10);
- g.shadowColor='rgba(220,248,225,.85)';g.shadowBlur=5*sc;
- g.fillStyle='#e2efe4';g.font='bold '+Math.max(8,bh*.34)+'px "Share Tech Mono",monospace';g.textAlign='center';g.textBaseline='middle';
- g.fillText(hd,gx+gpw*.45,gy+gph*.57);
- g.fillStyle='#a9d4b8';g.font='bold '+Math.max(6,bh*.14)+'px "Share Tech Mono",monospace';g.textAlign='right';
- g.fillText('°',gx+gpw*.82,gy+gph*.48);
- g.shadowBlur=0;
- g.fillStyle='rgba(255,190,90,.85)';g.beginPath();g.arc(gx+gpw*.86,gy+gph*.72,1.3*sc,0,7);g.fill();
- g.fillStyle='rgba(130,170,150,.32)';g.beginPath();g.moveTo(gx+gpw*.1,gy+gph*.86);g.lineTo(gx+gpw*.7,gy);g.lineTo(gx+gpw*.86,gy);g.lineTo(gx+gpw*.18,gy+gph*.86);g.closePath();g.fill();
- g.restore();
- /* Small bezel screws. */
- for(const [sx,sy] of [[x+bw*.055,y+bh*.16],[x+bw*.945,y+bh*.16],[x+bw*.055,y+bh*.86],[x+bw*.945,y+bh*.86]]){
-  g.fillStyle=dk(12,15,17,.9);g.beginPath();g.arc(sx,sy,1.6*sc,0,7);g.fill();
-  g.strokeStyle='rgba(190,185,170,.32)';g.lineWidth=.7*sc;g.beginPath();g.arc(sx-.3*sc,sy-.3*sc,1.4*sc,Math.PI*.9,Math.PI*1.8);g.stroke();
- }
-}
 function drawCanopyFrame(g,W,H,p,night){
  const sc=clamp(Math.min(W,H)/900,.55,1.45);
  const posts=[
-  {top:[.226,.271],bottom:[.284,.328],channel:[.25,.60],seams:[.15,.35,.56,.76,.92],latch:[.49,.62,.31,.64],light:.95},
-  {top:[.595,.637],bottom:[.566,.608],channel:[.34,.60],seams:[.18,.40,.63,.84,.95],latch:null,light:.88},
-  {top:[.925,1.015],bottom:[.884,.946],channel:[.30,.58],seams:[.22,.48,.72,.90],latch:null,light:.55}
+  {top:[.238,.258],bottom:[.296,.314],channel:[.25,.60],seams:[.15,.35,.56,.76,.92],latch:[.49,.62,.31,.64],light:.95},
+  {top:[.606,.626],bottom:[.577,.595],channel:[.34,.60],seams:[.18,.40,.63,.84,.95],latch:null,light:.88}
  ];
  for(const def of posts)drawCanopyPost(g,W,p,def,night,sc);
- drawCanopyBox(g,W,p,night,sc);
 }
 function drawCockpit(frameDt=1/60){
 const g=cg2,W=CW,H=CH;if(W<1||H<1)return;g.clearRect(0,0,W,H);
