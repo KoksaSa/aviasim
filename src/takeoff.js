@@ -33,21 +33,34 @@ export function resetTakeoff(){S.takeoff=null;taxiway(false);routeHide();if(box)
 
 export function startTakeoff(){
 const vs=Math.sqrt(2*massNow()*G/(RHO*WING*(CL0[1]+CLA*.22)))*KT,vr=Math.round(vs*1.1);
-S.takeoff={phase:'taxi',s:40,lat:48,yaw:-Math.PI/2,wait:0,theta:0,v:0,v1:vr-8,vr,v2:vr+12,notes:[],rot:null,gearUp:false,flapsUp:false};
+S.takeoff={phase:'taxi',s:40,lat:48,yaw:-Math.PI/2,wait:0,theta:0,v:0,v1:vr-8,vr,v2:vr+12,notes:[],rot:null,gearUp:false,flapsUp:false,ready:false};
 S.gear=true;S.gearPos=1;S.flaps=1;S.hook=false;S.throttle=0;S.apThrI=0;S.at=false;S.n1=20;S.goAround=true;S.trim=.11;
 taxiway(true);place();
 if(S.field==='lpma'){S.takeoff.phase='roll';S.takeoff.lat=0;S.takeoff.yaw=0;taxiway(false);place();}
 const run=S.takeoff;
 if(S.gate&&S.field==='mwh')routeStart(run).then(ok=>{if(ok){taxiway(false);place();}});
-if(S.field!=='lpma'){radio('ВЫШКА','Двести семнадцатый, по рулёжной дорожке занимайте полосу два шесть.','217, line up and wait runway 26.','atc');
-radio('ЭКИПАЖ','По дорожке занимаю полосу два шесть, двести семнадцатый.','Line up runway 26, 217.','pilot');}
+/* ATIS before taxi, then the taxi clearance (Doc 4444 8.8.2: a line-up clearance says nothing about
+   the taxiway). Madeira starts already lined up, so its taxi leg is skipped and only the ATIS is read. */
+atis();
+if(S.field!=='lpma'){const {ru,en}=rwy();
+radio('ВЫШКА','Азура двести семнадцатый, руление до точки входа полосы '+ru+'.','Azura 217, taxi to the runway '+en+' hold-short point.','atc');
+radio('ЭКИПАЖ','Руление до точки входа полосы '+ru+', Азура двести семнадцатый.','Taxi to runway '+en+' hold-short point, Azura 217.','pilot');}
 say('Руление: немного тяги (Shift), не быстрее 20 узлов, перед осью поворот вправо (E), пробел — тормоз.','good');
 if(S.field==='lpma')clear(S.takeoff);}
+/* Say the runway the way the radio() substitution expects it, so subtitles and voice stay in step. */
+const rwy=()=>S.field==='mwh'?{ru:'три два правая',en:'32R'}:S.field==='lpma'?{ru:'ноль пять',en:'05'}:{ru:'два шесть',en:'26'};
+/* ATIS: wind, visibility and the assigned runway — the same data the landing calls quote. */
+function atis(){const {ru,en}=rwy();
+radio('ВЫШКА','Азура двести семнадцатый, информация D. Ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов, видимость '+(S.visibility/1000).toFixed(1)+' километров. Взлёт с полосы '+ru+'.','Azura 217, information D, wind '+S.windDir+' at '+Math.round(S.wind*1.94)+' knots, visibility '+(S.visibility/1000).toFixed(1)+' kilometres, departure runway '+en+'.','atc');}
 
-function skipTaxi(){const t=S.takeoff;if(!t||t.phase!=='taxi')return;t.s=40;t.lat=0;t.yaw=0;t.v=0;S.throttle=0;clear(t);}
+function skipTaxi(){const t=S.takeoff;if(!t||t.phase!=='taxi')return;t.s=40;t.lat=0;t.yaw=0;t.v=0;S.throttle=0;ready();clear(t);}
+/* Crew report "ready at the hold" — the tower answers with the clearance and the wind. */
+function ready(){const {ru,en}=rwy();
+radio('ЭКИПАЖ','Азура двести семнадцатый у полосы '+ru+', с места трогаться готов.','Azura 217 holding short of runway '+en+', ready.','pilot');}
 function clear(t){t.phase='roll';routeHide();t.yaw=Math.max(-.1,Math.min(.1,t.yaw));taxiway(false);
-radio('ВЫШКА','Двести семнадцатый, полоса два шесть, взлёт разрешаю.','217, runway 26, cleared for take-off.','atc');
-radio('ЭКИПАЖ','Взлёт разрешён, полоса два шесть, двести семнадцатый.','Cleared for take-off runway 26, 217.','pilot');
+const {ru,en}=rwy();
+radio('ВЫШКА','Азура двести семнадцатый, ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов, полоса '+ru+', взлёт разрешаю.','Azura 217, wind '+S.windDir+' at '+Math.round(S.wind*1.94)+' knots, runway '+en+', cleared for take-off.','atc');
+radio('ЭКИПАЖ','Взлёт разрешено, полоса '+ru+', Азура двести семнадцатый.','Cleared for take-off runway '+en+', Azura 217.','pilot');
 say('Взлёт разрешён: полная тяга, на VR на себя.','good');}
 
 function taxi(t,dt){
@@ -61,9 +74,11 @@ if(!t.route&&(Math.abs(t.lat)>62||t.s<0)){crashAir('Самолёт выкати�
 if(t.v*KT>20&&!t.fast){t.fast=true;t.notes.push('Превышена скорость руления (20 узлов).');say('Слишком быстро для руления','warn');}
 const lined=Math.abs(t.lat)<4&&Math.abs(t.yaw)<.12&&t.v<2;
 t.wait=lined?t.wait+dt:0;
-const hint=lined?'Ждите разрешения':t.route?routeGuide(t):'Выйдите на осевую и остановитесь';
+const hint=lined?'Доложите «готов» — ждите разрешения':t.route?routeGuide(t):'Выйдите на осевую и остановитесь';
 show('<b>РУЛЕНИЕ</b><br><i>'+hint+'</i><br><small>'+Math.round(t.v*KT)+' уз</small><div><button id="toSkip">Сразу на полосу</button></div>');
-if(t.wait>2)clear(t);
+/* Lined up and stopped: the crew reports ready once, then the tower clears for take-off. */
+if(t.wait>2&&!t.ready){t.ready=true;ready();t.clearWait=1.6;}
+else if(t.ready&&t.clearWait!==undefined){t.clearWait-=dt;if(t.clearWait<=0){delete t.clearWait;clear(t);}}
 else if(S.throttle>.6&&(!t.route||Math.abs(t.lat)<30)){t.notes.push('Взлёт без разрешения.');say('Вы начали взлёт без разрешения','warn');t.phase='roll';taxiway(false);}}
 
 function place(){const t=S.takeoff;
