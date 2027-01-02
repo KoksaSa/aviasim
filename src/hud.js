@@ -103,7 +103,6 @@ if(S.mission&&!S.missionCaptured){const mi=missionInfo();hg.fillStyle=amber;hg.f
 hg.fillText('ПЕРЕХВАТ • КУРС '+String(Math.round(mi.hdg)).padStart(3,'0')+'°  •  ТОЧКА '+(mi.hd/1000).toFixed(1)+' КМ  •  ВЫСОТА '+Math.round(mi.target.y*3.28084)+' ФТ',cx,cy+72*sc);}
 if(S.stall&&Math.sin(S.time*10)>0){hg.fillStyle=red;hg.font='bold '+(22*sc)+'px "Share Tech Mono",monospace';hg.fillText('СВАЛИВАНИЕ — ОПУСТИТЕ НОС',cx,gTop-30*sc);}
 if(S.overspeed&&Math.sin(S.time*10)>0){hg.fillStyle=red;hg.font='bold '+(20*sc)+'px "Share Tech Mono",monospace';hg.fillText('ПРЕВЫШЕНИЕ СКОРОСТИ',cx,gTop-30*sc);}
-if(S.callouts.wo&&!S.goAround&&!S.onDeck&&!S.trapped&&!S.crashed&&S.pos.clone().sub(aimW).dot(axWorld)<0&&Math.sin(S.time*10)>-.3){hg.fillStyle=red;hg.font='bold '+(26*sc)+'px "Share Tech Mono",monospace';hg.fillText('УХОД НА ВТОРОЙ КРУГ!',cx,cy-122*sc);hg.font='bold '+(17*sc)+'px "Share Tech Mono",monospace';hg.fillText(S.callouts.wo,cx,cy-96*sc);}
 if(S.trapped){hg.fillStyle=green;hg.font='bold '+(18*sc)+'px "Share Tech Mono",monospace';hg.fillText('ЗАЦЕПЛЕНИЕ • '+(S.trapWire+1)+'-Й ТРОС',cx,gTop-30*sc);}
 hg.shadowBlur=0;
 if(shk)hg.restore();
@@ -184,7 +183,6 @@ else if(S.trip)ph='ПЕРЕЛЁТ';
 else if(S.trapped)ph='ЗАЦЕПЛЕНИЕ';
 else if(S.onDeck)ph=isMountain()?(S.field?'ВЫКАТ • RWY 32R':'ВЫКАТ • RWY 26'):'ПАЛУБА';
 else if(S.goAround)ph='ВТОРОЙ КРУГ';
-else if(S.callouts.wo&&S.pos.clone().sub(aimW).dot(axWorld)<0)ph='УХОДИТЕ!';
 else if(S.mission&&!S.missionCaptured)ph='ПЕРЕХВАТ ГЛИССАДЫ';
 else{const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld),dist=Math.hypot(toAim.x,toAim.z);
 ph=along<0&&dist<1500&&S.gear?'ФИНАЛ • 3.5°':dist<4000?'ЗАХОД':'ПОДЛЁТ';}

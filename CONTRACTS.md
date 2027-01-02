@@ -29,6 +29,7 @@
 - `cockpit.js` читает `mbLive`/`mbErr` из `hud.js` как live bindings; `hud.js` не импортирует cockpit.
 - `pttCall` и `toggleRadio` находятся в `controls.js`, потому что используют `flashChip`/`syncPanel`; `comms.js` не импортирует controls.
 - `events.js` регистрирует обработчики в исходном порядке; события не возникают во время синхронной инициализации.
+- Автоматический отбой посадки захода и автоуход автопилота убраны; `calloutLogic` передаёт отклонения в `debrief.noteIssue` для отчёта. Ручной `goAround()` (кнопка TO/GA) сохранён.
 - Недостижимая ветка `S.precipKind === 'none'` сохранена как в исходнике и не исправлялась.
 - Каждый добавленный или изменённый звуковой эффект должен иметь актуальный предпрослушиваемый пример в `sounds.html`; синхронизировать каталог и описание эффекта в том же изменении.
 
@@ -37,7 +38,7 @@
 - `state.js`: scenario (live), setScenario, MT_Y, MT_LEN, MT_WIDTH, isMountain, GFX, REPLAY, S (live, initState), setAttitude, missionDef, massNow, airDensity, pressureAltFt, inFlight, aircraftHeading, panelShake.
 - `render.js`: initRenderBase, initRenderWorld, initPost, renderer, scene, camera, hemi, sun, rim, amb, skyUni, oceanUni, ocean, reflRT, sunGlow, sunCore, sunHalo, glowTex, sprite, canvasTex, seaHeight, GERSTNER_V, resizeRefl, composer, bloom, gradePass, cloudPass, sky.
 - `aircraft.js`: initAircraft, jet, blob. `carrier.js`: initCarrier, DECK_Y, GEAR_H, C_A, C_B, axLen, axLoc, axPerp, WIRES, carrier, cg, deck, strip, waterline, island, winMat, radar, mastLight, flag, wires, edgeLights, floodCones, iflols, ifDatumL, ifDatumR, ifBall, ifWaveL, ifWaveR, wake, bowL, bowR, escort, helo, rotor, tRotor, hStrobe, gulls, freighter, axWorld, axRight, aimW, sternW, course, cToWorld, wToCarrier, updateCarrierFrame.
-- `comms.js`: initAudio, initAudioListeners, toggleMute, updateAudio, blip, noiseBurst, sndTouch, sndTrap, sndGear, sndFlaps, sndYoke, sndSwitch, sndExplosion, sndSplash, sndGood, sndWave, sndG, RADIO, stopSpeech, setFreq, radio, radioLogic, flash, waveT (live), flashWave, calloutLogic, say, tickWave, resetWave.
+- `comms.js`: initAudio, initAudioListeners, toggleMute, updateAudio, blip, noiseBurst, sndTouch, sndTrap, sndGear, sndFlaps, sndYoke, sndSwitch, sndExplosion, sndSplash, sndGood, sndWave, sndG, RADIO, stopSpeech, setFreq, radio, radioLogic, flash, waveT (live), flashWave, calloutLogic, say, tickWave, resetWave. `debrief.js`: resetDebrief, sampleDebrief, gatePenalty, debriefText, noteIssue, renderDebrief.
 - `controls.js`: initKeyHints, initInput, readControls, resetYokeAudio, resetAutopilotConfig, autopilotConfig, flashChip, openKeys, closeKeys, pulseChips, pttCall, toggleRadio, togglePanel, toggleGear, cycleFlaps, toggleHook, toggleSpdBrk, toggleAT, toggleEngine, setCam, cycleCam, togglePause, goAround, applyQuality, applyDetails, syncPanel.
 - `environment.js`: initTerrain, initEnvironment, mountainGroup, MT_PEAKS, mountainGround, runwayAngle, mist, clouds, rainLines, snowPoints, updateWeatherFX, applyWeatherPreset, randomWeather, applyEnvironment. `fx.js`: initFxPool, spawnP, explosion, splash, touchSmoke, updateParticles, P_POOL, WRECKAGE.
 - `result.js`: initLeaderboard, loadBoard, renderBoard, updateBriefRecord, showResult, exportReport. `replay-cameras.js`: recordReplayFrame, beginReplay, updateReplay, updateCameras.

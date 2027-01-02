@@ -1,5 +1,6 @@
-import {$,clamp,lerp,R2D} from './config.js';
+import {$,clamp,lerp,R2D,TAN35} from './config.js';
 import {S,inFlight,isMountain} from './state.js';
+import {noteIssue} from './debrief.js';
 import {carrier,aimW,axWorld,axRight} from './carrier.js';
 import {ttsPreload,ttsSynth,ttsReady,onTTSChange,ttsStatusText,ttsBriefStatus} from './tts.js';
 
@@ -481,7 +482,7 @@ if(calloutQ.length>3)calloutQ.shift();
 calloutQ.push(txt);pumpCallouts();return;}
 speakSystemCallout(txt);}
 function radioLogic(dt){
-if(!inFlight()||!RADIO.on||S.trip||(S.takeoff&&S.takeoff.phase!=='done')||S.onDeck||S.trapped||(S.callouts.wo&&!S.goAround))return;
+if(!inFlight()||!RADIO.on||S.trip||(S.takeoff&&S.takeoff.phase!=='done')||S.onDeck||S.trapped)return;
 const F=S.radioFlags,mountain=isMountain(),controller=mountain?'ВЫШКА':'ПОСАДКА';
 const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
 const dist=Math.max(0,-along);
@@ -505,7 +506,7 @@ radio('ЭКИПАЖ','Двести семнадцатый, Сиа-Лайнер, 
 radio('ПОСАДКА','Двести семнадцатый, шарик принял.','217, Roger ball.','lso');}}
 else radio(controller,mountain?'Двести семнадцатый, выпустите шасси и установите посадочные закрылки.':'Двести семнадцатый, вы не в посадочной конфигурации. Шасси, закрылки, крюк — немедленно!','217, not configured!','warn');}
 S.radioCall-=dt;
-if(S.radioCall<=0&&!S.callouts.wo&&dist<2200&&dist>60&&!S.onDeck&&!S.trapped){
+if(S.radioCall<=0&&dist<2200&&dist>60&&!S.onDeck&&!S.trapped){
 if(gsErr<-0.85){radio(controller,mountain?'Двести семнадцатый, ниже глиссады! Добавьте тягу, выполните безопасный набор.':'Двести семнадцатый, вы низко! Тягу добавить, не срежьте корму!','217, you are low, power!','warn');S.radioCall=6;}
 else if(gsErr>1.0){radio(controller,'Двести семнадцатый, вы высоко. Снижайтесь, убавьте тягу.','217, you are high.','warn');S.radioCall=6;}
 else if(lat>26){radio(controller,'Двести семнадцатый, правее осевой — берите левее!','217, come left.','warn');S.radioCall=6;}
@@ -521,13 +522,8 @@ f.style.clipPath=bolt&&S.cam==='cockpit'?'inset(0 0 34% 0)':'none';
 f.style.background=color;f.style.transition='none';f.style.opacity=bolt?op*.45:op;
 requestAnimationFrame(()=>{f.style.transition=bolt?'opacity .35s':'opacity .8s';f.style.opacity=0;});}
 let waveT=0;
-/* reasons for a wave-off: the tower names the cause in the radio call */
-const WO_EN={'ШАССИ НЕ ВЫПУЩЕНО':'gear not down','ЗАКРЫЛКИ НЕ В ПОСАДОЧНОМ':'flaps not in landing setting','КРЮК НЕ ВЫПУЩЕН':'hook not down','СЛИШКОМ НИЗКО':'too low','СЛИШКОМ ВЫСОКО':'too high','ПРАВЕЕ ОСИ':'right of centreline','ЛЕВЕЕ ОСИ':'left of centreline','СКОРОСТЬ ВЕЛИКА':'too fast','СКОРОСТЬ МАЛА':'too slow','СЛИШКОМ БЫСТРОЕ СНИЖЕНИЕ':'sink rate'};
-/* reason comes from the automatic wave-off; a bolter or the pilot's own go-around already made its call */
-function flashWave(reason){waveT=3;
-if(!reason)return;
-const tower=isMountain()?'ВЫШКА':'ПОСАДКА',en=WO_EN[reason]||'';
-radio(tower,'Двести семнадцатый, отбой посадки: '+reason.toLowerCase()+'. Уходите на второй круг.',en?'217, wave off, '+en+'.':'217, wave off!','warn');}
+/* visual wave/flash only; approach deviations are reported in the debrief instead of a forced go-around */
+function flashWave(){waveT=3;}
 
 /* ---------- callouts ---------- */
 function showCallout(txt,warn=false){
@@ -543,16 +539,24 @@ if(along>200||along<-3500||Math.abs(toAim.dot(axRight))>150)return;
 const airborne=along<-60&&!S.crashed&&!(S.mission&&!S.missionCaptured);
 if(airborne&&radalt<600&&S.vs<-12&&!S.callouts.pull){S.callouts.pull=true;showCallout('ТЯНИ ВВЕРХ!',true);speakRu('Тяни вверх');}
 if(airborne&&S.flaps===2&&S.ias>200&&!S.callouts.flapSpd){S.callouts.flapSpd=true;showCallout('СКОРОСТЬ! ЗАКРЫЛКИ',true);speakRu('Скорость');}
-if(airborne&&!S.ap&&S.engOut!==3&&!S.callouts.wo&&(-along<1400||radalt<500)){
+if(airborne&&!S.ap&&S.engOut!==3&&(-along<1400||radalt<500)){
 const hd=Math.max(1,Math.hypot(toAim.x,toAim.z)),gs=Math.atan2(S.pos.y-aimW.y,hd)*R2D-3.5;
-const lat=toAim.dot(axRight);
-const why=!S.gear?'ШАССИ НЕ ВЫПУЩЕНО':S.flaps!==2?'ЗАКРЫЛКИ НЕ В ПОСАДОЧНОМ':!isMountain()&&!S.hook?'КРЮК НЕ ВЫПУЩЕН':gs<-1.2?'СЛИШКОМ НИЗКО':gs>1.5?'СЛИШКОМ ВЫСОКО':Math.abs(lat)>Math.max(30,-along*.04)?(lat>0?'ПРАВЕЕ ОСИ':'ЛЕВЕЕ ОСИ'):S.ias>180?'СКОРОСТЬ ВЕЛИКА':S.ias<95?'СКОРОСТЬ МАЛА':S.vs<-9?'СЛИШКОМ БЫСТРОЕ СНИЖЕНИЕ':'';
-/* the fault has to last, a single bump must not wave the pilot off */
-if(!why)S.callouts.woT=undefined;
+const lat=toAim.dot(axRight),gsFt=(S.pos.y-aimW.y-hd*TAN35)*3.28084;
+/* The former automatic wave-off is now a debrief finding: keep flying and record the
+   primary deviation with its magnitude for the post-flight report. */
+let key='',detail='',score=0;
+if(!S.gear){key='gear';detail='Шасси не выпущено';score=1e6;}
+else if(S.flaps!==2){key='flaps';detail='Закрылки '+S.flaps+' — нужны ПОСАД.';score=1e6;}
+else if(!isMountain()&&!S.hook){key='hook';detail='Крюк не выпущен';score=1e6;}
+else if(gs<-1.2){key='gsLow';detail='Ниже глиссады на '+Math.abs(gs).toFixed(1)+'° ('+Math.round(Math.abs(gsFt))+' фт)';score=Math.abs(gs);}
+else if(gs>1.5){key='gsHigh';detail='Выше глиссады на '+gs.toFixed(1)+'° ('+Math.round(Math.abs(gsFt))+' фт)';score=gs;}
+else if(Math.abs(lat)>Math.max(30,-along*.04)){key=lat>0?'latRight':'latLeft';detail=(lat>0?'Правее оси на ':'Левее оси на ')+Math.round(Math.abs(lat))+' м';score=Math.abs(lat);}
+else if(S.ias>180){key='speedHigh';detail='Скорость '+Math.round(S.ias)+' уз (+'+Math.round(S.ias-121)+' к 121)';score=S.ias;}
+else if(S.ias<95){key='speedLow';detail='Скорость '+Math.round(S.ias)+' уз ('+Math.round(S.ias-121)+' к 121)';score=121-S.ias;}
+else if(S.vs<-9){key='sink';detail='Снижение '+Math.round(-S.vs*196.85)+' фт/мин';score=-S.vs;}
+if(!key)S.callouts.woT=undefined;
 else{if(S.callouts.woT===undefined)S.callouts.woT=S.time;
-if(S.time-S.callouts.woT>=(along>-300?.5:1)){S.callouts.wo=why;
-RADIO.queue.length=0;stopSpeech();flashWave(why); /* the wave-off jumps the radio queue */
-showCallout('УХОД: '+why,true);if(!RADIO.on)speakRu('Уходите на второй круг');}}}
+if(S.time-S.callouts.woT>=(along>-300?.5:1))noteIssue(key,detail,score);}}
 const list=[[500,'ПЯТЬСОТ','Пятьсот'],[200,'МИНИМУМЫ','Минимумы'],[100,'СТО','Сто'],[50,'ПЯТЬДЕСЯТ','Пятьдесят'],[40,'СОРОК','Сорок'],[30,'ТРИДЦАТЬ','Тридцать'],[20,'ДВАДЦАТЬ','Двадцать'],[10,'ДЕСЯТЬ','Десять']];
 for(const [ft,txt,sp] of list){
 if(radalt<ft&&!S.callouts[ft]){S.callouts[ft]=true;showCallout(txt);speakRu(sp);if(ft===500)sndDing();}}

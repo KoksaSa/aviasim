@@ -8,7 +8,7 @@ import {GFX,MT_LEN,MT_WIDTH,MT_Y,REPLAY,S,airDensity,inFlight,isMountain,massNow
 import {scene,seaHeight} from './render.js';
 import {C_A,DECK_Y,GEAR_H,WIRES,aimW,axLen,axLoc,axPerp,axRight,axWorld,cToWorld,carrier,cg,course,escort,freighter,gulls,helo,iflols,radar,sternW,updateCarrierFrame,wToCarrier,wake,wires} from './carrier.js';
 import {alignWind,applyWeatherPreset,mountainGround,mountainGroup,randomWeather,runwayAngle} from './environment.js';
-import {autopilotConfig,disconnectAP,goAround,readControls,resetAutopilotConfig,resetYokeAudio,setCam,syncPanel} from './controls.js';
+import {autopilotConfig,disconnectAP,readControls,resetAutopilotConfig,resetYokeAudio,setCam,syncPanel} from './controls.js';
 import {vibratePhone} from './phone-link.js';
 import {RADIO,flash,flashWave,initAudio,radio,say,setFreq,sndG,sndGood,sndTouch,sndTrap,sndWave,stopSpeech} from './comms.js';
 import {blob,jet} from './aircraft.js';
@@ -229,24 +229,6 @@ function apModeUpdate(st){
  if(S.apMode==='ARM'&&Math.abs(st.lat)<45){S.apMode='LOC';say('Автопилот: захват курса — LOC','good');}
  if(S.apMode==='LOC'&&Math.abs(st.hErr)<6){S.apMode='APP';say('Автопилот: глиссада захвачена — APP','good');}
  if(S.apMode==='APP'&&mtn&&st.ra<=AP_FLARE_ALT&&st.along>-420){S.apMode='FLARE';say('Автопилот: выравнивание','good');}
- if(AP_APPROACH_MODES.has(S.apMode)){
-   const minAlong=mtn?-900:-1200;
-   if(st.along>minAlong){
-     const configured=S.gear&&S.flaps===2&&(mtn||(S.hook&&S.hookPos>.8));
-     const latLim=mtn?16:9,lowLim=mtn?-6:-5,highLim=mtn?14:12;
-     /* Sink deviation is measured against the glideslope sink at the current ground speed, so a fast but
-        on-path approach is not mistaken for an excessive sink rate. */
-     const nomSink=Math.abs(st.vAlong)*TAN35;
-     const sinkBad=S.vs<-(nomSink+(mtn?2.5:2.8))||S.vs<-9;
-     /* Carrier: no flare is flown, so the wings-level touchdown point is very sensitive to a small height error over
-        the deck. From about 50 m altitude inward, an approach that is clearly above the biased glide line would
-        touch long past the wires, and one far below it would land short or bounce; go around while there is still
-        height to climb away. */
-     const nearDeck=!mtn&&st.along>-800&&(st.hErr>0.5||st.hErr<-4.0);
-     const bad=!configured||Math.abs(st.lat)>latLim||st.hErr<lowLim||st.hErr>highLim||S.ias<95||S.ias>180||sinkBad||nearDeck;
-     if(bad){apHoldAlt=Math.max(gaAlt,S.pos.y);goAround();S.apMode='GA';}
-   }
- }
 }
 /* Mountain terrain floor ahead of the aircraft (along and slightly ahead of the velocity vector). Flat valley/runway
    floor (MT_Y) is ignored so a normal approach can descend to the runway; real ridges raise the floor. */

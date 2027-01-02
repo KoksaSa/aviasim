@@ -28,7 +28,7 @@ if(!flying){if(S.onDeck)wasDown=true;stop();return;}
 const t=S.pos.clone().sub(aimW),along=t.dot(axWorld),lat=t.dot(axRight),h=(S.pos.y-aimW.y)*3.28084;
 if(!S.circuit){
 /* go-around button, climbing away after a wave-off, or a bolter */
-if(S.goAround||(S.callouts.wo&&S.vs>3)||(wasDown&&S.vs>1)){wasDown=false;start();}
+if(S.goAround||(wasDown&&S.vs>1)){wasDown=false;start();}
 return;}
 S.goAround=true; /* keeps approach warnings quiet until established on final */
 const p=plan(),c=S.circuit,mirror=c.mirror?-1:1,hdg=Math.atan2(S.vel.x,-S.vel.z)*180/Math.PI;
