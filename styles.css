@@ -391,7 +391,7 @@ body.cockpit.replay #mapWrap{display:none}
 #resDebrief canvas{width:100%;height:auto;border-radius:8px;border:1px solid rgba(94,200,255,.25)}
 
 /* take-off panel */
-#toBox{display:none;position:fixed;top:132px;left:50%;transform:translateX(-50%);z-index:12;min-width:260px;max-width:92vw;padding:10px 16px;text-align:center;border-radius:10px;border:1px solid #19c8b4;background:rgba(4,16,26,.86);color:#e6f4fb;font:14px/1.5 "Share Tech Mono",monospace}
+#toBox{display:none;position:fixed;top:132px;left:50%;transform:translateX(-50%);z-index:20;min-width:260px;max-width:92vw;padding:10px 16px;text-align:center;border-radius:10px;border:1px solid #19c8b4;background:rgba(4,16,26,.86);color:#e6f4fb;font:14px/1.5 "Share Tech Mono",monospace}
 #toBox i{font-style:normal;color:#ffb347;font-size:17px}
 #toBox button{margin:8px 4px 0;padding:6px 12px;cursor:pointer;background:#19c8b4;border:0;border-radius:6px;font:inherit;color:#04151c}
 

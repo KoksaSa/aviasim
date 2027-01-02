@@ -27,7 +27,9 @@ box=document.createElement('div');box.id='toBox';document.body.appendChild(box);
 box.addEventListener('pointerdown',e=>{const id=e.target.id;
 if(id==='toSkip')skipTaxi();else if(id==='toAgain')resetFlight('takeoff');else if(id==='toLand')resetFlight('mountain');});
 return box;}
-function show(html){if(ui().dataset.h!==html){ui().innerHTML=html;ui().dataset.h=html;}ui().style.display='block';}
+function show(html){const el=ui();if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html;}
+const rail=document.getElementById('keyrail'),top=Math.max(132,(rail?rail.getBoundingClientRect().bottom:0)+10);
+if(el.style.top!==top+'px')el.style.top=top+'px';el.style.display='block';}
 
 export function resetTakeoff(){S.takeoff=null;taxiway(false);routeHide();if(box)box.style.display='none';}
 
@@ -43,9 +45,9 @@ if(S.gate&&S.field==='mwh'){run.routePending=true;routeStart(run).then(ok=>{run.
    the taxiway). Madeira starts already lined up, so its taxi leg is skipped and only the ATIS is read. */
 atis();
 if(S.field!=='lpma'){const {ru,en}=rwy();
-radio('ВЫШКА','Азура двести семнадцатый, руление до точки входа полосы '+ru+'.','Azura 217, taxi to the runway '+en+' hold-short point.','atc');
-radio('ЭКИПАЖ','Руление до точки входа полосы '+ru+', Азура двести семнадцатый.','Taxi to runway '+en+' hold-short point, Azura 217.','pilot');}
-say('Руление: немного тяги (Shift), не быстрее 20 узлов, перед осью поворот вправо (E), пробел — тормоз.','good');
+radio('ВЫШКА','Азура двести семнадцатый, руление к осевой полосы '+ru+'.','Azura 217, taxi to the centreline of runway '+en+'.','atc');
+radio('ЭКИПАЖ','Руление к осевой полосы '+ru+', Азура двести семнадцатый.','Taxi to runway '+en+' centreline, Azura 217.','pilot');}
+say('Руление: немного тяги (Shift), не быстрее 20 узлов. Выезжайте на осевую, разворачивайтесь вдоль полосы (E) и остановитесь; пробел — тормоз.','good');
 if(S.field==='lpma')clear(S.takeoff);}
 /* Say the runway the way the radio() substitution expects it, so subtitles and voice stay in step. */
 const rwy=()=>S.field==='mwh'?{ru:'три два правая',en:'32R'}:S.field==='lpma'?{ru:'ноль пять',en:'05'}:{ru:'два шесть',en:'26'};
@@ -56,7 +58,7 @@ radio('ВЫШКА','Азура двести семнадцатый, информ
 function skipTaxi(){const t=S.takeoff;if(!t||t.phase!=='taxi')return;t.s=40;t.lat=0;t.yaw=0;t.v=0;S.throttle=0;ready();clear(t);}
 /* Crew report "ready at the hold" — the tower answers with the clearance and the wind. */
 function ready(){const {ru,en}=rwy();
-radio('ЭКИПАЖ','Азура двести семнадцатый у полосы '+ru+', с места трогаться готов.','Azura 217 holding short of runway '+en+', ready.','pilot');}
+radio('ЭКИПАЖ','Азура двести семнадцатый на осевой полосы '+ru+', к взлёту готов.','Azura 217 on the centreline of runway '+en+', ready.','pilot');}
 function clear(t){t.phase='roll';routeHide();t.yaw=Math.max(-.1,Math.min(.1,t.yaw));taxiway(false);
 const {ru,en}=rwy();
 radio('ВЫШКА','Азура двести семнадцатый, ветер '+S.windDir+' градусов, '+Math.round(S.wind*1.94)+' узлов, полоса '+ru+', взлёт разрешаю.','Azura 217, wind '+S.windDir+' at '+Math.round(S.wind*1.94)+' knots, runway '+en+', cleared for take-off.','atc');
@@ -81,7 +83,14 @@ if(t.routePending&&!t.route){
 if(t.v*KT>20&&!t.fast){t.fast=true;t.notes.push('Превышена скорость руления (20 узлов).');say('Слишком быстро для руления','warn');}
 const lined=Math.abs(t.lat)<4&&Math.abs(t.yaw)<.12&&t.v<2;
 t.wait=lined?t.wait+dt:0;
-const hint=lined?'Доложите «готов» — ждите разрешения':t.routePending&&!t.route?'Загрузка маршрута руления…':t.route?routeGuide(t):'Выйдите на осевую и остановитесь';
+const rn=rwy().en;
+let hint;
+if(lined)hint='Доложите «готов» — ждите разрешения';
+else if(t.routePending&&!t.route)hint='Загрузка маршрута руления…';
+else if(t.route)hint=routeGuide(t);
+else if(Math.abs(t.lat)>=4)hint='До осевой '+Math.round(Math.abs(t.lat))+' м. Выйдите на осевую, развернитесь вдоль ВПП '+rn+' и остановитесь.';
+else if(Math.abs(t.yaw)>=.12)hint='Вы на осевой. Развернитесь вдоль ВПП '+rn+' и остановитесь.';
+else hint='Остановитесь на осевой ВПП '+rn+'.';
 show('<b>РУЛЕНИЕ</b><br><i>'+hint+'</i><br><small>'+Math.round(t.v*KT)+' уз</small><div><button id="toSkip">Сразу на полосу</button></div>');
 /* Lined up and stopped: the crew reports ready once, then the tower clears for take-off. */
 if(t.wait>2&&!t.ready){t.ready=true;ready();t.clearWait=1.6;}

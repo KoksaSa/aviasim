@@ -115,6 +115,7 @@ const W=336,H=336,mountain=isMountain();mg.clearRect(0,0,W,H);
 const t=S.trip&&S.trip.climbed&&!S.trip.swapping?S.trip:null;
 const wp=L=>({name:L[0],x:aimW.x+axWorld.x*L[1]+axRight.x*L[2],z:aimW.z+axWorld.z*L[1]+axRight.z*L[2]});
 const route=t?t.legs.slice(t.i).map(wp):[];
+const taxi=!t&&S.takeoff&&S.takeoff.phase==='taxi'&&!S.takeoff.route&&!S.takeoff.routePending?{x:S.pos.x-axRight.x*S.takeoff.lat,z:S.pos.z-axRight.z*S.takeoff.lat,rwy:S.field==='mwh'?'32R':'26'}:null;
 const grad=mg.createLinearGradient(0,0,0,H);grad.addColorStop(0,mountain?'#243e38':'#0a3d62');grad.addColorStop(1,mountain?'#48634d':'#0e6b8f');
 mg.fillStyle=grad;mg.fillRect(0,0,W,H);
 let mapRange=12000,focus;
@@ -124,8 +125,9 @@ if(t){
  for(const p of route){const d=Math.hypot(p.x-S.pos.x,p.z-S.pos.z);if(d>farDist)farDist=d;}
  if(t.arrived){const d=Math.hypot(aimW.x-S.pos.x,aimW.z-S.pos.z);if(d>farDist)farDist=d;}
  mapRange=Math.max(12000,Math.min(120000,farDist*2.2));
-}else focus=V3((S.pos.x+carrier.pos.x)/2,0,(S.pos.z+carrier.pos.z)/2);
-const scale=W/mapRange,cx=W/2,cy=H/2;
+}else if(taxi){focus=V3(S.pos.x,0,S.pos.z);mapRange=600;}
+else focus=V3((S.pos.x+carrier.pos.x)/2,0,(S.pos.z+carrier.pos.z)/2);
+const scale=W/mapRange,cx=W/2,cy=H/2,barM=56/scale,barLabel=barM<1000?Math.round(barM/10)*10+' м':Math.round(barM/1000)+' км';
 const mx=x=>cx+(x-focus.x)*scale,mz=z=>cy+(z-focus.z)*scale;
 mg.save();mg.translate(mx(carrier.pos.x),mz(carrier.pos.z));mg.rotate(carrier.heading*D2R);
 if(mountain){
@@ -147,6 +149,14 @@ if(route.length){
   mg.fillStyle=next?'#ffcf7a':'#9feaff';mg.beginPath();mg.arc(x,y,next?4.5:3,0,7);mg.fill();
   if(next){mg.strokeStyle='rgba(255,207,122,.9)';mg.lineWidth=1.2;mg.beginPath();mg.arc(x,y,8,0,7);mg.stroke();}
   mg.fillStyle=next?'#ffe0a3':'#c8f3ff';mg.font='10px Play';mg.textAlign='left';mg.fillText(p.name,x+8,y-6);});}
+if(taxi&&Math.abs(S.takeoff.lat)>=4){const x=mx(taxi.x),y=mz(taxi.z),dist=Math.hypot(taxi.x-S.pos.x,taxi.z-S.pos.z),sx=mx(S.pos.x),sy=mz(S.pos.z),len=Math.hypot(x-sx,y-sy)||1;
+ mg.strokeStyle='rgba(255,207,122,.9)';mg.lineWidth=1.4;mg.setLineDash([5,4]);mg.beginPath();mg.moveTo(sx,sy);mg.lineTo(x,y);mg.stroke();mg.setLineDash([]);
+ mg.strokeStyle='#04151c';mg.lineWidth=4.5;mg.beginPath();mg.arc(x,y,9,0,7);mg.stroke();mg.beginPath();mg.moveTo(x-13,y);mg.lineTo(x+13,y);mg.moveTo(x,y-13);mg.lineTo(x,y+13);mg.stroke();
+ mg.strokeStyle='#ffcf7a';mg.lineWidth=2;mg.beginPath();mg.arc(x,y,9,0,7);mg.stroke();mg.beginPath();mg.moveTo(x-13,y);mg.lineTo(x+13,y);mg.moveTo(x,y-13);mg.lineTo(x,y+13);mg.stroke();
+ const lx=x+(x-sx)/len*22,ly=y+(y-sy)/len*22,lab='ОСЕВАЯ '+taxi.rwy,dm=Math.round(dist)+' м';
+ mg.font='10px Play';mg.textAlign='center';const lw=Math.max(mg.measureText(lab).width,mg.measureText(dm).width)+10;
+ mg.fillStyle='rgba(4,16,26,.86)';mg.fillRect(lx-lw/2,ly-14,lw,30);
+ mg.fillStyle='#ffcf7a';mg.fillText(lab,lx,ly-4);mg.fillText(dm,lx,ly+10);}
 if(S.mission&&!S.missionCaptured){const p=missionInfo().target,x=mx(p.x),y=mz(p.z);
 mg.strokeStyle='#5ec8ff';mg.lineWidth=1.4;mg.setLineDash([4,4]);mg.beginPath();mg.moveTo(mx(S.pos.x),mz(S.pos.z));mg.lineTo(x,y);mg.stroke();mg.setLineDash([]);
 mg.beginPath();mg.arc(x,y,8,0,7);mg.stroke();mg.beginPath();mg.moveTo(x-12,y);mg.lineTo(x+12,y);mg.moveTo(x,y-12);mg.lineTo(x,y+12);mg.stroke();
@@ -154,9 +164,9 @@ mg.fillStyle='#9fe4ff';mg.font='10px Play';mg.textAlign='left';mg.fillText('ПЕ
 if(S.details&&!mountain){mg.fillStyle='#9fe4ff';mg.beginPath();mg.arc(mx(helo.position.x),mz(helo.position.z),3,0,7);mg.fill();}
 mg.save();mg.translate(mx(S.pos.x),mz(S.pos.z));mg.rotate(aircraftHeading()*D2R);
 mg.fillStyle=S.crashed?'#ff4757':'#ffffff';mg.strokeStyle='#06202e';mg.lineWidth=1.8;mg.beginPath();mg.moveTo(0,-9);mg.lineTo(6,7);mg.lineTo(0,3);mg.lineTo(-6,7);mg.closePath();mg.fill();mg.stroke();mg.restore();
-mg.fillStyle='#d5e0dc';mg.font='10px Play';mg.textAlign='left';mg.fillText(mountain?(S.field?(S.field==='lpma'?'LPMA • RWY 05':'KMWH • RWY 32R'):'ГОРНЫЙ • RWY 26'):'CVN-76',mx(carrier.pos.x)+12,mz(carrier.pos.z));
+mg.fillStyle='#d5e0dc';mg.font='10px Play';mg.textAlign='left';if(!taxi)mg.fillText(mountain?(S.field?(S.field==='lpma'?'LPMA • RWY 05':'KMWH • RWY 32R'):'ГОРНЫЙ • RWY 26'):'CVN-76',mx(carrier.pos.x)+12,mz(carrier.pos.z));
 mg.fillText('N↑',W-26,16);
-mg.strokeStyle='#6f97ad';mg.beginPath();mg.moveTo(W-70,H-14);mg.lineTo(W-14,H-14);mg.stroke();mg.fillText(Math.max(1,Math.round((56/scale)/1000))+' км',W-64,H-20);}
+mg.strokeStyle='#6f97ad';mg.beginPath();mg.moveTo(W-70,H-14);mg.lineTo(W-14,H-14);mg.stroke();mg.fillText(barLabel,W-64,H-20);}
 export let mbLive=false,mbErr=0;
 function updateMeatball(){
 const toAim=S.pos.clone().sub(aimW),along=toAim.dot(axWorld),lat=Math.abs(toAim.dot(axRight));
