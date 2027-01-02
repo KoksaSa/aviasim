@@ -562,3 +562,9 @@ body.q-low #keyrail,body.q-medium #keyrail{background:rgba(4,12,22,.92)!importan
  .joy-btn-row .joy-bind{grid-column:2}
  .joy-clear{grid-column:3}
 }
+
+/* cross-country trip */
+.tripBox{display:none;position:fixed;top:132px;left:50%;transform:translateX(-50%);z-index:12;min-width:280px;max-width:92vw;padding:10px 16px;border:1px solid rgba(94,200,255,.55);border-radius:10px;background:rgba(4,16,26,.9);color:#e6f4fb;font:12px/1.55 'Share Tech Mono',monospace;text-align:center}
+.tripBox b{font-family:'Russo One';font-weight:400;font-size:11px;letter-spacing:1.5px;color:var(--sky)}
+.tripBox i{font-style:normal;color:var(--amber)}
+.tripBox .hbtn{display:inline-flex;justify-content:center;margin-top:7px}

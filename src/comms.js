@@ -481,7 +481,7 @@ if(calloutQ.length>3)calloutQ.shift();
 calloutQ.push(txt);pumpCallouts();return;}
 speakSystemCallout(txt);}
 function radioLogic(dt){
-if(!inFlight()||!RADIO.on||(S.takeoff&&S.takeoff.phase!=='done')||S.onDeck||S.trapped||(S.callouts.wo&&!S.goAround))return;
+if(!inFlight()||!RADIO.on||S.trip||(S.takeoff&&S.takeoff.phase!=='done')||S.onDeck||S.trapped||(S.callouts.wo&&!S.goAround))return;
 const F=S.radioFlags,mountain=isMountain(),controller=mountain?'ВЫШКА':'ПОСАДКА';
 const toAim=S.pos.clone().sub(aimW);const along=toAim.dot(axWorld);
 const dist=Math.max(0,-along);
@@ -534,7 +534,7 @@ function showCallout(txt,warn=false){
 const c=$('callout');c.textContent=txt;c.className=warn?'warn show':'show';
 clearTimeout(c._t);c._t=setTimeout(()=>c.classList.remove('show'),1500);}
 function calloutLogic(){
-if(!inFlight()||(S.takeoff&&S.takeoff.phase!=='done')||S.onDeck||S.trapped||S.goAround)return;
+if(!inFlight()||S.trip||(S.takeoff&&S.takeoff.phase!=='done')||S.onDeck||S.trapped||S.goAround)return;
 const radalt=S.radAlt*3.28084;
 const toAim=S.pos.clone().sub(aimW);
 const along=toAim.dot(axWorld);

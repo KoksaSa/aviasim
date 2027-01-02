@@ -16,7 +16,7 @@ export const REPLAY={frames:[],active:false,elapsed:0,duration:0,ok:false,lastSa
 export let S;
 export function initState(){
  S={
- mode:'long',started:false,paused:false,crashed:false,crashReason:'',crashKind:'',
+ mode:'long',trip:null,started:false,paused:false,crashed:false,crashReason:'',crashKind:'',
  pos:V3(),vel:V3(),quat:new THREE.Quaternion(),omega:V3(),
  throttle:.3,gear:false,gearPos:0,flaps:0,flapPos:0,flapLeverPos:0,hook:false,hookPos:0,spdBrk:false,spdBrkLever:0,spdBrkPos:0,spdBrkArmFault:false,brakes:false,brakesTouch:false,joyBrake:false,engOut:0,
  at:true,ap:false,apMode:'OFF',diff:'arcade',invert:false,

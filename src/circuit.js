@@ -23,7 +23,7 @@ if(box.dataset.h!==html){box.innerHTML=html;box.dataset.h=html;}box.style.displa
 function tick(){
 if(S.time<lastTime){stop();wasDown=false;}
 lastTime=S.time;
-const flying=inFlight()&&!S.crashed&&!S.onDeck&&!S.trapped&&!(S.takeoff&&S.takeoff.phase!=='done');
+const flying=inFlight()&&!S.crashed&&!S.onDeck&&!S.trapped&&!S.trip&&!(S.takeoff&&S.takeoff.phase!=='done');
 if(!flying){if(S.onDeck)wasDown=true;stop();return;}
 const t=S.pos.clone().sub(aimW),along=t.dot(axWorld),lat=t.dot(axRight),h=(S.pos.y-aimW.y)*3.28084;
 if(!S.circuit){

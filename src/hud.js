@@ -161,6 +161,7 @@ if(!S.started)ph='БРИФИНГ';
 else if(S.paused)ph='ПАУЗА';
 else if(S.crashed)ph='КАТАСТРОФА';
 else if(S.resultShown)ph='ПОСАДКА ✓';
+else if(S.trip)ph='ПЕРЕЛЁТ';
 else if(S.trapped)ph='ЗАЦЕПЛЕНИЕ';
 else if(S.onDeck)ph=isMountain()?(S.field?'ВЫКАТ • RWY 32R':'ВЫКАТ • RWY 26'):'ПАЛУБА';
 else if(S.goAround)ph='ВТОРОЙ КРУГ';
