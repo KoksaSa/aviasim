@@ -70,7 +70,14 @@ t.v=Math.max(0,t.v+a*dt);if(S.throttle<.05&&t.v<.6)t.v=0;
 t.yaw+=clamp(ctl.yaw+ctl.roll,-1,1)*.4*clamp(t.v/5,0,1)*dt;t.yaw=Math.atan2(Math.sin(t.yaw),Math.cos(t.yaw));
 t.s+=t.v*Math.cos(t.yaw)*dt;t.lat+=t.v*Math.sin(t.yaw)*dt;
 place();S.gs=t.v*KT;S.vs=0;S.radAlt=0;S.gload=1;
-if(!t.route&&(Math.abs(t.lat)>62||t.s<0)){crashAir('Самолёт выкатился с рулёжной дорожки','ground');return;}
+/* Leaving the paved surface while taxiing. The corridor is measured from the centreline, so a loaded
+   route (t.route) must not be judged by it: the East Ramp stands ~663 m off the centreline and the
+   taxiways run far outside 62 m, which would blow the aircraft up on the first frame. routeStart only
+   resolves after a fetch, so until it lands the aircraft is on the apron and is simply held there. */
+if(!t.route){
+ if(t.s<0||Math.abs(t.lat)>62){crashAir('Самолёт выкатился с рулёжной дорожки','ground');return;}
+ if(t.v>0){t.v=0;t.s=40;t.lat=48;t.yaw=-Math.PI/2;place();}
+ }
 if(t.v*KT>20&&!t.fast){t.fast=true;t.notes.push('Превышена скорость руления (20 узлов).');say('Слишком быстро для руления','warn');}
 const lined=Math.abs(t.lat)<4&&Math.abs(t.yaw)<.12&&t.v<2;
 t.wait=lined?t.wait+dt:0;
