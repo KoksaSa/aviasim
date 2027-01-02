@@ -1,7 +1,7 @@
 /* Take-off from the mountain runway: ground roll, V-speeds, rotation and clean-up in the climb. */
 import * as THREE from 'three';
 import {$,CL0,CLA,D2R,G,RHO,WING,V3,clamp} from './config.js';
-import {S,MT_LEN,MT_Y,airDensity,massNow,setAttitude,pressureAltFt} from './state.js';
+import {S,MT_LEN,MT_WIDTH,MT_Y,airDensity,massNow,setAttitude,pressureAltFt} from './state.js';
 import {GEAR_H,sternW,axWorld,axRight,course} from './carrier.js';
 import {readControls,syncPanel} from './controls.js';
 import {say,radio} from './comms.js';
@@ -38,7 +38,7 @@ S.gear=true;S.gearPos=1;S.flaps=1;S.hook=false;S.throttle=0;S.apThrI=0;S.at=fals
 taxiway(true);place();
 if(S.field==='lpma'){S.takeoff.phase='roll';S.takeoff.lat=0;S.takeoff.yaw=0;taxiway(false);place();}
 const run=S.takeoff;
-if(S.gate&&S.field==='mwh')routeStart(run).then(ok=>{if(ok){taxiway(false);place();}});
+if(S.gate&&S.field==='mwh'){run.routePending=true;routeStart(run).then(ok=>{run.routePending=false;if(ok){taxiway(false);place();}});}
 /* ATIS before taxi, then the taxi clearance (Doc 4444 8.8.2: a line-up clearance says nothing about
    the taxiway). Madeira starts already lined up, so its taxi leg is skipped and only the ATIS is read. */
 atis();
@@ -74,19 +74,20 @@ place();S.gs=t.v*KT;S.vs=0;S.radAlt=0;S.gload=1;
    route (t.route) must not be judged by it: the East Ramp stands ~663 m off the centreline and the
    taxiways run far outside 62 m, which would blow the aircraft up on the first frame. routeStart only
    resolves after a fetch, so until it lands the aircraft is on the apron and is simply held there. */
-if(!t.route){
- if(t.s<0||Math.abs(t.lat)>62){crashAir('Самолёт выкатился с рулёжной дорожки','ground');return;}
+if(t.routePending&&!t.route){
+ /* The gate route is fetched asynchronously; hold the aircraft on the apron until it arrives. */
  if(t.v>0){t.v=0;t.s=40;t.lat=48;t.yaw=-Math.PI/2;place();}
- }
+ }else if(!t.route&&(t.s<0||Math.abs(t.lat)>62)){crashAir('Самолёт выкатился с рулёжной дорожки','ground');return;}
 if(t.v*KT>20&&!t.fast){t.fast=true;t.notes.push('Превышена скорость руления (20 узлов).');say('Слишком быстро для руления','warn');}
 const lined=Math.abs(t.lat)<4&&Math.abs(t.yaw)<.12&&t.v<2;
 t.wait=lined?t.wait+dt:0;
-const hint=lined?'Доложите «готов» — ждите разрешения':t.route?routeGuide(t):'Выйдите на осевую и остановитесь';
+const hint=lined?'Доложите «готов» — ждите разрешения':t.routePending&&!t.route?'Загрузка маршрута руления…':t.route?routeGuide(t):'Выйдите на осевую и остановитесь';
 show('<b>РУЛЕНИЕ</b><br><i>'+hint+'</i><br><small>'+Math.round(t.v*KT)+' уз</small><div><button id="toSkip">Сразу на полосу</button></div>');
 /* Lined up and stopped: the crew reports ready once, then the tower clears for take-off. */
 if(t.wait>2&&!t.ready){t.ready=true;ready();t.clearWait=1.6;}
 else if(t.ready&&t.clearWait!==undefined){t.clearWait-=dt;if(t.clearWait<=0){delete t.clearWait;clear(t);}}
-else if(S.throttle>.6&&(!t.route||Math.abs(t.lat)<30)){t.notes.push('Взлёт без разрешения.');say('Вы начали взлёт без разрешения','warn');t.phase='roll';taxiway(false);}}
+/* A premature full-throttle take-off is only possible when already on the runway, not from an apron or taxiway. */
+else if(S.throttle>.6&&t.s>=0&&t.s<=MT_LEN&&Math.abs(t.lat)<=MT_WIDTH/2&&Math.abs(t.yaw)<.25){t.notes.push('Взлёт без разрешения.');say('Вы начали взлёт без разрешения','warn');t.phase='roll';taxiway(false);}}
 
 function place(){const t=S.takeoff;
 S.pos.copy(sternW).addScaledVector(axWorld,t.s).addScaledVector(axRight,t.lat);S.pos.y=MT_Y+GEAR_H;

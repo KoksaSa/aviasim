@@ -34,7 +34,7 @@
 
 ## Фактические экспорты
 - `config.js`: R2D, D2R, G, RHO, TAN35, SIN35, clamp, lerp, smooth, $, V3, hdgDir, dirHdg, wrap180, DRY_MASS, WING, CL0, FLAP_CD, CLA, CK_EYE_X, CK_EYE_Y, CK_EYE_Z, MISSIONS, CHIPS, KEY_GROUPS, C_DAY, C_SET, C_NIGHT, WEATHER, LB_KEY, CLOUDSCAPE, REF.
-- `state.js`: scenario (live), setScenario, MT_Y, MT_LEN, MT_WIDTH, isMountain, GFX, REPLAY, S (live, initState), setAttitude, missionDef, massNow, airDensity, pressureAltFt, inFlight.
+- `state.js`: scenario (live), setScenario, MT_Y, MT_LEN, MT_WIDTH, isMountain, GFX, REPLAY, S (live, initState), setAttitude, missionDef, massNow, airDensity, pressureAltFt, inFlight, aircraftHeading, panelShake.
 - `render.js`: initRenderBase, initRenderWorld, initPost, renderer, scene, camera, hemi, sun, rim, amb, skyUni, oceanUni, ocean, reflRT, sunGlow, sunCore, sunHalo, glowTex, sprite, canvasTex, seaHeight, GERSTNER_V, resizeRefl, composer, bloom, gradePass, cloudPass, sky.
 - `aircraft.js`: initAircraft, jet, blob. `carrier.js`: initCarrier, DECK_Y, GEAR_H, C_A, C_B, axLen, axLoc, axPerp, WIRES, carrier, cg, deck, strip, waterline, island, winMat, radar, mastLight, flag, wires, edgeLights, floodCones, iflols, ifDatumL, ifDatumR, ifBall, ifWaveL, ifWaveR, wake, bowL, bowR, escort, helo, rotor, tRotor, hStrobe, gulls, freighter, axWorld, axRight, aimW, sternW, course, cToWorld, wToCarrier, updateCarrierFrame.
 - `comms.js`: initAudio, initAudioListeners, toggleMute, updateAudio, blip, noiseBurst, sndTouch, sndTrap, sndGear, sndFlaps, sndYoke, sndSwitch, sndExplosion, sndSplash, sndGood, sndWave, sndG, RADIO, stopSpeech, setFreq, radio, radioLogic, flash, waveT (live), flashWave, calloutLogic, say, tickWave, resetWave.

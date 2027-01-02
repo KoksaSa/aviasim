@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {$,D2R,R2D,V3,clamp,dirHdg,lerp,CLOUDSCAPE} from './config.js';
-import {GFX,MT_LEN,MT_WIDTH,MT_Y,REPLAY,S,isMountain,panelShake,pressureAltFt} from './state.js';
+import {$,D2R,R2D,V3,clamp,lerp,CLOUDSCAPE} from './config.js';
+import {GFX,MT_LEN,MT_WIDTH,MT_Y,REPLAY,S,aircraftHeading,isMountain,panelShake,pressureAltFt} from './state.js';
 import {bloom,camera,gradePass,ocean,oceanUni,reflRT,renderer,scene,seaHeight,sky,skyUni} from './render.js';
 import {C_A,C_B,DECK_Y,aimW,axLoc,axPerp,axRight,axWorld,bowL,bowR,cToWorld,carrier,escort,flag,freighter,gulls,hStrobe,helo,ifBall,ifDatumL,ifDatumR,ifWaveL,ifWaveR,rotor,tRotor,wToCarrier,wake} from './carrier.js';
 import {MT_PEAKS,mist,mountainGround,rainLines,snowPoints} from './environment.js';
@@ -134,7 +134,7 @@ mg.strokeStyle='#5ec8ff';mg.lineWidth=1.4;mg.setLineDash([4,4]);mg.beginPath();m
 mg.beginPath();mg.arc(x,y,8,0,7);mg.stroke();mg.beginPath();mg.moveTo(x-12,y);mg.lineTo(x+12,y);mg.moveTo(x,y-12);mg.lineTo(x,y+12);mg.stroke();
 mg.fillStyle='#9fe4ff';mg.font='10px Play';mg.fillText('ПЕРЕХВАТ',x+12,y-8);}
 if(S.details&&!mountain){mg.fillStyle='#9fe4ff';mg.beginPath();mg.arc(mx(helo.position.x),mz(helo.position.z),3,0,7);mg.fill();}
-mg.save();mg.translate(mx(S.pos.x),mz(S.pos.z));mg.rotate(dirHdg(S.vel)*D2R);
+mg.save();mg.translate(mx(S.pos.x),mz(S.pos.z));mg.rotate(aircraftHeading()*D2R);
 mg.fillStyle=S.crashed?'#ff4757':'#3ddc84';mg.beginPath();mg.moveTo(0,-9);mg.lineTo(6,7);mg.lineTo(0,3);mg.lineTo(-6,7);mg.closePath();mg.fill();mg.restore();
 mg.fillStyle='#d5e0dc';mg.font='10px Play';mg.fillText(mountain?(S.field?(S.field==='lpma'?'LPMA • RWY 05':'KMWH • RWY 32R'):'ГОРНЫЙ • RWY 26'):'CVN-76',mx(carrier.pos.x)+12,mz(carrier.pos.z));
 mg.fillText('N↑',W-26,16);

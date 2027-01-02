@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {D2R,RHO,DRY_MASS,FUEL_CAP,MISSIONS,V3,clamp} from './config.js';
+import {D2R,RHO,DRY_MASS,FUEL_CAP,MISSIONS,V3,clamp,dirHdg} from './config.js';
 
 export let scenario='long';
 export function setScenario(mode){scenario=mode;}
@@ -44,6 +44,11 @@ export const airDensity=()=>RHO*288.15/(273.15+(Number.isFinite(S.temp)?S.temp:1
 export const baroSet=()=>S.diff==='real'?S.baro:S.qnh;
 export const pressureAltFt=()=>S.pos.y*3.28084+(baroSet()-S.qnh)*27;
 export function inFlight(){return S.started&&!S.crashed&&!S.resultShown;}
+/* Track for the map arrow when moving; aircraft heading when stationary, where track is undefined. */
+export function aircraftHeading(){
+ if(S.vel.lengthSq()>0.04)return dirHdg(S.vel);
+ return dirHdg(V3(0,0,-1).applyQuaternion(S.quat));
+}
 /* Speedbrake lever can be armed unless the system is explicitly faulted or both engines are out
    (no hydraulic/electric power to pressurise the ground-spoiler arming circuit). */
 export function spdBrkFaulted(){return !!S.spdBrkArmFault||S.engOut===3;}
