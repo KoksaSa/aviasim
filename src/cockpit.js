@@ -102,89 +102,95 @@ gr.addColorStop(1,'rgba('+rgb+','+(k*.38).toFixed(3)+')');
 g.fillStyle=gr;g.fillRect(0,0,W,panelTop);
 }
 function drawGlassWeather(g,W,H,panelTop,frameDt=1/60){
-const precip=S.precipLocal??S.precip;
-if(precip<.02)return;
+const precip=S.precipLocal??S.precip,raining=precip>=.02;
+if(!raining)return; /* dry glass: no beads and no blade sweep, even with the wiper switch on */
 const snow=S.precipKind==='snow';
-if(snow)GLASS_TRAIL.length=0;
 const sc=clamp(Math.min(W/1280,panelTop/475),.65,1.35);
 const count=Math.floor(GLASS_DROPS.length*clamp(precip,0,1));
 const dt=S.paused?0:clamp(frameDt,0,.045);
-if(!snow)updateGlassPhysics();
 g.save();g.beginPath();g.rect(0,0,W,panelTop);g.clip();
+/* Two wipers, one per forward windscreen: pivots sit in the middle of the left pane and the right
+   pane (clear of the slim left/centre pillars), blades reach up the glass and sweep across it.
+   They only sweep while precipitation is on the glass and the wiper switch is on, clearing rain/snow
+   along the stroke; on a dry windscreen the switch alone leaves the blades parked. */
 let blades=[];
 if(S.wipers){const swing=Math.sin(S.time*3.1)*.62;
-blades=[{x:W*.27,a:-.28+swing},{x:W*.73,a:.28-swing}].map(b=>{const l=H*.46;return{...b,l,tx:b.x+Math.sin(b.a)*l,ty:panelTop-Math.cos(b.a)*l};});}
-const clearR=17*sc;
-const hitBlade=(px,py,extra=0)=>{
-for(const b of blades){const dx=b.tx-b.x,dy=b.ty-panelTop,dd=dx*dx+dy*dy;if(dd<1)continue;
-const t=clamp(((px-b.x)*dx+(py-panelTop)*dy)/dd,0,1),qx=px-(b.x+t*dx),qy=py-(panelTop+t*dy),rr=clearR+extra;
-if(qx*qx+qy*qy<rr*rr)return b;}
-return null;
-};
-/* Fading water beads left behind by sliding drops (and tiny smear beads pushed by the blades). */
-for(let i=GLASS_TRAIL.length-1;i>=0;i--){const p=GLASS_TRAIL[i];p.life-=dt;
-if(p.life<=0||hitBlade(p.x,p.y,p.r*sc*.5)){GLASS_TRAIL.splice(i,1);}}
-for(let i=0;i<count;i++){
-const d=GLASS_DROPS[i];
-if(d.gone){if(dt>0){d.respawn-=dt;if(d.respawn<=0){placeGlassDrop(d,false);d.appear=0;}}continue;}
-if(d.appear<1)d.appear=Math.min(1,d.appear+dt*1.8);
-if(snow){
-d.y+=(.032+d.r*.008)*dt;d.x+=(Math.sin(S.time*.9+d.phase)*.012)*dt;
-if(d.y>1.03){d.y=-.04-Math.random()*.04;d.x=.03+Math.random()*.94;}
-if(hitBlade(d.x*W,d.y*panelTop,d.r*sc*.7)){d.gone=true;d.respawn=.35+Math.random()*1.5;continue;}
-continue;
+ blades=[{x:W*.43,a:swing},{x:W*.85,a:-swing}].map(b=>{const l=H*.54;return{...b,l,tx:b.x+Math.sin(b.a)*l,ty:panelTop-Math.cos(b.a)*l};});}
+if(raining){
+ if(snow)GLASS_TRAIL.length=0;
+ if(!snow)updateGlassPhysics();
+ const clearR=24*sc;
+ const hitBlade=(px,py,extra=0)=>{
+  for(const b of blades){const dx=b.tx-b.x,dy=b.ty-panelTop,dd=dx*dx+dy*dy;if(dd<1)continue;
+   const t=clamp(((px-b.x)*dx+(py-panelTop)*dy)/dd,0,1),qx=px-(b.x+t*dx),qy=py-(panelTop+t*dy),rr=clearR+extra;
+   if(qx*qx+qy*qy<rr*rr)return b;}
+  return null;
+ };
+ /* Fading water beads left behind by sliding drops (and tiny smear beads pushed by the blades). */
+ for(let i=GLASS_TRAIL.length-1;i>=0;i--){const p=GLASS_TRAIL[i];p.life-=dt;
+ if(p.life<=0||hitBlade(p.x,p.y,p.r*sc*.5)){GLASS_TRAIL.splice(i,1);}}
+ for(let i=0;i<count;i++){
+ const d=GLASS_DROPS[i];
+ if(d.gone){if(dt>0){d.respawn-=dt;if(d.respawn<=0){placeGlassDrop(d,false);d.appear=0;}}continue;}
+ if(d.appear<1)d.appear=Math.min(1,d.appear+dt*1.8);
+ if(snow){
+ d.y+=(.032+d.r*.008)*dt;d.x+=(Math.sin(S.time*.9+d.phase)*.012)*dt;
+ if(d.y>1.03){d.y=-.04-Math.random()*.04;d.x=.03+Math.random()*.94;}
+ if(hitBlade(d.x*W,d.y*panelTop,d.r*sc*.7)){d.gone=true;d.respawn=.35+Math.random()*1.5;continue;}
+ continue;
+ }
+ if(d.runner){
+ if(d.hold>0){d.hold-=dt;}
+ else{
+ d.y+=d.vy*glassDown*dt;
+ d.x+=(d.vx+glassSide*(.055+d.r*.03)+Math.sin(S.time*2.3+d.phase)*d.wob)*dt;
+ d.vy=Math.min(d.maxVy,d.vy+dt*.03);
+ d.slideT+=d.vy*dt;
+ if(d.x<=.025){d.x=.025;if(glassSide<-.08){d.gone=true;d.respawn=.25+Math.random()*.8;}else d.vx=Math.abs(d.vx);}
+ else if(d.x>=.975){d.x=.975;if(glassSide>.08){d.gone=true;d.respawn=.25+Math.random()*.8;}else d.vx=-Math.abs(d.vx);}
+ if(d.slideT>d.nextHold){d.hold=.10+Math.random()*.55;d.slideT=0;d.nextHold=.11+Math.random()*.36;d.vy=d.maxVy*(.48+Math.random()*.22);}
+ if(d.y>.55&&d.y<.98&&Math.random()<dt*.22){d.hold=.18+Math.random()*.65;d.vy=d.maxVy*.5;}
+ }
+ }
+ if(d.gone)continue;
+ const px=d.x*W,py=d.y*panelTop;
+ if(d.runner&&py>panelTop+12){
+ d.gone=true;d.respawn=.15+Math.random()*.95;continue;
+ }
+ if(d.runner&&d.hold<=0&&py>-10&&py<panelTop+8){
+ d.dep-=dt;
+ if(d.dep<=0){d.dep=.034+Math.random()*.036;
+ addGlassTrail(px+(Math.random()-.5)*3.2*sc,py+(Math.random()-.5)*3.2*sc,d.r*(.20+.18*Math.random()),1.0+Math.random()*1.5);}
+ }
+ const hit=hitBlade(px,py,d.r*sc*.8);
+ if(hit){
+ if(d.runner&&Math.random()<.45)addGlassTrail(px+(Math.random()-.5)*10*sc,py+(Math.random()-.5)*8*sc,d.r*(.22+.18*Math.random()),.35+Math.random()*.4);
+ d.gone=true;d.respawn=.9+Math.random()*(d.runner?2.0:2.6);
+ }
+ }
+ /* Trails are drawn first so the sliding drop sits on top of its wet path. */
+ if(!snow){
+ for(const p of GLASS_TRAIL){
+ const a=Math.pow(clamp(p.life/p.maxLife,0,1),.62)*.78,sz=p.r*sc*3.2;
+ g.globalAlpha=a;g.drawImage(glassDropSpr,p.x-sz/2,p.y-sz/2,sz,sz);
+ }
+ g.globalAlpha=1;
+ }
+ for(let i=0;i<count;i++){
+ const d=GLASS_DROPS[i];
+ if(d.gone)continue;
+ const px=d.x*W,py=d.y*panelTop;
+ if(snow){
+ g.globalAlpha=(.35+.35*precip)*d.appear;g.fillStyle='#e8f4ff';g.beginPath();g.arc(px,py,Math.max(.6,d.r*sc*.78),0,7);g.fill();g.globalAlpha=1;continue;
+ }
+ const moving=d.runner&&d.hold<=0&&d.y>.003;
+ const R=d.r*sc*(.55+.45*d.appear),sz=R*3.2;
+ const sx=moving?.93:1,sy=moving?1.13:1;
+ g.globalAlpha=(d.runner?.96:.88)*d.appear;
+ g.drawImage(glassDropSpr,px-sz*sx/2,py-sz*sy/2,sz*sx,sz*sy);
+ }
+ g.globalAlpha=1;
 }
-if(d.runner){
-if(d.hold>0){d.hold-=dt;}
-else{
-d.y+=d.vy*glassDown*dt;
-d.x+=(d.vx+glassSide*(.055+d.r*.03)+Math.sin(S.time*2.3+d.phase)*d.wob)*dt;
-d.vy=Math.min(d.maxVy,d.vy+dt*.03);
-d.slideT+=d.vy*dt;
-if(d.x<=.025){d.x=.025;if(glassSide<-.08){d.gone=true;d.respawn=.25+Math.random()*.8;}else d.vx=Math.abs(d.vx);}
-else if(d.x>=.975){d.x=.975;if(glassSide>.08){d.gone=true;d.respawn=.25+Math.random()*.8;}else d.vx=-Math.abs(d.vx);}
-if(d.slideT>d.nextHold){d.hold=.10+Math.random()*.55;d.slideT=0;d.nextHold=.11+Math.random()*.36;d.vy=d.maxVy*(.48+Math.random()*.22);}
-if(d.y>.55&&d.y<.98&&Math.random()<dt*.22){d.hold=.18+Math.random()*.65;d.vy=d.maxVy*.5;}
-}
-}
-if(d.gone)continue;
-const px=d.x*W,py=d.y*panelTop;
-if(d.runner&&py>panelTop+12){
-d.gone=true;d.respawn=.15+Math.random()*.95;continue;
-}
-if(d.runner&&d.hold<=0&&py>-10&&py<panelTop+8){
-d.dep-=dt;
-if(d.dep<=0){d.dep=.034+Math.random()*.036;
-addGlassTrail(px+(Math.random()-.5)*3.2*sc,py+(Math.random()-.5)*3.2*sc,d.r*(.20+.18*Math.random()),1.0+Math.random()*1.5);}
-}
-const hit=hitBlade(px,py,d.r*sc*.8);
-if(hit){
-if(d.runner&&Math.random()<.45)addGlassTrail(px+(Math.random()-.5)*10*sc,py+(Math.random()-.5)*8*sc,d.r*(.22+.18*Math.random()),.35+Math.random()*.4);
-d.gone=true;d.respawn=.55+Math.random()*(d.runner?1.8:2.6);
-}
-}
-/* Trails are drawn first so the sliding drop sits on top of its wet path. */
-if(!snow){
-for(const p of GLASS_TRAIL){
-const a=Math.pow(clamp(p.life/p.maxLife,0,1),.62)*.78,sz=p.r*sc*3.2;
-g.globalAlpha=a;g.drawImage(glassDropSpr,p.x-sz/2,p.y-sz/2,sz,sz);
-}
-g.globalAlpha=1;
-}
-for(let i=0;i<count;i++){
-const d=GLASS_DROPS[i];
-if(d.gone)continue;
-const px=d.x*W,py=d.y*panelTop;
-if(snow){
-g.globalAlpha=(.35+.35*precip)*d.appear;g.fillStyle='#e8f4ff';g.beginPath();g.arc(px,py,Math.max(.6,d.r*sc*.78),0,7);g.fill();g.globalAlpha=1;continue;
-}
-const moving=d.runner&&d.hold<=0&&d.y>.003;
-const R=d.r*sc*(.55+.45*d.appear),sz=R*3.2;
-const sx=moving?.93:1,sy=moving?1.13:1;
-g.globalAlpha=(d.runner?.96:.88)*d.appear;
-g.drawImage(glassDropSpr,px-sz*sx/2,py-sz*sy/2,sz*sx,sz*sy);
-}
-g.globalAlpha=1;
 /* Wiper blades: shadowed rubber squeegee on a metal arm with pivot cap and clip. */
 if(S.wipers)for(const b of blades){
 const dx=b.tx-b.x,dy=b.ty-panelTop,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,nx=-uy,ny=ux;
@@ -209,7 +215,7 @@ addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&!/INPUT|SELECT|TEX
    The four main displays stay live (PFD, ND, EICAS canvases and the DOM approach map over the right-hand
    systems display); the control wheel and thrust levers are transparent sprites animated over the picture. */
 const PANEL_IMG_W=1916,PANEL_IMG_H=536;
-const PANEL_SILHOUETTE=[[0,195],[50,176],[100,158],[150,141],[200,126],[250,112],[300,98],[350,85],[400,72],[450,60],[470,54],[500,53],[1400,53],[1450,59],[1500,72],[1550,84],[1600,97],[1650,111],[1700,125],[1750,141],[1800,157],[1850,174],[1900,193],[1916,196]];
+const PANEL_SILHOUETTE=[[0,290],[60,268],[120,249],[180,227],[240,207],[300,200],[480,194],[600,190],[660,184],[720,172],[780,154],[840,126],[880,112],[960,104],[1620,104],[1690,116],[1750,141],[1800,157],[1850,174],[1900,193],[1916,196]];
 const PANEL_SCREENS={pfd:[241,251,206,235],nd:[489,251,206,235],eicas:[849,251,206,235],sys:[1455,251,208,235]};
 /* Control wheel: the reference picture had a static wheel, so the background behind it is cleaned and the
    wheel is drawn as two sprites: the horns/crossbar rotate about the hub and move with pitch, while the central
@@ -542,8 +548,8 @@ function drawCanopyPost(g,W,p,def,night,sc){
 function drawCanopyFrame(g,W,H,p,night){
  const sc=clamp(Math.min(W,H)/900,.55,1.45);
  const posts=[
-  {top:[.238,.258],bottom:[.296,.314],channel:[.25,.60],seams:[.15,.35,.56,.76,.92],latch:[.49,.62,.31,.64],light:.95},
-  {top:[.606,.626],bottom:[.577,.595],channel:[.34,.60],seams:[.18,.40,.63,.84,.95],latch:null,light:.88}
+  {top:[.198,.218],bottom:[.256,.274],channel:[.25,.60],seams:[.15,.35,.56,.76,.92],latch:[.49,.62,.31,.64],light:.95},
+  {top:[.686,.706],bottom:[.657,.675],channel:[.34,.60],seams:[.18,.40,.63,.84,.95],latch:null,light:.88}
  ];
  for(const def of posts)drawCanopyPost(g,W,p,def,night,sc);
 }
@@ -553,8 +559,8 @@ const shk=panelShake();
 if(shk){const ps=clamp(Math.min(W,H)/900,.65,1.5);g.save();g.translate(W*.5+shk.x*ps,H*.5+shk.y*ps);g.rotate(shk.r);g.scale(1.01,1.01);g.translate(-W*.5,-H*.5);}
 const touch=document.body.classList.contains('touch');
 const p=panelGeom(W,H);
-const panelTop=p.py+53*p.sy; /* glareshield crest in the screen centre */
-const glassBottom=Math.min(H,p.py+(touch?185:190)*p.sy); /* glass ends at the windscreen side sills */
+const panelTop=p.py+104*p.sy; /* glareshield crest in the screen centre */
+const glassBottom=Math.min(H,p.py+(touch?185:230)*p.sy); /* glass ends at the windscreen side sills */
 const night=skyUni.uNight.value;
 g.save();g.globalAlpha=.05;g.fillStyle='#bfe8ff';
 g.beginPath();g.moveTo(W*.16,0);g.lineTo(W*.32,0);g.lineTo(W*.06,glassBottom);g.lineTo(W*.0,glassBottom);g.closePath();g.fill();

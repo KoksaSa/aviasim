@@ -187,12 +187,12 @@ function updateWeatherAudio(dt,active){
  rainGain.gain.setTargetAtTime(rp*dr*.012,t,.12);
 }
 /* Wipers: soft motor hum + brush/gear whirr and rubber drag/squeak on glass, following the drawn stroke (same 3.1 rad/s phase as drawGlassWeather).
-   Blades only actually sweep in precipitation with wipers switched on; at each end of the stroke the linkage knocks softly against its stop. */
+   Blades only actually sweep in precipitation with the wiper switch on; at each end of the stroke the linkage knocks softly against its stop. */
 function updateWiperAudio(dt,active){
  if(!AC)return;
  const t=AC.currentTime;
  const pp=S.precipLocal??S.precip;
- const on=!!(active&&S.wipers&&pp>=.02);
+ const on=!!(active&&S.wipers&&pp>=.02); /* dry glass: the motor stays silent even with the switch on */
  const ph=S.time*3.1,spd=Math.abs(Math.cos(ph)),sw=spd*spd; // blade speed: 0 at stroke ends, 1 mid-stroke (squared=energy)
  const wet=clamp(pp,0,1);
  if(on&&!wipersActive){noiseBurst(.04,700,180,.15,'lowpass',.9);blip(102,.05,'sine',.07);} // relay click + arm slack take-up on start
