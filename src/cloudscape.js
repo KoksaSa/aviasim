@@ -197,7 +197,10 @@ function buildSprites(pal){
 
   const D=mkC(512,256), d=D.getContext('2d');
   g=d.createLinearGradient(0,0,0,256);
-  g.addColorStop(0,css(pal.lit,.92)); g.addColorStop(.16,css(mix3(pal.lit,pal.amb,.4),.74));
+  /* Soft top edge: the far cloud deck is a strip at the horizon, and a hard lit upper row
+     reads as a straight white line across the windscreen. */
+  g.addColorStop(0,css(pal.lit,0)); g.addColorStop(.035,css(pal.lit,.55));
+  g.addColorStop(.16,css(mix3(pal.lit,pal.amb,.4),.74));
   g.addColorStop(.40,css(pal.amb,.40)); g.addColorStop(.68,css(pal.amb,.16)); g.addColorStop(1,css(pal.amb,0));
   d.fillStyle=g; d.fillRect(0,0,512,256);
   for(let i=0;i<260;i++){
